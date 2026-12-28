@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -36,6 +37,20 @@ func Resume(ctx context.Context, path string, options Options) (*Agent, error) {
 	return start(ctx, options, func(lead *Agent) (*session.Session, error) { return lead.reopen(path) })
 }
 
+func Open(ctx context.Context, path string, options Options) (*Agent, error) {
+	return start(ctx, options, func(lead *Agent) (*session.Session, error) {
+		opened, err := session.Open(path, lead.sessionOptions(lead.currentModel()))
+		if err != nil {
+			return nil, err
+		}
+		if err := opened.Configure(lead.currentModel().setup); err != nil {
+			opened.Close()
+			return nil, err
+		}
+		return opened, nil
+	})
+}
+
 func start(ctx context.Context, options Options, open func(lead *Agent) (*session.Session, error)) (*Agent, error) {
 	created := newTeam(options)
 	model, err := created.openModel(ctx, options.Route)
@@ -49,13 +64,20 @@ func start(ctx context.Context, options Options, open func(lead *Agent) (*sessio
 		created.close()
 		return nil, err
 	}
-	folder := filepath.Dir(opened.Path())
-	if err := created.goal.load(filepath.Join(folder, "goal.json")); err != nil {
+	if err := created.goal.load(opened.GoalPath()); err != nil {
 		created.close()
 		return nil, errors.Join(err, opened.Close())
 	}
-	created.lead.run(opened, loop.SessionID(filepath.Base(folder)))
+	created.lead.run(opened, sessionIDFor(opened))
 	return created.lead, nil
+}
+
+func sessionIDFor(opened *session.Session) loop.SessionID {
+	path := opened.Path()
+	if filepath.Base(path) == "main.jsonl" {
+		return loop.SessionID(filepath.Base(filepath.Dir(path)))
+	}
+	return loop.SessionID(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 }
 
 func (a *Agent) reopen(path string) (*session.Session, error) {

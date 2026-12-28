@@ -6,11 +6,19 @@ import (
 )
 
 func (s *Session) Spawn(setup Setup, options Options) (*Session, error) {
-	first := start{Directory: s.directory, Parent: s.name}
+	first := start{Directory: s.directory, Parent: s.name, Kind: "subagent"}
 	return create(s.folder, newChildName(), options, record{Start: &first}, record{Setup: &setup})
 }
 
 func (s *Session) Fork(options Options) (*Session, error) {
+	return s.fork(options, "subagent")
+}
+
+func (s *Session) ForkSession(options Options) (*Session, error) {
+	return s.fork(options, "fork")
+}
+
+func (s *Session) fork(options Options, kind string) (*Session, error) {
 	history, end, err := s.finishedSteps()
 	if err != nil {
 		return nil, err
@@ -18,7 +26,7 @@ func (s *Session) Fork(options Options) (*Session, error) {
 	if err := s.log.waitUntilSaved(); err != nil {
 		return nil, err
 	}
-	first := start{Directory: s.directory, Parent: s.name, InheritedUntil: end}
+	first := start{Directory: s.directory, Parent: s.name, InheritedUntil: end, Kind: kind}
 	child, err := createLogWith(s.folder, newChildName(), record{Start: &first})
 	if err != nil {
 		return nil, err

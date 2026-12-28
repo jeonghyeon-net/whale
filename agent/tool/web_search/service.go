@@ -1,6 +1,7 @@
 package web_search
 
 import (
+	"context"
 	"net/http"
 	"uuid"
 )
@@ -15,7 +16,10 @@ type Service struct {
 	MaxSilenceSeconds int                 `json:"max_silence_seconds"`
 
 	refusals refusals
+	find     finder
 }
+
+type finder func(context.Context, query, int) (answer, error)
 
 type Argument string
 

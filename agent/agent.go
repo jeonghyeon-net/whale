@@ -34,6 +34,15 @@ func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
 func (a *Agent) Problems() []error              { return a.team.servers.Problems() }
 
+func (a *Agent) ForkSessionPath() (string, error) {
+	forked, err := a.session.ForkSession(a.sessionOptions(a.currentModel()))
+	if err != nil {
+		return "", err
+	}
+	path := forked.Path()
+	return path, forked.Close()
+}
+
 func (a *Agent) Close() error {
 	a.loop.Close()
 	a.team.close()

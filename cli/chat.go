@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -36,6 +37,10 @@ type chat struct {
 	resizedAt   time.Time
 	needsRedraw bool
 	quit        context.CancelFunc
+	forks       sync.WaitGroup
+	cancelForks []context.CancelFunc
+	forkRuns    map[string]*runningFork
+	isClosed    bool
 }
 
 func runChat(ctx context.Context, launch launch) error {
@@ -193,6 +198,15 @@ func (c *chat) draw() {
 }
 
 func (c *chat) close() error {
+	c.mutex.Lock()
+	c.isClosed = true
+	cancels := slices.Clone(c.cancelForks)
+	c.cancelForks = nil
+	c.mutex.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	c.forks.Wait()
 	c.mutex.Lock()
 	lead := c.lead
 	finished := c.feed.takeNew(c.size.columns-1, false)

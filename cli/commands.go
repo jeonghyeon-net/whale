@@ -29,6 +29,8 @@ func init() {
 		{"login", "sign in, or add an api key", false, (*chat).login},
 		{"goal", "keep working until it is reached: /goal <objective>, edit <objective>, pause, resume, clear", true, (*chat).steerGoal},
 		{"compact", "summarize the conversation now", true, (*chat).compact},
+		{"fork", "copy this conversation into a new session: /fork [task]", true, (*chat).forkSession},
+		{"forks", "show or cancel running forked sessions: /forks, /forks cancel <session>", true, (*chat).forksCommand},
 		{"clear", "start a new session", true, (*chat).startNew},
 		{"new", "start a new session", true, (*chat).startNew},
 		{"resume", "go back to an earlier session of this directory", true, (*chat).chooseSession},
@@ -61,7 +63,7 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 		c.feed.fail(fmt.Errorf("there is no command or skill /%s; /help lists the commands", name))
 	case matching[0].needsSession && c.lead == nil:
 		c.feed.fail(errNoModel)
-	case c.busy != "" && name != "quit":
+	case c.busy != "" && name != "quit" && name != "forks":
 		c.feed.fail(fmt.Errorf("still %s; try again in a moment", c.busy))
 	case isSkill:
 		c.useSkill(name, content)
@@ -146,8 +148,9 @@ var keyHelp = []string{
 	"  @ path       refer to a file or folder; drop an image file to attach it",
 	"  ctrl+v       paste an image or text from the clipboard",
 	"  enter        send; while whale works, the message joins the current turn",
+	"  ctrl+enter   send queued messages now (also ctrl+x ctrl+s)",
 	"  alt+enter    new line (also ctrl+j, or \\ before enter)",
-	"  esc          interrupt; twice clears the input",
+	"  esc          interrupt; queued messages go next; twice clears the input",
 	"  up, down     earlier prompts; up first takes back messages that still wait",
 	"  ctrl+r       search earlier prompts",
 	"  ctrl+o       show or hide all tool output",

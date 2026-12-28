@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -30,10 +31,34 @@ func Recent(root string, limit int) ([]Overview, error) {
 	}
 	var found []Overview
 	for _, folder := range folders {
-		found = appendUsed(found, filepath.Join(root, folder.Name(), string(mainFile)))
+		directory := filepath.Join(root, folder.Name())
+		entries, err := os.ReadDir(directory)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || !strings.HasSuffix(name, fileExtension) {
+				continue
+			}
+			path := filepath.Join(directory, name)
+			if name == string(mainFile) || isVisibleFork(path) {
+				found = appendUsed(found, path)
+			}
+		}
 	}
 	slices.SortFunc(found, func(a, b Overview) int { return cmp.Compare(b.LastUsed.UnixNano(), a.LastUsed.UnixNano()) })
 	return describeFirst(found, limit), nil
+}
+
+func isVisibleFork(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	first, err := readStart(file)
+	return err == nil && first.Kind == "fork"
 }
 
 func appendUsed(found []Overview, path string) []Overview {
@@ -61,15 +86,17 @@ func appendDescribed(described []Overview, one Overview) []Overview {
 }
 
 func (o *Overview) describe() error {
-	file, err := os.Open(o.Path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	lines := bufio.NewReader(file)
-	line, err := lines.ReadBytes('\n')
-	for count := 1; err == nil && !o.isCompleteWith(line) && count < maxOverviewRecords; count++ {
-		line, err = lines.ReadBytes('\n')
+	seen := map[string]bool{}
+	for path := o.Path; path != "" && !seen[path]; {
+		seen[path] = true
+		parent, err := o.describeFile(path)
+		if err != nil {
+			return err
+		}
+		if o.FirstMessage != "" || parent == "" {
+			break
+		}
+		path = filepath.Join(filepath.Dir(path), filepath.Base(string(parent)))
 	}
 	if o.Directory == "" {
 		return errors.New("this is not a readable session log")
@@ -77,16 +104,31 @@ func (o *Overview) describe() error {
 	return nil
 }
 
-func (o *Overview) isCompleteWith(line []byte) bool {
-	read, err := decodeRecord(line)
+func (o *Overview) describeFile(path string) (parent fileName, err error) {
+	file, err := os.Open(path)
 	if err != nil {
-		return false
+		return "", err
 	}
-	if read.Start != nil {
-		o.Directory = read.Start.Directory
+	defer file.Close()
+	lines := bufio.NewReader(file)
+	for count := 0; count < maxOverviewRecords; count++ {
+		line, readErr := lines.ReadBytes('\n')
+		if len(line) > 0 {
+			if read, decodeErr := decodeRecord(line); decodeErr == nil {
+				if read.Start != nil && o.Directory == "" {
+					o.Directory, parent = read.Start.Directory, read.Start.Parent
+				}
+				if read.User != nil && o.FirstMessage == "" {
+					if text := read.User.text(); !strings.HasPrefix(text, "<system-reminder>") {
+						o.FirstMessage = text
+						break
+					}
+				}
+			}
+		}
+		if readErr != nil {
+			break
+		}
 	}
-	if read.User != nil {
-		o.FirstMessage = read.User.text()
-	}
-	return read.User != nil
+	return parent, nil
 }

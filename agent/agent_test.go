@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"os"
@@ -10,8 +11,15 @@ import (
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
+	"github.com/jeonghyeon-net/whale/agent/tool/ask_user_question"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 )
+
+type testUser struct{}
+
+func (testUser) Ask(context.Context, []ask_user_question.Question) ([]ask_user_question.Answer, error) {
+	return nil, nil
+}
 
 func TestBackgroundJobWakesTheAgentWhenItEnds(t *testing.T) {
 	options, seen := testOptions(t, {
@@ -46,6 +54,106 @@ func countAwake(t *team) int {
 func TestForkKnowsTheConversationAndAFreshSubagentDoesNot(t *testing.T) {
 	expectSubagentSees(t, "subagent_fork", "it starts with: the secret is 42")
 	expectSubagentSees(t, "subagent", "it starts with: <system-reminder>\nYou are a subagent")
+}
+
+func TestForkSessionCopiesHistoryWithoutChangingOriginal(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"remember ORCA42", say("noted")},
+		{"what is the secret", sayAbout(func(request loop.Request) string {
+			return "inherited: " + firstText(request)
+		})},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "remember ORCA42"})
+	if err := lead.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	before := len(lead.Messages())
+	path, err := lead.ForkSessionPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path == lead.SessionPath() {
+		t.Fatal("the fork reused the original session path")
+	}
+	forked, err := Open(t.Context(), path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer forked.Close()
+	forked.Send({Text: "what is the secret"})
+	if err := forked.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return seen.has("inherited: remember ORCA42") })
+	if len(lead.Messages()) != before {
+		t.Fatalf("the original session changed from %d to %d messages", before, len(lead.Messages()))
+	}
+}
+
+func TestForkSessionHasItsOwnGoal(t *testing.T) {
+	options, _ := testOptions(t, fakeModel{{"", say("ok")}})
+	lead := mustStart(t, options)
+	if err := lead.SetGoal("parent objective"); err != nil {
+		t.Fatal(err)
+	}
+	path, err := lead.ForkSessionPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	forked, err := Open(t.Context(), path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer forked.Close()
+	if forked.IsPursuingGoal() {
+		t.Fatal("the fork inherited the parent's active goal")
+	}
+	if err := forked.SetGoal("fork objective"); err != nil {
+		t.Fatal(err)
+	}
+	if got := lead.DescribeGoal(); !strings.Contains(got, "parent objective") || strings.Contains(got, "fork objective") {
+		t.Fatalf("parent goal changed: %q", got)
+	}
+	if got := forked.DescribeGoal(); !strings.Contains(got, "fork objective") {
+		t.Fatalf("fork goal missing: %q", got)
+	}
+}
+
+func TestForkSessionUsesCurrentToolSetup(t *testing.T) {
+	options, seen := testOptions(t, fakeModel{
+		{"parent", say("ok")},
+		{"child", sayAbout(func(request loop.Request) string {
+			for _, tool := range request.Context.Setup.Tools {
+				if string(tool.Name) == "ask_user_question" {
+					return "has ask_user_question"
+				}
+			}
+			return "no ask_user_question"
+		})},
+	})
+	options.User = testUser{}
+	lead := mustStart(t, options)
+	lead.Send({Text: "parent"})
+	if err := lead.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	path, err := lead.ForkSessionPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	forkOptions := options
+	forkOptions.User = nil
+	forked, err := Open(t.Context(), path, forkOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer forked.Close()
+	forked.Send({Text: "child"})
+	if err := forked.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return seen.has("no ask_user_question") })
 }
 
 func expectSubagentSees(t *testing.T, kind session.ToolName, wanted string) {

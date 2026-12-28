@@ -30,14 +30,55 @@ func (r *result) answer() answer {
 }
 
 func (s source) String() string {
-	line := "[" + oneLine(s.label()) + "](" + s.URL + ")"
-	if s.PublishDate != "" {
-		line += " (" + s.PublishDate + ")"
+	label := escapeLinkLabel(s.label())
+	line := label
+	if address, isValid := safeURL(s.URL); isValid {
+		line = "[" + label + "](" + address + ")"
 	}
-	if excerpt := oneLine(strings.Join(s.Excerpts, " ")); excerpt != "" {
+	if date := oneLine(s.PublishDate); date != "" {
+		line += " (" + date + ")"
+	}
+	if excerpt := escapeExcerpt(oneLine(strings.Join(s.Excerpts, " "))); excerpt != "" {
 		line += " — " + excerpt
 	}
 	return line
+}
+
+func safeURL(raw string) (string, bool) {
+	cleaned := strings.Map(func(letter rune) rune {
+		if letter < ' ' || letter == 0x7f {
+			return -1
+		}
+		return letter
+	}, strings.TrimSpace(raw))
+	parsed, err := url.Parse(cleaned)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return "", false
+	}
+	return strings.NewReplacer(" ", "%20", "(", "%28", ")", "%29", "<", "%3C", ">", "%3E").Replace(cleaned), true
+}
+
+func escapeLinkLabel(text string) string {
+	text = oneLine(text)
+	text = strings.ReplaceAll(text, `\`, `\\`)
+	text = strings.ReplaceAll(text, "[", `\[`)
+	text = strings.ReplaceAll(text, "]", `\]`)
+	text = strings.ReplaceAll(text, "<", `\<`)
+	text = strings.ReplaceAll(text, ">", `\>`)
+	return text
+}
+
+func escapeExcerpt(text string) string {
+	return strings.NewReplacer(
+		`\`, `\\`,
+		"[", `\[`,
+		"]", `\]`,
+		"(", `\(`,
+		")", `\)`,
+		"`", "\\`",
+		"<", `\<`,
+		">", `\>`,
+	).Replace(text)
 }
 
 func (s source) label() string {

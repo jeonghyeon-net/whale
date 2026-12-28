@@ -16,6 +16,11 @@ type arguments struct {
 	MaxResults int     `json:"max_results"`
 }
 
+const (
+	defaultMaxResults = 10
+	maxSearchQueries  = 16
+)
+
 func parseArguments(data jsontext.Value) (arguments, error) {
 	var parsed arguments
 	if err := json.Unmarshal(data, &parsed); err != nil {
@@ -27,6 +32,12 @@ func parseArguments(data jsontext.Value) (arguments, error) {
 func (a arguments) validate() error {
 	if len(a.Queries) == 0 {
 		return errors.New("queries must contain at least one query")
+	}
+	if len(a.Queries) > maxSearchQueries {
+		return fmt.Errorf("at most %d queries are allowed", maxSearchQueries)
+	}
+	if a.MaxResults < 0 {
+		return errors.New("max_results must not be negative")
 	}
 	if slices.ContainsFunc(a.Queries, query.isBlank) {
 		return errors.New("each query must be a non-empty string")

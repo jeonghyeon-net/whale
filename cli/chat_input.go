@@ -39,8 +39,16 @@ func (c *chat) press(pressed key) {
 		c.feed.hidesTodos = !c.feed.hidesTodos
 	case keyRedraw:
 		c.needsRedraw = true
+	case keySendNow:
+		c.sendQueuedNow()
 	default:
 		c.edit(pressed)
+	}
+}
+
+func (c *chat) sendQueuedNow() {
+	if c.lead != nil && len(c.feed.waiting) > 0 && c.lead.IsRunning() {
+		c.lead.Interrupt()
 	}
 }
 

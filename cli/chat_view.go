@@ -65,7 +65,7 @@ func (c *chat) addInput(view *block, columns, rows int) {
 func (c *chat) placeholder() string {
 	switch {
 	case len(c.feed.waiting) > 0:
-		return "Press up to edit queued messages"
+		return "Up edits queued messages · ctrl+enter sends now"
 	case c.lead != nil && c.feed.tokens.context == 0:
 		return "Ask whale to do something · ? for shortcuts"
 	}

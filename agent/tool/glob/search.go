@@ -6,24 +6,22 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"strings"
-	"sync"
+
+	"github.com/jeonghyeon-net/whale/agent/tool/ripgrep"
 )
 
-var available = sync.OnceValue(func() bool {
-	command := exec.Command("rg", "--version")
-	command.Dir = os.TempDir()
-	return command.Run() == nil
-})
-
-func IsAvailable() bool { return available() }
+func IsAvailable() bool { return ripgrep.Available() }
 
 func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	command := exec.CommandContext(ctx, "rg", options...)
+	path := ripgrep.Path()
+	if path == "" {
+		return "", fmt.Errorf("rg is not installed")
+	}
+	command := exec.CommandContext(ctx, path, options...)
 	command.Dir = t.Directory
 	complaint := beginning{size: t.MaxOutputBytes}
 	command.Stderr = &complaint

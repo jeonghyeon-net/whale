@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,32 @@ func TestInterruptStopsToolsAndTheSessionGoesOn(t *testing.T) {
 	messages := lastMessages(model)
 	if len(messages) != 5 || !strings.Contains(resultText(messages[3]), "interrupted") {
 		t.Fatalf("got %+v", messages)
+	}
+}
+
+func TestInterruptReadsQueuedMessageImmediately(t *testing.T) {
+	started := make(chan struct{})
+	block := testTool{name: "block", run: func(ctx context.Context, _ jsontext.Value) (string, error) {
+		close(started)
+		<-ctx.Done()
+		return "", ctx.Err()
+	}}
+	model := &scriptedModel{answers: []answer{
+		call({ID: "1", Name: "block", Arguments: `{}`}),
+		say("steered answer"),
+	}}
+	agent, recorded := startAgent(t, model, block)
+	agent.Send({Text: "first"})
+	<-started
+	agent.Send({Text: "steered message"})
+	agent.Interrupt()
+	agent.Wait(t.Context())
+	turns := eventsOf[TurnFinished](recorded)
+	if len(turns) != 2 || !errors.Is(turns[0].Err, context.Canceled) || turns[1].Answer != "steered answer" {
+		t.Fatalf("got %+v", turns)
+	}
+	if !strings.Contains(fmt.Sprint(lastMessages(model)), "steered message") {
+		t.Fatal("the queued message was not read after the interrupt")
 	}
 }
 

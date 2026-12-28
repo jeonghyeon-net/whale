@@ -66,7 +66,11 @@ func TestRefusalsGrowUntilSuccess(t *testing.T) {
 		wantWait(t, &refusals, 2*time.Second)
 		time.Sleep(2 * time.Second)
 		wantWait(t, &refusals, 4*time.Second)
+		guess := refusals.guess
 		refusals.add(time.Hour)
+		if refusals.guess != guess {
+			t.Fatalf("server backoff changed guess from %s to %s", guess, refusals.guess)
+		}
 		refusals.clear()
 		wantWait(t, &refusals, time.Second)
 	})

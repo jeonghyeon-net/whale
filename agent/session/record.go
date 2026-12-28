@@ -20,6 +20,7 @@ type start struct {
 	Directory      string   `json:"directory"`
 	Parent         fileName `json:"parent,omitzero"`
 	InheritedUntil int64    `json:"inherited_until,omitzero"`
+	Kind           string   `json:"kind,omitzero"`
 }
 
 type summary struct {

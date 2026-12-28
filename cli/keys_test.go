@@ -12,6 +12,9 @@ func TestKeysAreDecoded(t *testing.T) {
 		"\r":                       {name: keyEnter},
 		"\x1b\r":                   {name: keyNewline},
 		"\x1b[13;2u":               {name: keyNewline},
+		"\x1b[13;5u":               {name: keySendNow},
+		"\x1b[13;6u":               {name: keySendNow},
+		"\x1b[27;5;13~":            {name: keySendNow},
 		"\x03":                     {name: keyInterrupt},
 		"\x1b[99;5u":               {name: keyInterrupt},
 		"\x1b[99;133u":             {name: keyInterrupt},
@@ -33,6 +36,23 @@ func TestKeysAreDecoded(t *testing.T) {
 		_, size := decodeKey([]byte(unfinished))
 		want(t, size, 0)
 	}
+}
+
+func TestControlXControlSSendsQueuedMessagesNow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		input, typing := io.Pipe()
+		keys := readKeys(input)
+		go func() {
+			typing.Write([]byte("\x18"))
+			typing.Write([]byte("\x13"))
+		}()
+		want(t, (<-keys).name, keySendNow)
+		go typing.Write([]byte("\x18a"))
+		want(t, (<-keys).text, "a")
+		typing.Close()
+		_, isOpen := <-keys
+		want(t, isOpen, false)
+	})
 }
 
 func TestSplitKeysAreJoinedAndLoneEscapeIsAKey(t *testing.T) {

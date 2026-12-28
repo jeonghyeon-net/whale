@@ -17,10 +17,14 @@ func (r *refusals) add(serverWait time.Duration) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	now := time.Now()
-	if !now.Before(r.until) {
-		r.guess = max(2*r.guess, time.Second)
+	wait := serverWait
+	if wait <= 0 {
+		if !now.Before(r.until) {
+			r.guess = max(2*r.guess, time.Second)
+		}
+		wait = r.guess
 	}
-	if until := now.Add(cmp.Or(serverWait, r.guess)); until.After(r.until) {
+	if until := now.Add(wait); until.After(r.until) {
 		r.until = until
 	}
 }
@@ -29,6 +33,14 @@ func (r *refusals) clear() {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	r.guess, r.until = 0, time.Time{}
+}
+
+func (r *refusals) clearIfIdle() {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if !time.Now().Before(r.until) {
+		r.guess, r.until = 0, time.Time{}
+	}
 }
 
 func (r *refusals) remaining() time.Duration {

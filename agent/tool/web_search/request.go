@@ -13,6 +13,13 @@ import (
 const defaultMaxSilence = 30 * time.Second
 
 func (s *Service) search(parent context.Context, query query, maxResults int) (answer, error) {
+	if s.find != nil {
+		return s.find(parent, query, maxResults)
+	}
+	return s.searchMCP(parent, query, maxResults)
+}
+
+func (s *Service) searchMCP(parent context.Context, query query, maxResults int) (answer, error) {
 	body, err := s.encodeCall(query, maxResults)
 	if err != nil {
 		return {}, err
