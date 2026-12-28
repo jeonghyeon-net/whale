@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 type editor struct {
@@ -37,7 +38,7 @@ func (e *editor) remember(text string) {
 
 func (e *editor) press(pressed key) {
 	switch pressed.name {
-	case keyText:
+	case keyText, keyPaste:
 		e.insert(clean(pressed.text))
 	case keyNewline:
 		e.insert("\n")
@@ -48,7 +49,7 @@ func (e *editor) press(pressed key) {
 	case keyLeft, keyRight, keyWordLeft, keyWordRight, keyHome, keyEnd:
 		e.cursor = e.target(pressed.name)
 	case keyBackspace:
-		e.deleteTo(e.target(keyLeft))
+		e.deleteTo(e.previous())
 	case keyDelete:
 		e.deleteTo(e.target(keyRight))
 	case keyDeleteWord:
@@ -58,6 +59,15 @@ func (e *editor) press(pressed key) {
 	case keyDeleteToEnd:
 		e.deleteTo(e.target(keyEnd))
 	}
+}
+
+func (e *editor) previous() int {
+	before := string(e.text[:e.cursor])
+	attached := placeholder.FindAllStringIndex(before, -1)
+	if len(attached) > 0 && attached[len(attached)-1][1] == len(before) {
+		return utf8.RuneCountInString(before[:attached[len(attached)-1][0]])
+	}
+	return e.target(keyLeft)
 }
 
 func (e *editor) insert(text string) {

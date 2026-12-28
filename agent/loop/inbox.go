@@ -62,12 +62,16 @@ func (a *Agent) readInbox(hasUnread bool) error {
 }
 
 func (a *Agent) readFirstInput(hasUnread bool) (hasMore bool, err error) {
-	next := a.firstInput()
-	err = a.options.Session.Append(next.message)
-	if hasUnread && errors.Is(err, session.ErrMessageTooLarge) {
+	next, found := a.startReading()
+	if !found {
 		return false, nil
 	}
-	a.removeFirstInput()
+	err = a.options.Session.Append(next.message)
+	isPostponed := hasUnread && errors.Is(err, session.ErrMessageTooLarge)
+	a.endReading(isPostponed)
+	if isPostponed {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -82,14 +86,28 @@ func (a *Agent) hasInput() bool {
 	return len(a.inbox) > 0
 }
 
-func (a *Agent) firstInput() input {
+func (a *Agent) claimInput() (found bool) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	return a.inbox[0]
+	a.isReading = len(a.inbox) > 0
+	return a.isReading
 }
 
-func (a *Agent) removeFirstInput() {
+func (a *Agent) startReading() (first input, found bool) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	a.inbox = a.inbox[1:]
+	if len(a.inbox) == 0 {
+		return {}, false
+	}
+	a.isReading = true
+	return a.inbox[0], true
+}
+
+func (a *Agent) endReading(isPostponed bool) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	a.isReading = false
+	if !isPostponed {
+		a.inbox = a.inbox[1:]
+	}
 }

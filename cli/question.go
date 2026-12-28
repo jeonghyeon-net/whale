@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/tool/ask_user_question"
@@ -21,22 +22,36 @@ func (c *chat) Ask(ctx context.Context, questions []ask_user_question.Question) 
 }
 
 func (c *chat) askOne(ctx context.Context, question ask_user_question.Question) (ask_user_question.Answer, error) {
-	answered := make(chan ask_user_question.Answer, 1)
-	asked := askingFor(question, func(answer ask_user_question.Answer) {
-		c.feed.note("? " + question.Text + "\n  " + describeAnswer(answer))
-		answered <- answer
-	})
+	given, err := c.wait(ctx, askingFor(question))
+	if ctx.Err() != nil {
+		return {}, err
+	}
+	answer := ask_user_question.Answer{ID: question.ID, Selected: labelsOf(question.Options, given.indexes), Custom: given.text}
+	c.update(func() { c.feed.note("? " + question.Text + "\n  " + describeAnswer(answer)) })
+	return answer, nil
+}
+
+func (c *chat) wait(ctx context.Context, asked *picker) (picked, error) {
+	answered := make(chan picked, 1)
+	asked.done = func(answer picked) { answered <- answer }
 	c.update(func() { c.pick(asked) })
 	select {
 	case answer := <-answered:
-		return answer, nil
+		return answer, answer.problem()
 	case <-ctx.Done():
 		c.update(func() { c.closePicker(asked) })
 		return {}, ctx.Err()
 	}
 }
 
-func askingFor(question ask_user_question.Question, done func(ask_user_question.Answer)) *picker {
+func (p picked) problem() error {
+	if len(p.indexes) == 0 && p.text == "" {
+		return context.Canceled
+	}
+	return nil
+}
+
+func askingFor(question ask_user_question.Question) *picker {
 	title := clean(question.Text)
 	if question.Header != "" {
 		title = clean(question.Header) + "\n" + title
@@ -45,9 +60,19 @@ func askingFor(question ask_user_question.Question, done func(ask_user_question.
 	for _, option := range question.Options {
 		choices = append(choices, {label: clean(option.Label), description: clean(option.Description)})
 	}
-	return &picker{title: title, choices: choices, takesText: true, isMulti: question.MultiSelect, done: func(picked []int, text string) {
-		done({ID: question.ID, Selected: labelsOf(question.Options, picked), Custom: text})
-	}}
+	return &picker{title: title, choices: choices, takesText: true, isMulti: question.MultiSelect}
+}
+
+func (c *chat) pick(added *picker) { c.pickers = append(c.pickers, added) }
+
+func (c *chat) pressPicker(current *picker, pressed key) {
+	if current.press(pressed) {
+		c.closePicker(current)
+	}
+}
+
+func (c *chat) closePicker(closed *picker) {
+	c.pickers = slices.DeleteFunc(c.pickers, func(one *picker) bool { return one == closed })
 }
 
 func labelsOf(options []ask_user_question.Option, picked []int) []string {

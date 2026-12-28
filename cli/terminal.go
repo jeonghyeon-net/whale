@@ -25,6 +25,13 @@ func windowSize() (columns, rows int) {
 	return int(size.columns), int(size.rows)
 }
 
+type windowSizes struct{ columns, rows int }
+
+func currentSize() windowSizes {
+	columns, rows := windowSize()
+	return {columns: columns, rows: rows}
+}
+
 func startKeyboard() (stop func(), err error) {
 	saved, err := readMode(os.Stdin)
 	if err != nil {

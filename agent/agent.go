@@ -26,6 +26,8 @@ func (a *Agent) Send(content ...session.Content) {
 	a.jobs.StopWaiting()
 }
 
+func (a *Agent) TakeBack() bool                 { return a.loop.TakeBack() }
+func (a *Agent) ReadsImages() bool              { return a.model.ReadsImages() }
 func (a *Agent) Interrupt()                     { a.loop.Interrupt() }
 func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }

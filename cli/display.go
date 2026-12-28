@@ -27,28 +27,28 @@ func (b *block) keepLast(rows int) {
 }
 
 type display struct {
-	output  io.Writer
-	columns int
-	shown   block
+	output io.Writer
+	shown  block
 }
 
-func (d *display) draw(finished string, live block, columns int) error {
-	if finished == "" && columns == d.columns && live.row == d.shown.row && live.column == d.shown.column && slices.Equal(live.lines, d.shown.lines) {
+const clearEverything = "\x1b[2J\x1b[3J\x1b[H"
+
+func (d *display) draw(finished []string, live block, isRedraw bool) error {
+	isSame := live.row == d.shown.row && live.column == d.shown.column && slices.Equal(live.lines, d.shown.lines)
+	switch {
+	case isRedraw:
+		return d.write(clearEverything, finished, live)
+	case len(finished) == 0 && isSame:
 		return nil
 	}
-	frame := "\x1b[?2026h\r" + up(d.shown.rowsAboveCursor(columns)) + "\x1b[J" + finished + strings.Join(live.lines, "\n") +
-		"\r" + up(len(live.lines)-1-live.row) + right(live.column) + "\x1b[?2026l"
-	d.shown, d.columns = live, columns
-	_, err := io.WriteString(d.output, frame)
-	return err
+	return d.write("\r"+up(d.shown.row)+"\x1b[J", finished, live)
 }
 
-func (b block) rowsAboveCursor(columns int) int {
-	rows := 0
-	for _, line := range b.lines[:min(b.row, len(b.lines))] {
-		rows += max(1, (textWidth(line)+columns-1)/columns)
-	}
-	return rows
+func (d *display) write(erase string, finished []string, live block) error {
+	d.shown = live
+	_, err := io.WriteString(d.output, "\x1b[?2026h"+erase+strings.Join(slices.Concat(finished, live.lines), "\n")+
+		"\r"+up(len(live.lines)-1-live.row)+right(live.column)+"\x1b[?2026l")
+	return err
 }
 
 func up(rows int) string {

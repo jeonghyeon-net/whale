@@ -69,11 +69,13 @@ func (s *savedGoal) change(edit func(*goal) error) (goal, error) {
 	return next, nil
 }
 
-func (s *savedGoal) isActive() bool {
+func (s *savedGoal) read() goal {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	return s.current.Phase == goalActive
+	return s.current
 }
+
+func (s *savedGoal) isActive() bool { return s.read().Phase == goalActive }
 
 func (s *savedGoal) pause() {
 	s.mutex.Lock()
@@ -89,6 +91,13 @@ func (g *goal) start(objective string, maxRounds int) error {
 	}
 	*g = {Objective: objective, Phase: goalActive, MaxRounds: maxRounds}
 	return nil
+}
+
+func (g *goal) replace(objective string) error {
+	if g.Objective != "" && g.Phase != goalComplete {
+		return fmt.Errorf("there is already a goal, and it is %s; edit or clear it first", g.Phase)
+	}
+	return g.start(objective, 0)
 }
 
 func (g *goal) update(update update_goal.Update) error {

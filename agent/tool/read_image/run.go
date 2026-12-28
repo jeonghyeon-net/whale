@@ -42,7 +42,7 @@ func (t Tool) ReadFile(_ context.Context, data jsontext.Value) (mediaType string
 	if err != nil {
 		return "", nil, err
 	}
-	return prepare(content)
+	return Prepare(content)
 }
 
 func checkIsImage(path string) error {

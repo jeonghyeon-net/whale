@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -26,7 +25,7 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 		return {}, err
 	}
 	flags := flag.NewFlagSet("whale", flag.ExitOnError)
-	model := flags.String("m", saved.Model, "`provider/model` to use")
+	model := flags.String("m", "", "`provider/model` to use")
 	effort := flags.String("e", "", "reasoning `effort`")
 	isContinued := flags.Bool("c", false, "continue the last session of this directory")
 	flags.Usage = func() {
@@ -34,18 +33,11 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 		flags.PrintDefaults()
 	}
 	flags.Parse(arguments)
-	if *model == "" {
-		return {}, errors.New("choose a model with -m <provider>/<model> or \"model\" in ~/.whale/settings.json; `whale models` lists them")
-	}
-	savedEffort := saved.Effort
-	if *model != saved.Model {
-		savedEffort = ""
-	}
 	options, err := saved.options(home, directory)
 	if err != nil {
 		return {}, err
 	}
-	options.Route, err = agent.ParseRoute(*model, cmp.Or(loop.Effort(*effort), savedEffort))
+	options.Route, err = modelChoice{*model, loop.Effort(*effort)}.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
 	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " ")}, err
 }
 
@@ -61,6 +53,11 @@ func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, 
 		return nil, errNoSession
 	}
 	return agent.Resume(ctx, sessions[0].Path, options)
+}
+
+func (l launch) hasNoSession() bool {
+	sessions, err := l.sessionsHere()
+	return err == nil && len(sessions) == 0
 }
 
 func resuming(path string) opener {

@@ -15,7 +15,7 @@ const (
 	mostDecodedPixels   = 1 << 28
 )
 
-func prepare(content []byte) (mediaType string, prepared []byte, err error) {
+func Prepare(content []byte) (mediaType string, prepared []byte, err error) {
 	if http.DetectContentType(content) == webP {
 		return webP, content, checkWebP(content)
 	}

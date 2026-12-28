@@ -21,7 +21,7 @@ func TestKeysAreDecoded(t *testing.T) {
 		"\x1b[1;129A":              {name: keyUp},
 		"\x1b[1;5D":                {name: keyWordLeft},
 		"\x1b[3;129~":              {name: keyDelete},
-		"\x1b[200~a\r\nb\x1b[201~": {name: keyText, text: "a\nb"},
+		"\x1b[200~a\r\nb\x1b[201~": {name: keyPaste, text: "a\nb"},
 		"\x1b[5~":                  {},
 	}
 	for input, expected := range cases {

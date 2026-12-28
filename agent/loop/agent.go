@@ -30,6 +30,7 @@ type Agent struct {
 	idle      chan struct{}
 	stopTurn  context.CancelFunc
 	isRunning bool
+	isReading bool
 	isClosed  bool
 }
 

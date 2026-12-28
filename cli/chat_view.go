@@ -8,18 +8,24 @@ import (
 	"time"
 )
 
-var spinner = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
+var spinner = []rune("·✢✳✶✻✽✻✶✳✢")
+
+var verbs = []string{"Diving", "Surfacing", "Swimming", "Drifting", "Breaching", "Singing", "Sounding", "Cruising", "Spouting", "Migrating"}
 
 func (c *chat) view(columns, rows int) block {
 	var view block
-	view.add(c.feed.view(columns)...)
-	if status := c.status(); status != "" {
-		view.add(yellow.paint(shorten(status, columns)))
+	view.addPart(c.feed.view(columns))
+	if status := c.status(columns); len(status) > 0 {
+		view.addPart(append(status, c.feed.belowStatus(columns)...))
+	} else {
+		view.addPart(c.feed.todoLines(columns))
 	}
-	if len(view.lines) > 0 || c.feed.last != "" {
-		view.lines = append([]string{""}, view.lines...)
+	view.addPart(c.feed.waitingLines(columns))
+	if len(c.feed.entries) > 0 {
+		view.add("")
 	}
 	if last := len(c.pickers) - 1; last >= 0 {
+		view.add(accent.paint(strings.Repeat("─", columns)))
 		view.addWithCursor(c.pickers[last].view(columns, rows/2))
 	} else {
 		c.addInput(&view, columns, rows)
@@ -28,45 +34,69 @@ func (c *chat) view(columns, rows int) block {
 	return view
 }
 
+func (b *block) addPart(lines []string) {
+	if len(lines) > 0 {
+		b.add("")
+		b.add(lines...)
+	}
+}
+
 func (c *chat) addInput(view *block, columns, rows int) {
 	view.add(dim.paint(strings.Repeat("─", columns)))
 	typed := c.editor.view(columns-2, rows/3+1)
-	for index := range typed.lines {
-		typed.lines[index] = "  " + typed.lines[index]
-	}
-	typed.lines[0] = "›" + typed.lines[0][1:]
+	typed.lines = hang(typed.lines, "❯ ", "  ")
 	typed.column += 2
 	view.addWithCursor(typed)
 	view.add(dim.paint(strings.Repeat("─", columns)))
-	for _, command := range c.suggestedCommands() {
-		view.add("  " + cyan.paint("/"+command.name) + "  " + dim.paint(shorten(command.description, columns-len(command.name)-5)))
+	if len(c.suggested.choices) > 0 {
+		view.add(c.suggested.view(columns, max(rows/3, 1))...)
+		return
 	}
-	view.add(dim.paint(shorten(c.footer(), columns)))
+	view.add(dim.paint("  " + shorten(c.footer(), columns-2)))
 }
 
-func (c *chat) status() string {
-	frame := string(spinner[time.Now().UnixMilli()/spinnerInterval.Milliseconds()%int64(len(spinner))])
+func (c *chat) status(columns int) []string {
+	frame := accent.paint(string(spinner[time.Now().UnixMilli()/120%int64(len(spinner))]))
+	started := c.feed.turn.started
 	switch {
 	case c.isLeaving:
-		return "press ctrl-c again to quit"
+		return nil
 	case c.busy != "":
-		return frame + " " + c.busy
+		return []string{frame + " " + accent.paint(strings.ToUpper(c.busy[:1])+c.busy[1:]+"…")}
 	case c.feed.problem != "":
-		return frame + " " + clean(c.feed.problem)
-	case !c.feed.turnStarted.IsZero():
-		return frame + " working " + elapsed(c.feed.turnStarted) + " · esc to interrupt"
+		return hang(wrapWords(red.paint(clean(c.feed.problem)), columns-2), frame+" ", "  ")
+	case !started.IsZero():
+		verb := verbs[started.Unix()%int64(len(verbs))]
+		return []string{frame + " " + accent.paint(verb+"…") + dim.paint(" ("+c.progress()+")")}
 	case len(c.feed.subagents) > 0:
-		return frame + " waiting for subagents"
+		return []string{frame + " " + accent.paint("Waiting for agents…")}
 	}
-	return ""
+	return nil
+}
+
+func (c *chat) progress() string {
+	parts := []string{elapsed(c.feed.turn.started)}
+	if tokens := c.feed.turn.outputTokens; tokens > 0 {
+		parts = append(parts, "↓ "+inThousands(tokens)+" tokens")
+	}
+	return strings.Join(append(parts, "esc to interrupt"), " · ")
 }
 
 func (c *chat) footer() string {
 	directory := shortPath(c.launch.options.Home, c.launch.options.Directory)
-	if c.lead == nil {
+	switch {
+	case c.isLeaving:
+		return "Press Ctrl-C again to exit"
+	case c.feed.results != nil:
+		return "Showing everything · ctrl+o to toggle"
+	case c.lead == nil:
 		return directory
 	}
-	parts := []string{c.lead.Route().String(), fmt.Sprintf("context %dk of %dk", c.feed.usedTokens/1000, c.lead.ContextTokens()/1000)}
+	used := c.feed.tokens
+	parts := []string{c.lead.Route().String(), fmt.Sprintf("context %s/%s", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
+	if used.input > 0 {
+		parts = append(parts, fmt.Sprintf("cache %d%%", used.cached*100/used.input))
+	}
 	if c.lead.AreJobsRunning() {
 		parts = append(parts, "jobs running")
 	}

@@ -11,7 +11,7 @@ const settingsExample = `{"accounts":[{"name":"main","api_key":"...","plan":"go"
 
 type settings struct {
 	Accounts          []account `json:"accounts"`
-	MaxSilenceSeconds int       `json:"max_silence_seconds"`
+	MaxSilenceSeconds int       `json:"max_silence_seconds,omitzero"`
 }
 
 func readSettings(path string) (settings, error) {

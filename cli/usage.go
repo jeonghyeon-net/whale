@@ -51,3 +51,11 @@ func describeWindow(window loop.UsageWindow) string {
 	}
 	return text
 }
+
+func (c *chat) showUsage(string) {
+	launch := c.launch
+	c.inBackground("asking each account", func(ctx context.Context) (report func(), err error) {
+		text := launch.describeUsage(ctx)
+		return func() { c.feed.note(text) }, nil
+	})
+}

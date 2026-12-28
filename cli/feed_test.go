@@ -16,31 +16,51 @@ func showAll(shown *feed, events ...loop.Event) string {
 	for _, event := range events {
 		shown.show(agent.LeadName, event)
 	}
-	return styleSequence.ReplaceAllString(shown.takeFinished(), "")
+	return visible(shown.takeNew(60, false))
 }
 
-func TestAnswerIsPrintedLineByLine(t *testing.T) {
+func visible(lines []string) string {
+	text := styleSequence.ReplaceAllString(strings.Join(lines, "\n"), "")
+	var trimmed []string
+	for line := range strings.SplitSeq(text, "\n") {
+		trimmed = append(trimmed, strings.TrimRight(line, " "))
+	}
+	return strings.Join(trimmed, "\n")
+}
+
+func TestAnswerIsShownLineByLine(t *testing.T) {
 	shown := newFeed("/work")
 	want(t, showAll(shown, loop.Shown{Delta: {Reasoning: "hmm"}}), "")
-	wantLines(t, shown.view(20), dim.paint("hmm"))
-	want(t, showAll(shown, loop.Shown{Delta: {Text: "\n\n**one**\ntw"}}), "one\n")
-	wantLines(t, shown.view(20), "tw")
-	want(t, showAll(shown, loop.Shown{Delta: {Text: "o\x1b[2J"}}, loop.Replied{Reply: {Message: {ContextTokens: 7}}}), "two[2J\n")
+	want(t, visible(shown.belowStatus(20)), "  ⎿  hmm")
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "\n\n**one**\n\ntw"}}), "● one")
+	want(t, visible(shown.view(20)), "  tw")
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "o\x1b[2J"}}, loop.Replied{Reply: {Message: {ContextTokens: 7}}}), "\n  two[2J")
 	want(t, len(shown.view(20)), 0)
-	want(t, shown.usedTokens, 7)
+	want(t, shown.tokens.context, 7)
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "next\n"}}), "\n● next")
+}
+
+func TestTheConversationFollowsTheWidth(t *testing.T) {
+	shown := newFeed("/work")
+	showAll(shown, loop.Shown{Delta: {Text: "- 가나다 라마바 **사아 자차**\n"}})
+	want(t, visible(shown.takeNew(60, true)), "● - 가나다 라마바 사아 자차")
+	want(t, visible(shown.takeNew(12, true)), "● - 가나다\n    라마바\n    사아\n    자차")
 }
 
 func TestToolsShowWhatTheyDid(t *testing.T) {
 	shown := newFeed("/work")
-	edit := session.ToolCall{ID: "1", Name: "edit", Arguments: `{"file_path":"/work/a.go","old_string":"x","new_string":"y\nz"}`}
+	edit := session.ToolCall{ID: "1", Name: "edit", Arguments: `{"file_path":"/work/a.go","old_string":"a\nx\nb","new_string":"a\ny\nz\nb"}`}
 	bash := session.ToolCall{ID: "2", Name: "bash", Arguments: `{"command":"go test"}`}
 	got := showAll(shown, loop.ToolStarted{Call: edit}, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "1"})
-	want(t, got, "● edit a.go 0s\n  -x\n  +y\n  +z\n")
-	want(t, len(shown.view(40)), 1)
-	got = showAll(shown, loop.ToolFinished{CallID: "2", Result: "1\n2\n3\n4\n5\n6\n7"})
-	want(t, got, "● bash go test 0s\n  … 2 more lines\n  3\n  4\n  5\n  6\n  7\n")
+	want(t, got, "● Update(a.go)\n  ⎿  Added 2 lines, removed 1 line\n      a\n     -x\n     +y\n     +z\n      b")
+	want(t, visible(shown.view(40)), "● Bash(go test)\n  ⎿  Running… 0s")
+	got = showAll(shown, loop.ToolFinished{CallID: "2", Result: "1\n2\n3\n4\n5"})
+	want(t, got, "\n● Bash(go test)\n  ⎿  1\n     2\n     3\n     … +2 lines (ctrl+o to expand)")
+	shown.results = map[session.ToolCallID]string{"2": "1\n2\n3\n4\n5"}
+	want(t, strings.Contains(visible(shown.takeNew(60, true)), "     4\n     5"), true)
+	shown.results = nil
 	got = showAll(shown, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "2", Err: errors.New("boom")})
-	want(t, got, "● bash go test 0s\n  boom\n")
+	want(t, strings.HasSuffix(got, "● Bash(go test)\n  ⎿  Error: boom"), true)
 }
 
 func TestTodosStayUntilAllAreDone(t *testing.T) {
@@ -49,25 +69,25 @@ func TestTodosStayUntilAllAreDone(t *testing.T) {
 		return {ID: "1", Name: "todo_write", Arguments: session.EncodedJSON(`{"todos":[{"content":"a","status":"completed"},{"content":"b","status":"` + second + `"}]}`)}
 	}
 	showAll(shown, loop.ToolStarted{Call: todos("in_progress")}, loop.ToolFinished{CallID: "1"})
-	wantLines(t, shown.view(40), dim.paint("✓ a"), yellow.paint("▸ b"))
+	want(t, visible(shown.todoLines(40)), "✔ a\n◼ b")
 	showAll(shown, loop.ToolStarted{Call: todos("completed")}, loop.ToolFinished{CallID: "1"})
-	want(t, len(shown.view(40)), 0)
+	want(t, len(shown.todoLines(40)), 0)
 }
 
 func TestSentMessagesWaitUntilTheyAreRead(t *testing.T) {
 	shown := newFeed("/work")
 	shown.waiting = []string{"hello"}
-	want(t, len(shown.view(40)), 1)
-	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "hello"}}}}), "› hello\n")
-	want(t, len(shown.view(40)), 0)
-	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<goal_round>\nObjective: x\n</goal_round>"}}}}), "\n· Objective: x\n")
+	want(t, visible(shown.waitingLines(40)), "❯ hello")
+	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<skill_content>"}, {Text: "hello"}}}}), "❯ hello")
+	want(t, len(shown.waitingLines(40)), 0)
+	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<goal_round>\nObjective: x\n</goal_round>"}}}}), "\n● Objective: x")
 }
 
 func TestTurnEndings(t *testing.T) {
 	shown := newFeed("/work")
-	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "half\n\ninterrupted\n")
-	want(t, shown.turnStarted.IsZero(), true)
-	want(t, showAll(shown, loop.TurnFinished{Err: errors.New("no money")}), "no money\n")
+	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "● half\n  ⎿  Interrupted · What should whale do instead?")
+	want(t, shown.turn.started.IsZero(), true)
+	want(t, showAll(shown, loop.TurnFinished{Err: errors.New("no money")}), "  ⎿  no money")
 }
 
 func TestEarlierMessagesAreShownAgain(t *testing.T) {
@@ -76,12 +96,9 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 		session.UserMessage{Content: {{Text: "fix it"}}},
 		session.UserMessage{Content: {{Text: "<system-reminder>\nThe time is now 1.\n</system-reminder>"}}},
 		session.AssistantMessage{Text: "sure", ToolCalls: {{ID: "1", Name: "read", Arguments: `{"file_path":"a"}`}}},
-		session.ToolResult{CallID: "1"},
+		session.ToolResult{CallID: "1", Content: {{Text: "x\ny"}}},
 	})
-	got := styleSequence.ReplaceAllString(shown.takeFinished(), "")
-	if !strings.HasPrefix(got, "› fix it\n") || !strings.HasSuffix(got, "\nsure\n\n● read a\n") {
-		t.Errorf("got %q", got)
-	}
+	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\n● The time is now 1.\n\n● sure\n\n● Read(a)\n  ⎿  Read 2 lines (ctrl+o to expand)")
 }
 
 func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {
@@ -92,4 +109,20 @@ func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {
 	if len(shown.reasoning) > 4*shownThoughtLines*columnsOfText()*utf8.UTFMax || !strings.HasSuffix(shown.reasoning, "생각 ") {
 		t.Fatal(len(shown.reasoning))
 	}
+}
+
+func TestMarkdown(t *testing.T) {
+	shown := newFeed("/work")
+	got := showAll(shown, loop.Shown{Delta: {Text: "## Title\n1. run `a**b**` and **c**\n```go\n# not a title\n```\n2 * 3 * 4\n|a|b|\n|-|-|\n|가|`x`|\n\nend\n"}})
+	want(t, got, `● Title
+  1. run a**b** and c
+    # not a title
+  2 * 3 * 4
+  ┌────┬───┐
+  │ a  │ b │
+  ├────┼───┤
+  │ 가 │ x │
+  └────┴───┘
+
+  end`)
 }

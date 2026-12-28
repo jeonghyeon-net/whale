@@ -13,14 +13,14 @@ const introduction = `A skill is a reusable set of task-specific instructions. T
 const guidance = "If the user names a skill, or the task clearly matches a skill's description, call the `skill` tool with the exact skill name before taking task actions. Load all applicable skills, then follow their full instructions. This catalog contains summaries only; do not infer or follow a skill's instructions until it has been loaded.\n" +
 	"A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the `skill` tool again for that skill."
 
+const howToCreate = "To create a skill, write %s/<name>/SKILL.md, or %s/<name>/SKILL.md for this project only. It starts with a frontmatter that has `name` and `description`, where the description says when to use the skill; the instructions follow. The `skill` tool can load it right away."
+
 var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 func (s Skills) Catalog(maxBytes int) string {
 	usable, broken := s.find()
 	blocks := slices.Concat(s.availableSkills(listed(usable), maxBytes), brokenSkills(broken, maxBytes))
-	if len(blocks) == 0 {
-		return ""
-	}
+	blocks = append(blocks, fmt.Sprintf(howToCreate, s.forAll, s.forProject))
 	return "<system-reminder>\n" + strings.Join(blocks, "\n\n") + "\n</system-reminder>"
 }
 

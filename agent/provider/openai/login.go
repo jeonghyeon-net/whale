@@ -14,17 +14,11 @@ func (p *Provider) Login(ctx context.Context, name loop.AccountName, show func(a
 	if err != nil {
 		return err
 	}
-	server, err := startCallbackServer(attempt.state)
-	if err != nil {
-		return err
+	signedIn, err := attempt.run(ctx, p.auth, show, pasted)
+	if rejected, isRejected := errors.AsType[errCodeRejected](err); isRejected {
+		attempt.known.ClientID = rejected.issued
+		signedIn, err = newLoginAttempt(attempt.host, attempt.known).run(ctx, p.auth, show, pasted)
 	}
-	defer server.stop()
-	show(attempt.address(p.auth, server.redirectURL))
-	answer, err := attempt.wait(ctx, server.callbacks, pasted)
-	if err != nil {
-		return err
-	}
-	signedIn, err := attempt.finish(ctx, p.auth, server.redirectURL, answer)
 	if err != nil {
 		return err
 	}

@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -49,12 +48,4 @@ func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
 	opened.setup = {System: t.systemPrompt(opened), Tools: loop.Definitions(t.newAgent("", opened).tools())}
 	t.models[route] = opened
 	return opened, nil
-}
-
-func (t *team) provider(name loop.ProviderName) (loop.Provider, error) {
-	provider := t.options.Providers[name]
-	if provider == nil {
-		return nil, fmt.Errorf("the provider %q is not set up; available: %v", name, slices.Sorted(maps.Keys(t.options.Providers)))
-	}
-	return provider, nil
 }

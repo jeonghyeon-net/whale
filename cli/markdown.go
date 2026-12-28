@@ -7,33 +7,71 @@ import (
 
 type markdown struct {
 	isCode bool
+	table  []string
+	blanks int
+}
+
+type paragraph struct {
+	first, rest string
+	text        string
+	isCode      bool
 }
 
 var (
 	heading    = regexp.MustCompile(`^#{1,6} +`)
-	bullet     = regexp.MustCompile(`^(\s*)[-*+] +`)
-	inlineMark = regexp.MustCompile("`[^`]+`|\\*\\*[^*]+\\*\\*")
+	listItem   = regexp.MustCompile(`^(\s*)([-*+]|\d+[.)]) +`)
+	inlineMark = regexp.MustCompile("`[^`]+`|\\*\\*[^*]+\\*\\*|~~[^~]+~~|\\[[^\\]]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*]*[^*\\s]\\*")
 )
 
-func (m *markdown) render(line string, columns int) string {
+func (m *markdown) read(line string) paragraph {
 	trimmed := strings.TrimSpace(line)
 	switch {
-	case strings.HasPrefix(trimmed, "```"):
-		m.isCode = !m.isCode
-		return dim.paint(line)
 	case m.isCode:
-		return cyan.paint(line)
+		return {first: "  ", rest: "  ", text: line, isCode: true}
 	case heading.MatchString(line):
-		return bold.paint(strings.ReplaceAll(heading.ReplaceAllString(line, ""), "**", ""))
-	case strings.HasPrefix(trimmed, ">") || trimmed == "---":
-		return dim.paint(line)
+		return {text: bold.paint(strings.ReplaceAll(heading.ReplaceAllString(line, ""), "**", ""))}
+	case trimmed == "---" || trimmed == "***":
+		return {text: dim.paint("───")}
+	case strings.HasPrefix(trimmed, ">"):
+		return {first: dim.paint("▎ "), rest: dim.paint("▎ "), text: dim.paint(strings.TrimSpace(trimmed[1:]))}
 	}
-	return inlineMark.ReplaceAllStringFunc(wrapWords(bullet.ReplaceAllString(line, "$1• "), columns), renderInline)
+	return readListItem(line)
 }
 
-func renderInline(marked string) string {
-	if marked[0] == '`' {
-		return cyan.paint(strings.Trim(marked, "`"))
+func readListItem(line string) paragraph {
+	mark := listItem.FindStringSubmatch(line)
+	if mark == nil {
+		return {text: paintInline(line)}
 	}
-	return bold.paint(strings.Trim(marked, "*"))
+	sign := mark[2]
+	if strings.ContainsAny(sign, "-*+") {
+		sign = "-"
+	}
+	first := mark[1] + sign + " "
+	return {first: first, rest: strings.Repeat(" ", textWidth(first)), text: paintInline(line[len(mark[0]):])}
+}
+
+func (p paragraph) lines(columns int) []string {
+	wrapping := wrapWords
+	if p.isCode {
+		wrapping = wrap
+	}
+	return hang(wrapping(p.text, columns-textWidth(p.first)), p.first, p.rest)
+}
+
+func paintInline(text string) string { return inlineMark.ReplaceAllStringFunc(text, paintMarked) }
+
+func paintMarked(marked string) string {
+	switch {
+	case marked[0] == '`':
+		return accent.paint(marked[1 : len(marked)-1])
+	case strings.HasPrefix(marked, "**"):
+		return bold.paint(marked[2 : len(marked)-2])
+	case marked[0] == '~':
+		return struck.paint(marked[2 : len(marked)-2])
+	case marked[0] == '[':
+		label, address, _ := strings.Cut(marked[1:len(marked)-1], "](")
+		return label + dim.paint(" ("+address+")")
+	}
+	return italic.paint(marked[1 : len(marked)-1])
 }

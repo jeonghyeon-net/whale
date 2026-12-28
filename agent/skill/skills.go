@@ -9,18 +9,19 @@ import (
 
 type Skills struct {
 	folders        []string
+	forProject     string
+	forAll         string
 	maxOutputBytes int
 }
 
 func New(home, directory string, maxOutputBytes int) Skills {
 	project := projectRoot(directory)
-	return {maxOutputBytes: maxOutputBytes, folders: {
-		filepath.Join(project, ".whale/skills"),
+	forProject, forAll := filepath.Join(project, ".whale/skills"), filepath.Join(home, ".whale/skills")
+	return {maxOutputBytes: maxOutputBytes, forProject: forProject, forAll: forAll, folders: {
+		forProject,
 		filepath.Join(project, ".agents/skills"),
-		filepath.Join(project, ".claude/skills"),
-		filepath.Join(home, ".whale/skills"),
+		forAll,
 		filepath.Join(home, ".agents/skills"),
-		filepath.Join(home, ".claude/skills"),
 	}}
 }
 

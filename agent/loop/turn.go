@@ -24,13 +24,14 @@ func (a *Agent) nextTurn() (ctx context.Context, found bool) {
 		close(a.idle)
 		return nil, false
 	}
+	a.isReading = true
 	ctx, a.stopTurn = context.WithCancel(context.Background())
 	return ctx, true
 }
 
 func (a *Agent) turn(ctx context.Context) (answer string, err error) {
 	var last session.AssistantMessage
-	for hasWork := true; hasWork && err == nil; hasWork = len(last.ToolCalls) > 0 || a.hasInput() {
+	for hasWork := true; hasWork && err == nil; hasWork = len(last.ToolCalls) > 0 || a.claimInput() {
 		last, err = a.readInboxAndStep(ctx, len(last.ToolCalls) > 0)
 	}
 	return last.Text, err

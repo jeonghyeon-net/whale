@@ -1,0 +1,114 @@
+package main
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/jeonghyeon-net/whale/agent/session"
+	"github.com/jeonghyeon-net/whale/agent/tool/read_image"
+)
+
+type attachments struct {
+	count   int
+	content map[string]session.Content
+}
+
+var placeholder = regexp.MustCompile(`\[(Image|Pasted text) #\d+[^\]]*\]`)
+
+func (a *attachments) add(kind, detail string, content session.Content) string {
+	if a.content == nil {
+		a.content = map[string]session.Content{}
+	}
+	a.count++
+	name := fmt.Sprintf("[%s #%d%s]", kind, a.count, detail)
+	a.content[name] = content
+	return name
+}
+
+func (a *attachments) expand(text string) []session.Content {
+	var images []session.Content
+	for _, name := range placeholder.FindAllString(text, -1) {
+		images = append(images, a.content[name])
+	}
+	images = slices.DeleteFunc(images, func(one session.Content) bool { return len(one.File.Data) == 0 })
+	text = placeholder.ReplaceAllStringFunc(text, func(name string) string { return cmp.Or(a.content[name].Text, name) })
+	return append([]session.Content{{Text: text}}, images...)
+}
+
+func (c *chat) paste(text string) {
+	if path, isImage := imagePath(c.launch.options.Home, text); isImage {
+		c.attachImage(func() ([]byte, error) { return os.ReadFile(path) }, nil)
+		return
+	}
+	_, rows := windowSize()
+	lines := strings.Count(text, "\n") + 1
+	if lines > rows/3 {
+		text = c.attached.add("Pasted text", fmt.Sprintf(" +%d lines", lines), {Text: clean(text)})
+	}
+	c.edit({name: keyText, text: text})
+}
+
+var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+func imagePath(home, text string) (path string, isImage bool) {
+	path = strings.Trim(strings.TrimSpace(text), `'"`)
+	if address, err := url.Parse(path); err == nil && address.Scheme == "file" {
+		path = address.Path
+	}
+	path = strings.ReplaceAll(path, `\ `, " ")
+	path = resolve(home, "/", path)
+	if !slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path))) || strings.Contains(path, "\n") {
+		return "", false
+	}
+	info, err := os.Stat(path)
+	return path, err == nil && info.Mode().IsRegular()
+}
+
+func (c *chat) pasteFromClipboard() {
+	c.attachImage(readClipboardImage, func() {
+		text, err := readClipboardText()
+		c.update(func() { c.pasteText(text, err) })
+	})
+}
+
+func (c *chat) pasteText(text string, err error) {
+	if err != nil || text == "" {
+		c.feed.fail(errors.New("there is no image or text in the clipboard"))
+		return
+	}
+	c.paste(text)
+}
+
+func (c *chat) attachImage(read func() ([]byte, error), otherwise func()) {
+	if c.lead != nil && !c.lead.ReadsImages() {
+		c.feed.fail(fmt.Errorf("%s cannot read images; choose another model with /model", c.lead.Route().Path()))
+		return
+	}
+	go c.readImage(read, otherwise)
+}
+
+func (c *chat) readImage(read func() ([]byte, error), otherwise func()) {
+	data, err := read()
+	if err != nil && otherwise != nil {
+		otherwise()
+		return
+	}
+	mediaType, prepared, prepareErr := read_image.Prepare(data)
+	image := session.File{MediaType: session.MediaType(mediaType), Data: prepared}
+	c.update(func() { c.insertImage(image, errors.Join(err, prepareErr)) })
+}
+
+func (c *chat) insertImage(image session.File, err error) {
+	if err != nil {
+		c.feed.fail(err)
+		return
+	}
+	c.edit({name: keyText, text: c.attached.add("Image", "", {File: image}) + " "})
+}

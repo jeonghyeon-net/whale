@@ -66,23 +66,6 @@ func fittingBytes(text string, columns int) int {
 	return max(size, first)
 }
 
-func wrapWords(text string, columns int) string {
-	lines := []string{""}
-	for word := range strings.SplitAfterSeq(text, " ") {
-		lines = addWord(lines, word, columns)
-	}
-	return strings.Join(lines, "\n")
-}
-
-func addWord(lines []string, word string, columns int) []string {
-	last := len(lines) - 1
-	if lines[last] != "" && textWidth(lines[last])+textWidth(strings.TrimSuffix(word, " ")) > columns {
-		return append(lines, word)
-	}
-	lines[last] += word
-	return lines
-}
-
 func cut(line string, columns int) string {
 	if textWidth(line) <= columns {
 		return line

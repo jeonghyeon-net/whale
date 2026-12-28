@@ -26,7 +26,6 @@ func TestLoadOrdersFilesFromBroadToSpecific(t *testing.T) {
 	got := Load(home, filepath.Join(project, "a/b"), enoughBytes)
 	want(t, got, framed(
 		introduction,
-		"Instructions from: ~/.claude/CLAUDE.md\n\nclaude",
 		"Instructions from: ~/.whale/AGENTS.md\n\nwhale",
 		"Instructions from: ~/.agents/AGENTS.md\n\nshared",
 		"Instructions from: AGENTS.md\n\nroot",

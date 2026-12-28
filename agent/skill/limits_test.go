@@ -29,7 +29,7 @@ func TestDescriptionsAreCutOnlyWhenTheyDoNotFit(t *testing.T) {
 func TestCatalogNamesEverySkillWhileItCan(t *testing.T) {
 	skills := New(saveManySkills(t, 300, strings.Repeat("words ", 200)), "/missing", enoughBytes)
 	got := skills.Catalog(30000)
-	if count := strings.Count(got, "\n- `skill-"); count != 300 || len(got) > 31000 || len(got) < 29000 {
+	if count := strings.Count(got, "\n- `skill-"); count != 300 || len(got) > 31500 || len(got) < 29000 {
 		t.Fatalf("listed %d skills in %d bytes", count, len(got))
 	}
 }

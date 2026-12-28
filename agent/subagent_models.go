@@ -55,7 +55,7 @@ func (s subagentModels) Describe(ctx context.Context, provider, model string) (s
 }
 
 func (s subagentModels) providers() string {
-	names := slices.Sorted(maps.Keys(s.team.options.Providers))
+	names := slices.Sorted(maps.Keys(s.team.providers()))
 	isUnusable := func(name loop.ProviderName) bool {
 		allowed := s.team.options.SubagentModels.Allowed
 		return len(allowed) > 0 && !slices.ContainsFunc(allowed, func(route Route) bool { return route.Provider == name })

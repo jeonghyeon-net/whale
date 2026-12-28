@@ -34,9 +34,10 @@ func TestQuestionAnswers(t *testing.T) {
 		{false, []key{{name: keyEscape}}, "[] "},
 	}
 	got := ""
-	record := func(answer ask_user_question.Answer) { got = fmt.Sprint(answer.Selected, " ", answer.Custom) }
+	record := func(answer picked) { got = fmt.Sprint(labelsOf(options, answer.indexes), " ", answer.text) }
 	for _, one := range cases {
-		asked := askingFor({ID: "q", Text: "which?", Options: options, MultiSelect: one.isMulti}, record)
+		asked := askingFor({ID: "q", Text: "which?", Options: options, MultiSelect: one.isMulti})
+		asked.done = record
 		pressAll(asked, one.keys)
 		want(t, got, one.want)
 	}

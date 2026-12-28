@@ -33,8 +33,17 @@ func TestFlagsWinOverTheSettingsFile(t *testing.T) {
 	}
 }
 
-func TestMissingModelIsExplained(t *testing.T) {
-	if _, err := readLaunch(homeWith(t, `{}`), "/work", nil); err == nil {
-		t.Fatal("a chat without a model started")
+func TestTheLastModelIsUsedAgain(t *testing.T) {
+	home := homeWith(t, `{}`)
+	read, err := readLaunch(home, "/work", nil)
+	if err != nil || read.options.Route.Model != "" {
+		t.Fatal(read.options.Route, err)
 	}
+	if err := rememberModel(home, {Provider: "ollama", Model: "a", Effort: "low"}); err != nil {
+		t.Fatal(err)
+	}
+	read, err = readLaunch(home, "/work", nil)
+	want(t, read.options.Route.String(), "ollama/a (low)")
+	read, err = readLaunch(home, "/work", []string{"-m", "ollama/b"})
+	want(t, read.options.Route.String(), "ollama/b")
 }

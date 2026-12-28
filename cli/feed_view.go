@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -10,24 +11,47 @@ import (
 )
 
 func (f *feed) view(columns int) []string {
-	var lines []string
-	if f.answer != "" {
-		lines = append(lines, strings.Split(wrapWords(f.answer, columns), "\n")...)
-	}
-	if f.reasoning != "" {
-		thought := wrap(strings.Join(strings.Fields(f.reasoning), " "), columns)
-		lines = append(lines, dim.paintAll(thought[max(0, len(thought)-shownThoughtLines):])...)
-	}
+	lines := f.unfinishedAnswer(columns)
 	for _, tool := range f.tools {
-		title := shorten(string(tool.call.Name)+" "+f.describe(tool.call), columns-12)
-		lines = append(lines, yellow.paint("○ ")+title+dim.paint(" "+elapsed(tool.started)))
+		lines = append(lines, blankAfter(lines)...)
+		lines = append(lines, toolHeader(blinking(), toolTitle(tool.call.Name), f.describe(tool.call), columns, false)...)
+		lines = append(lines, replyLines([]string{dim.paint("Running… " + elapsed(tool.started))})...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.subagents)) {
-		lines = append(lines, cyan.paint("◆ "+string(name))+" "+dim.paint(shorten(f.subagents[name], columns-textWidth(string(name))-4)))
+		status := shorten(f.subagents[name], columns-textWidth(string(name))-4)
+		lines = append(lines, blinking().paint("●")+" "+bold.paint(string(name))+" "+dim.paint(status))
 	}
-	lines = append(lines, f.todoLines(columns)...)
+	return lines
+}
+
+func blankAfter(lines []string) []string {
+	if len(lines) == 0 {
+		return nil
+	}
+	return []string{""}
+}
+
+func blinking() style {
+	if time.Now().UnixMilli()/600%2 == 0 {
+		return plain
+	}
+	return dim
+}
+
+func (f *feed) belowStatus(columns int) []string {
+	var lines []string
+	if f.reasoning != "" {
+		written := wrapWords(strings.Join(strings.Fields(f.reasoning), " "), columns-replyWidth)
+		lines = append(lines, thought.paintAll(written[max(0, len(written)-shownThoughtLines):])...)
+	}
+	lines = append(lines, f.todoLines(columns-replyWidth)...)
+	return replyLines(lines)
+}
+
+func (f *feed) waitingLines(columns int) []string {
+	var lines []string
 	for _, text := range f.waiting {
-		lines = append(lines, dim.paint("› "+shorten(text, columns-2)))
+		lines = append(lines, dim.paint("❯ "+shorten(text, columns-2)))
 	}
 	return lines
 }
@@ -47,11 +71,11 @@ func (f *feed) todoLines(columns int) []string {
 func todoLine(todo todo_write.Todo, text string) string {
 	switch todo.Status {
 	case todo_write.Completed:
-		return dim.paint("✓ " + text)
+		return green.paint("✔ ") + dim.paint(struck.paint(text))
 	case todo_write.InProgress:
-		return yellow.paint("▸ " + text)
+		return accent.paint("◼ ") + bold.paint(text)
 	}
-	return "  " + text
+	return "◻ " + text
 }
 
 func columnsOfText() int {
@@ -59,6 +83,11 @@ func columnsOfText() int {
 	return columns - 1
 }
 
-func indent(text string) string { return "  " + strings.ReplaceAll(text, "\n", "\n  ") }
-
 func elapsed(since time.Time) string { return time.Since(since).Round(time.Second).String() }
+
+func inThousands(tokens int) string {
+	if tokens < 1000 {
+		return fmt.Sprint(tokens)
+	}
+	return fmt.Sprintf("%.1fk", float64(tokens)/1000)
+}

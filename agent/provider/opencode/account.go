@@ -15,9 +15,9 @@ import (
 
 type account struct {
 	Name   loop.AccountName `json:"name"`
-	APIKey apiKey           `json:"api_key"`
-	Plan   plan             `json:"plan"`
-	URL    string           `json:"url"`
+	APIKey apiKey           `json:"api_key,omitzero"`
+	Plan   plan             `json:"plan,omitzero"`
+	URL    string           `json:"url,omitzero"`
 }
 
 type (

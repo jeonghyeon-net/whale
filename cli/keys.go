@@ -30,6 +30,11 @@ const (
 	keyDeleteWord    keyName = "delete word"
 	keyDeleteToStart keyName = "delete to start"
 	keyDeleteToEnd   keyName = "delete to end"
+	keyPaste         keyName = "paste"
+	keyPasteImage    keyName = "paste image"
+	keyExpand        keyName = "expand"
+	keySearch        keyName = "search"
+	keyRedraw        keyName = "redraw"
 )
 
 type key struct {
@@ -40,6 +45,7 @@ type key struct {
 var controlKeys = map[byte]keyName{
 	'a' & 31: keyHome, 'b' & 31: keyLeft, 'c' & 31: keyInterrupt, 'd' & 31: keyEndOfInput, 'e' & 31: keyEnd,
 	'f' & 31: keyRight, 'h' & 31: keyBackspace, 'i' & 31: keyTab, 'j' & 31: keyNewline, 'k' & 31: keyDeleteToEnd,
+	'l' & 31: keyRedraw, 'o' & 31: keyExpand, 'r' & 31: keySearch, 'v' & 31: keyPasteImage,
 	'm' & 31: keyEnter, 'n' & 31: keyDown, 'p' & 31: keyUp, 'u' & 31: keyDeleteToStart, 'w' & 31: keyDeleteWord,
 	127: keyBackspace,
 }
@@ -82,7 +88,11 @@ func decodePaste(input []byte) (key, int) {
 		return {}, 0
 	}
 	text := bytes.ReplaceAll(input[len(pasteStart):end], []byte("\r\n"), []byte("\n"))
-	return {name: keyText, text: string(bytes.ReplaceAll(text, []byte("\r"), []byte("\n")))}, end + len(pasteEnd)
+	text = bytes.ReplaceAll(text, []byte("\r"), []byte("\n"))
+	if len(text) == 0 {
+		return {name: keyPasteImage}, end + len(pasteEnd)
+	}
+	return {name: keyPaste, text: string(text)}, end + len(pasteEnd)
 }
 
 func decodeText(input []byte) (key, int) {

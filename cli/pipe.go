@@ -21,6 +21,9 @@ type pipe struct {
 }
 
 func runPipe(ctx context.Context, launch launch) error {
+	if launch.options.Route.Model == "" {
+		return errors.New("choose a model with -m <provider>/<model>; `whale models` lists them")
+	}
 	message, err := launch.pipedMessage()
 	if err != nil {
 		return err

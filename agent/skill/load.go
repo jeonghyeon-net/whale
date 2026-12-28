@@ -6,6 +6,20 @@ import (
 	"strings"
 )
 
+type Description struct {
+	Name string
+	Text string
+}
+
+func (s Skills) ForUser() []Description {
+	usable, _ := s.find()
+	var descriptions []Description
+	for _, skill := range usable {
+		descriptions = append(descriptions, {Name: skill.name, Text: skill.description})
+	}
+	return descriptions
+}
+
 func (s Skills) LoadForUser(name string) (string, error) {
 	skill, err := s.named(name)
 	if err != nil {
@@ -48,4 +62,19 @@ func (s Skills) available(skills []summary) string {
 		text += fmt.Sprintf("\n(%d more in %s)", dropped, strings.Join(s.folders, ", "))
 	}
 	return text
+}
+
+func (s Skills) Describe() string {
+	usable, broken := s.find()
+	var lines []string
+	for _, skill := range usable {
+		lines = append(lines, "/"+skill.name+"  "+skill.folder)
+	}
+	for _, skill := range broken {
+		lines = append(lines, fmt.Sprintf("%s: %v", skill.folder, skill.problem))
+	}
+	if len(lines) == 0 {
+		return fmt.Sprintf("no skills yet; add one as %s/<name>/SKILL.md", s.forAll)
+	}
+	return strings.Join(lines, "\n")
 }

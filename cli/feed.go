@@ -16,8 +16,10 @@ import (
 
 type feed struct {
 	directory   string
-	finished    []byte
-	last        blockKind
+	entries     []entry
+	shown       int
+	results     map[session.ToolCallID]string
+	isAnswering bool
 	markdown    markdown
 	answer      string
 	reasoning   string
@@ -26,40 +28,42 @@ type feed struct {
 	todos       []todo_write.Todo
 	waiting     []string
 	problem     string
-	turnStarted time.Time
-	usedTokens  int
+	turn        turn
+	tokens      tokens
 }
 
-type blockKind string
+type turn struct {
+	started      time.Time
+	outputTokens int
+}
 
-const (
-	answerBlock blockKind = "answer"
-	toolBlock   blockKind = "tool"
-	userBlock   blockKind = "user"
-	noteBlock   blockKind = "note"
-)
+type tokens struct {
+	context int
+	input   int
+	cached  int
+}
 
 func newFeed(directory string) *feed {
 	return &feed{directory: directory, subagents: map[agent.Name]string{}}
 }
 
-func (f *feed) print(kind blockKind, text string) {
-	if f.last != "" && (f.last != kind || kind == userBlock) {
-		f.finished = append(f.finished, '\n')
-	}
-	f.last = kind
-	f.finished = append(append(f.finished, strings.TrimSuffix(text, "\n")...), '\n')
+func (f *feed) note(text string) { f.addReply(clean(text), dim) }
+
+func (f *feed) fail(err error) { f.addReply(clean(err.Error()), red) }
+
+func (f *feed) addReply(text string, painted style) {
+	f.add(replyEntry, func(shown frame) []string {
+		return replyLines(wrapWords(painted.paint(text), shown.columns-replyWidth))
+	})
 }
 
-func (f *feed) takeFinished() string {
-	taken := string(f.finished)
-	f.finished = nil
-	return taken
+func (f *feed) addRaw(text string) {
+	f.add(replyEntry, func(frame) []string { return strings.Split(text, "\n") })
 }
 
-func (f *feed) note(text string) { f.print(noteBlock, dim.paint(clean(text))) }
+const replyWidth = 5
 
-func (f *feed) fail(err error) { f.print(noteBlock, red.paint(clean(err.Error()))) }
+func replyLines(lines []string) []string { return hang(lines, dim.paint("  ⎿  "), "     ") }
 
 func (f *feed) show(from agent.Name, event loop.Event) {
 	if from != agent.LeadName {
@@ -68,16 +72,16 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 	}
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.turnStarted = time.Now()
+		f.turn = {started: time.Now()}
 	case loop.InputRead:
 		f.showInput(textIn(event.Message))
 	case loop.Shown:
 		f.showDelta(event.Delta)
 	case loop.Replied:
 		f.finishAnswer()
-		f.usedTokens = max(event.Message.ContextTokens, event.Usage.InputTokens+event.Usage.OutputTokens)
+		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = fmt.Sprintf("retrying in %s: %v", event.After.Round(time.Second), event.Cause)
+		f.problem = fmt.Sprintf("Retrying in %s: %v", event.After.Round(time.Second), event.Cause)
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
@@ -85,6 +89,13 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 	case loop.TurnFinished:
 		f.finishTurn(event.Err)
 	}
+}
+
+func (f *feed) count(reply loop.Reply) {
+	f.tokens.context = max(reply.Message.ContextTokens, reply.Usage.InputTokens+reply.Usage.OutputTokens)
+	f.tokens.input += reply.Usage.InputTokens
+	f.tokens.cached += reply.Usage.CachedTokens
+	f.turn.outputTokens += reply.Usage.OutputTokens
 }
 
 func (f *feed) showInput(text string) {
@@ -97,35 +108,52 @@ func (f *feed) showInput(text string) {
 }
 
 func (f *feed) showUser(text string) {
-	f.print(userBlock, bold.paint("› "+strings.ReplaceAll(clean(text), "\n", "\n  ")))
+	text = clean(text)
+	f.add(userEntry, func(shown frame) []string { return userLines(text, shown.columns) })
+}
+
+func userLines(text string, columns int) []string {
+	lines := hang(wrapWords(text, columns-3), "❯ ", "  ")
+	for index, line := range lines {
+		lines[index] = message.paint(padded(line, columns))
+	}
+	return lines
 }
 
 func (f *feed) showNotice(text string) {
-	lines := strings.Split(text, "\n")
+	lines := strings.Split(clean(text), "\n")
 	index := slices.IndexFunc(lines, func(line string) bool { return line != "" && !strings.HasPrefix(line, "<") })
 	if index >= 0 {
-		f.note("· " + shorten(lines[index], columnsOfText()-2))
+		line := lines[index]
+		f.add(noteEntry, func(shown frame) []string { return []string{dim.paint("● " + shorten(line, shown.columns-2))} })
 	}
 }
 
+const noticeableTurn = 10 * time.Second
+
 func (f *feed) finishTurn(err error) {
 	f.finishAnswer()
-	f.tools, f.problem, f.turnStarted = nil, "", time.Time{}
-	if errors.Is(err, context.Canceled) {
-		f.note("interrupted")
-	} else if err != nil {
+	worked := time.Since(f.turn.started)
+	f.tools, f.problem, f.turn = nil, "", turn{}
+	switch {
+	case errors.Is(err, context.Canceled):
+		f.addReply("Interrupted · What should whale do instead?", dim)
+	case err != nil:
 		f.fail(err)
+	case worked >= noticeableTurn:
+		line := dim.paint("✻ Swam for " + worked.Round(time.Second).String())
+		f.add(noteEntry, func(frame) []string { return []string{line} })
 	}
 }
 
 func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.subagents[from] = "thinking"
+		f.subagents[from] = "Thinking…"
 	case loop.ToolStarted:
-		f.subagents[from] = string(event.Call.Name) + " " + f.describe(event.Call)
+		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:
-		f.subagents[from] = fmt.Sprintf("retrying: %v", event.Cause)
+		f.subagents[from] = fmt.Sprintf("Retrying: %v", event.Cause)
 	case loop.TurnFinished:
 		delete(f.subagents, from)
 	}
@@ -136,5 +164,9 @@ func textIn(message session.UserMessage) string {
 	for _, content := range message.Content {
 		parts = append(parts, content.Text)
 	}
-	return strings.Join(parts, "\n")
+	return strings.Join(slices.DeleteFunc(parts, isHidden), "\n")
+}
+
+func isHidden(text string) bool {
+	return text == "" || strings.HasPrefix(text, "<skill_content") || strings.HasPrefix(text, "<bash-input>")
 }

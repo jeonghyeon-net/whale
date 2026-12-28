@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/url"
 	"slices"
+	"strings"
 )
 
 const (
@@ -30,6 +31,26 @@ type loginAttempt struct {
 
 func newLoginAttempt(host hostID, known chatGPT) loginAttempt {
 	return {host: host, known: known, state: rand.Text(), nonce: rand.Text(), verifier: rand.Text() + rand.Text()}
+}
+
+type errCodeRejected struct{ issued clientID }
+
+func (errCodeRejected) Error() string {
+	return "ChatGPT let you in but refused to hand over the sign-in (invalid_grant). Other apps can only use a Plus or Pro plan; check that this account has one, then try again"
+}
+
+func (l loginAttempt) run(ctx context.Context, auth authServer, show func(address string), pasted <-chan string) (chatGPT, error) {
+	server, err := startCallbackServer(l.state)
+	if err != nil {
+		return {}, err
+	}
+	defer server.stop()
+	show(l.address(auth, server.redirectURL))
+	answer, err := l.wait(ctx, server.callbacks, pasted)
+	if err != nil {
+		return {}, err
+	}
+	return l.finish(ctx, auth, server.redirectURL, answer)
 }
 
 func (l loginAttempt) address(server authServer, redirectURL string) string {
@@ -85,6 +106,9 @@ func (l loginAttempt) finish(ctx context.Context, server authServer, redirectURL
 		"code_verifier": {l.verifier},
 		"redirect_uri":  {redirectURL},
 	})
+	if failure != nil && strings.Contains(failure.Message, "invalid_grant") {
+		return {}, errCodeRejected{client}
+	}
 	if failure != nil {
 		return {}, failure
 	}

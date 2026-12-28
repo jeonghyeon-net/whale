@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -50,73 +49,21 @@ func textOf(value jsontext.Value) string {
 	return clean(strings.Join(texts, ", "))
 }
 
-func changedLines(call session.ToolCall) string {
-	var arguments struct {
-		Old     string `json:"old_string"`
-		New     string `json:"new_string"`
-		Input   string `json:"input"`
-		Content string `json:"content"`
-	}
-	json.Unmarshal([]byte(call.Arguments), &arguments)
-	switch call.Name {
-	case "edit":
-		return diffLines("-", arguments.Old) + diffLines("+", arguments.New)
-	case "apply_patch":
-		return paintPatch(clean(arguments.Input))
-	case "write":
-		return dim.paint("  "+countLines(arguments.Content)) + "\n"
-	}
-	return ""
+var toolTitles = map[session.ToolName]string{
+	"edit": "Update", "apply_patch": "Update", "glob": "Search", "grep": "Search", "web_fetch": "Fetch",
+	"subagent": "Agent", "subagent_fork": "Agent", "todo_write": "Update Todos", "job_output": "Read Job", "job_kill": "Stop Job",
 }
 
-func diffLines(mark, text string) string {
-	if text == "" {
-		return ""
+func toolTitle(name session.ToolName) string {
+	if title := toolTitles[name]; title != "" {
+		return title
 	}
-	return paintPatch(mark + strings.ReplaceAll(strings.TrimSuffix(clean(text), "\n"), "\n", "\n"+mark))
-}
-
-func paintPatch(patch string) string {
-	var painted []string
-	for line := range strings.SplitSeq(patch, "\n") {
-		painted = append(painted, "  "+patchStyle(line).paint(line)+"\n")
+	if server, tool, isExternal := strings.Cut(strings.TrimPrefix(string(name), "mcp__"), "__"); isExternal {
+		return server + " - " + tool
 	}
-	return strings.Join(painted, "")
-}
-
-func patchStyle(line string) style {
-	switch {
-	case strings.HasPrefix(line, "+"):
-		return green
-	case strings.HasPrefix(line, "-"):
-		return red
+	words := strings.Split(string(name), "_")
+	for index, word := range words {
+		words[index] = strings.ToUpper(word[:min(1, len(word))]) + word[min(1, len(word)):]
 	}
-	return dim
-}
-
-func countLines(text string) string {
-	count := len(strings.Split(strings.TrimSpace(text), "\n"))
-	if count == 1 {
-		return "1 line"
-	}
-	return fmt.Sprintf("%d lines", count)
-}
-
-const previewLines = 5
-
-func previewResult(call session.ToolCall, result string) string {
-	lines := strings.Split(strings.TrimSpace(clean(result)), "\n")
-	switch call.Name {
-	case "edit", "apply_patch", "write", "create_goal", "get_goal", "update_goal":
-		return ""
-	case "read", "glob", "grep", "skill", "web_fetch", "web_search":
-		return countLines(result)
-	}
-	if hidden := len(lines) - previewLines; hidden > 0 {
-		lines = append([]string{fmt.Sprintf("… %d more lines", hidden)}, lines[hidden:]...)
-	}
-	for index := range lines {
-		lines[index] = cut(lines[index], columnsOfText()-2)
-	}
-	return strings.Join(lines, "\n")
+	return strings.Join(words, " ")
 }

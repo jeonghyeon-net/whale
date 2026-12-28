@@ -26,7 +26,7 @@ func run(ctx context.Context, arguments []string) error {
 	}
 	switch name {
 	case "login":
-		return login(ctx, home, arguments[1:])
+		return loginInTerminal(ctx, home, arguments[1:])
 	case "models", "usage":
 		return report(ctx, home, name)
 	}

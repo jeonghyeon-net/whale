@@ -18,7 +18,29 @@ type picker struct {
 	typed     editor
 	current   int
 	marked    []int
-	done      func(picked []int, text string)
+	isSecret  bool
+	done      func(picked)
+}
+
+type picked struct {
+	indexes []int
+	text    string
+}
+
+func (p picked) first(use func(index int)) {
+	if len(p.indexes) > 0 {
+		use(p.indexes[0])
+	}
+}
+
+func choosing(title string, labels []string, done func(label string)) *picker {
+	var choices []choice
+	for _, label := range labels {
+		choices = append(choices, {label: label})
+	}
+	return &picker{title: title, choices: choices, done: func(answer picked) {
+		answer.first(func(index int) { done(labels[index]) })
+	}}
 }
 
 func (p *picker) matching() []int {
@@ -37,7 +59,7 @@ func (p *picker) press(pressed key) (isDone bool) {
 	matching := p.matching()
 	switch {
 	case pressed.name == keyEscape || pressed.name == keyInterrupt:
-		p.done(nil, "")
+		p.done({})
 		return true
 	case pressed.name == keyEnter:
 		return p.finish(matching)
@@ -68,14 +90,14 @@ func (p *picker) finish(matching []int) (isDone bool) {
 	if p.takesText {
 		text = strings.TrimSpace(p.typed.String())
 	}
-	picked := p.marked
-	if text == "" && len(picked) == 0 && len(matching) > 0 {
-		picked = matching[p.current : p.current+1]
+	indexes := p.marked
+	if text == "" && len(indexes) == 0 && len(matching) > 0 {
+		indexes = matching[p.current : p.current+1]
 	}
-	if text == "" && len(picked) == 0 {
+	if text == "" && len(indexes) == 0 {
 		return false
 	}
-	p.done(picked, text)
+	p.done({indexes: indexes, text: text})
 	return true
 }
 
@@ -87,25 +109,36 @@ func (p *picker) view(columns, maxRows int) block {
 	for at := first; at < min(first+maxRows, len(matching)); at++ {
 		view.add(p.row(matching[at], at == p.current, columns))
 	}
-	typed := p.typed.view(columns-2, maxRows)
+	typed := p.shownText().view(columns-2, maxRows)
 	typed.lines[0], typed.column = "› "+typed.lines[0], typed.column+2
 	view.addWithCursor(typed)
 	view.add(dim.paint(shorten(p.hint(), columns)))
 	return view
 }
 
+func (p *picker) shownText() *editor {
+	if !p.isSecret {
+		return &p.typed
+	}
+	return &editor{text: []rune(strings.Repeat("•", len(p.typed.text))), cursor: p.typed.cursor}
+}
+
 func (p *picker) row(index int, isCurrent bool, columns int) string {
-	choice, mark := p.choices[index], ""
+	mark := ""
 	if p.isMulti {
 		mark = "☐ "
 	}
 	if slices.Contains(p.marked, index) {
 		mark = "☑ "
 	}
-	label := mark + shorten(choice.label, columns-4)
-	description := shorten(choice.description, max(columns-textWidth(label)-5, 1))
+	return p.choices[index].row(mark, isCurrent, columns)
+}
+
+func (c choice) row(mark string, isCurrent bool, columns int) string {
+	label := mark + shorten(c.label, columns-4)
+	description := shorten(c.description, max(columns-textWidth(label)-5, 1))
 	if isCurrent {
-		return cyan.paint("▸ "+label) + "  " + dim.paint(description)
+		return accent.paint("▸ "+label) + "  " + dim.paint(description)
 	}
 	return "  " + label + "  " + dim.paint(description)
 }
@@ -114,6 +147,8 @@ func (p *picker) hint() string {
 	switch {
 	case p.isMulti:
 		return "space to mark, type for another answer, enter to confirm, esc to skip"
+	case p.takesText && len(p.choices) == 0:
+		return "enter to confirm, esc to cancel"
 	case p.takesText:
 		return "enter to choose, type for another answer, esc to skip"
 	}

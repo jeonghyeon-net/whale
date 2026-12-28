@@ -37,13 +37,11 @@ func (g goals) Update(update update_goal.Update) (string, error) {
 }
 
 func (g goals) Describe() (string, error) {
-	team := g.self.team
-	team.goal.mutex.Lock()
-	defer team.goal.mutex.Unlock()
-	if team.goal.current.Objective == "" {
+	current := g.self.team.goal.read()
+	if current.Objective == "" {
 		return "There is no goal.", nil
 	}
-	return team.goal.current.describe(), nil
+	return current.describe(), nil
 }
 
 func (g goals) change(edit func(*goal) error) (string, error) {

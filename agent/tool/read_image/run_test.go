@@ -67,7 +67,7 @@ func TestLargeWebPIsRefused(t *testing.T) {
 	if width, height := webPSize(content); width != 3000 || height != 10 {
 		t.Fatal(width, height)
 	}
-	if _, _, err := prepare(content); err == nil {
+	if _, _, err := Prepare(content); err == nil {
 		t.Fatal("a WebP image of 3000 pixels was accepted")
 	}
 }

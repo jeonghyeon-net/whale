@@ -12,7 +12,6 @@ type location struct {
 
 func globalFiles(home string) []location {
 	return []location{
-		{path: filepath.Join(home, ".claude/CLAUDE.md"), name: "~/.claude/CLAUDE.md"},
 		{path: filepath.Join(home, ".whale/AGENTS.md"), name: "~/.whale/AGENTS.md"},
 		{path: filepath.Join(home, ".agents/AGENTS.md"), name: "~/.agents/AGENTS.md"},
 	}

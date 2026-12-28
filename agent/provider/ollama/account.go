@@ -18,8 +18,8 @@ const (
 
 type account struct {
 	Name   loop.AccountName `json:"name"`
-	APIKey apiKey           `json:"api_key"`
-	URL    string           `json:"url"`
+	APIKey apiKey           `json:"api_key,omitzero"`
+	URL    string           `json:"url,omitzero"`
 }
 
 type apiKey string

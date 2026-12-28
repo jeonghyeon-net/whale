@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,7 @@ import (
 func TestCatalogText(t *testing.T) {
 	home := t.TempDir()
 	saveSkill(t, filepath.Join(home, ".agents/skills"), "zebra", "last")
-	saveSkill(t, filepath.Join(home, ".claude/skills"), "apple", "a <b> & c")
+	saveSkill(t, filepath.Join(home, ".whale/skills"), "apple", "a <b> & c")
 	want := `<system-reminder>
 A skill is a reusable set of task-specific instructions. The following skills are available in this session:
 
@@ -22,21 +23,28 @@ A skill is a reusable set of task-specific instructions. The following skills ar
 
 If the user names a skill, or the task clearly matches a skill's description, call the $skill$ tool with the exact skill name before taking task actions. Load all applicable skills, then follow their full instructions. This catalog contains summaries only; do not infer or follow a skill's instructions until it has been loaded.
 A user may also invoke a skill directly; its <skill_content> block then appears in this conversation. Follow it, and do not call the $skill$ tool again for that skill.
+
+` + howToCreateIn(home) + `
 </system-reminder>`
 	if got := New(home, "/missing", enoughBytes).Catalog(enoughBytes); got != strings.ReplaceAll(want, "$", "`") {
 		t.Fatalf("got %s", got)
 	}
-	if got := New("/missing", "/missing", enoughBytes).Catalog(enoughBytes); got != "" {
-		t.Fatalf("got %q, want nothing", got)
+	want = "<system-reminder>\n" + howToCreateIn("/missing") + "\n</system-reminder>"
+	if got := New("/missing", "/missing", enoughBytes).Catalog(enoughBytes); got != want {
+		t.Fatalf("got %s", got)
 	}
+}
+
+func howToCreateIn(home string) string {
+	return fmt.Sprintf(howToCreate, home+"/.whale/skills", "/missing/.whale/skills")
 }
 
 func TestNearestSkillWins(t *testing.T) {
 	home, outer := t.TempDir(), t.TempDir()
 	project := filepath.Join(outer, "project")
 	folders := []string{
-		filepath.Join(home, ".claude/skills"), filepath.Join(home, ".agents/skills"),
-		filepath.Join(home, ".whale/skills"), filepath.Join(project, ".claude/skills"),
+		filepath.Join(home, ".agents/skills"),
+		filepath.Join(home, ".whale/skills"),
 		filepath.Join(project, ".agents/skills"), filepath.Join(project, ".whale/skills"),
 	}
 	save(t, filepath.Join(outer, ".git/HEAD"), "")
@@ -115,6 +123,6 @@ These skills are broken and cannot be loaded:
 - no-header: the file has no complete frontmatter
 - open-header: the file has no complete frontmatter
 - pipe: not a regular file
-</system-reminder>`)
+`)
 	wantError(t, skills.LoadForUser, "no-header", "is broken: the file has no complete frontmatter")
 }

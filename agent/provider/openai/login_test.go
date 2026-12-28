@@ -22,6 +22,7 @@ type fakeSignIn struct {
 	client   string
 	subject  string
 	scope    string
+	refusals int
 }
 
 func startSignIn(t *testing.T) *fakeSignIn {
@@ -44,7 +45,8 @@ func (f *fakeSignIn) exchange(writer http.ResponseWriter, request *http.Request)
 		request.FormValue("redirect_uri") == f.address.Get("redirect_uri") &&
 		request.FormValue("resource") == planResource &&
 		address.Query().Get("code_challenge") == f.address.Get("code_challenge")
-	if !isSame {
+	if !isSame || f.refusals > 0 {
+		f.refusals--
 		http.Error(writer, `{"error":"invalid_grant"}`, http.StatusBadRequest)
 		return
 	}
@@ -115,6 +117,21 @@ func TestLoginAddsAWorkingAccount(t *testing.T) {
 	if again.Get("ext_agent_host_id") != host || len(signIn.provider.accounts) != 1 {
 		t.Fatal("the second sign-in made a new host or account")
 	}
+}
+
+func TestRejectedCodeIsTriedAgainWithTheIssuedClient(t *testing.T) {
+	signIn := startSignIn(t)
+	signIn.refusals = 1
+	var clients []string
+	mustNot(t, signIn.login(t, "plus", func() {
+		clients = append(clients, signIn.address.Get("client_id"))
+		signIn.returnToWhale(t)()
+	}))
+	if fmt.Sprint(clients) != "[dynamic_agent_client oaiapp_new]" {
+		t.Fatal(clients)
+	}
+	signIn.refusals = 2
+	wantError(t, signIn.login(t, "second", signIn.returnToWhale(t)), "Plus or Pro")
 }
 
 func wantNoListener(t *testing.T, address string) {
