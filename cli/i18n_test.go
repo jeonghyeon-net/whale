@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -205,5 +207,48 @@ func TestKoreanToolSummaryGrammar(t *testing.T) {
 		if got := trf(one.key, one.args...); got != one.want {
 			t.Errorf("%s = %q, want %q", one.key, got, one.want)
 		}
+	}
+}
+
+func TestLocalizedFormatsRenderWithoutDiagnostics(t *testing.T) {
+	preserveLocale(t)
+	formats := map[string][]any{
+		"finish_fmt": {"2초"}, "result_read_fmt": {"2줄"}, "result_found_files_fmt": {"2개 파일"},
+		"result_found_lines_fmt": {"2줄"}, "result_search_fmt": {" · 2초"},
+		"result_fetched_fmt": {30.1, ""}, "result_waited_fmt": {""}, "result_error_fmt": {"boom"},
+		"result_written_fmt": {"2줄", "a.go"}, "in_time_fmt": {"2초"}, "picker_api_key_fmt": {"ollama"},
+		"feed_retry_fmt": {"2초", "boom"}, "clean_empty_fmt": {50, "전체에서"},
+		"clean_done_fmt": {1, 2, 50, "전체에서"}, "result_more_fmt": {"+2줄"},
+		"result_expand_fmt": {"+2줄"}, "active_fmt": {"x"}, "busy_default_fmt": {"x"},
+		"startup_fmt": {"x"}, "footer_ctx_fmt": {"1", "200k"}, "notif_help_fmt": {"x"},
+		"notif_finished_fmt": {"2초"}, "range_lines_fmt": {1, 2}, "range_from_fmt": {2},
+		"change_added_fmt": {"2줄"}, "change_removed_fmt": {"2줄"}, "change_both_fmt": {"2줄", "1줄"},
+		"duration_seconds_fmt": {2}, "duration_minutes_fmt": {2}, "duration_min_sec_fmt": {1, 2},
+		"count_line_one": {1}, "count_line_many": {2}, "count_file_one": {1}, "count_file_many": {2},
+	}
+	for _, language := range []string{"en", "ko", "ja", "zh-Hans", "zh-Hant"} {
+		if err := configureLocale(language, "UTC"); err != nil {
+			t.Fatal(err)
+		}
+		for key, args := range formats {
+			format := tr(key)
+			if format == key {
+				t.Errorf("%s missing format key %q", language, key)
+				continue
+			}
+			rendered := fmt.Sprintf(format, args...)
+			if strings.Contains(rendered, "%!") {
+				t.Errorf("%s %s rendered bad format: %q", language, key, rendered)
+			}
+		}
+	}
+	if err := configureLocale("ko", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	if got := trf("clean_done_fmt", 1, 1, 50, tr("clean_scope_all")); got != "오래된 세션 1개를 정리했어요 (1개 디렉터리, 전체에서 최신 50개 유지)." {
+		t.Fatalf("clean_done_fmt = %q", got)
+	}
+	if got := trf("clean_empty_fmt", 50, tr("clean_scope_all")); got != "정리할 오래된 세션이 없어요 (전체에서 최신 50개 유지)." {
+		t.Fatalf("clean_empty_fmt = %q", got)
 	}
 }
