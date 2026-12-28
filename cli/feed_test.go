@@ -146,3 +146,23 @@ func TestSpinnerHasNoLargeCircle(t *testing.T) {
 		}
 	}
 }
+
+func TestToolHeadersAndMetadataUseSemanticColors(t *testing.T) {
+	previous := colorEnabled
+	colorEnabled = true
+	defer func() { colorEnabled = previous }()
+	header := strings.Join(toolHeader(accent, "Fetch", "https://example.com", 80, false), "\n")
+	if !strings.Contains(header, string(accent)) || !strings.Contains(header, string(dim)+"(https://example.com)") {
+		t.Fatalf("header = %q", header)
+	}
+	var report toolReport
+	report.describeResult(session.ToolCall{Name: "web_fetch"}, strings.Repeat("x", 1000), 0)
+	if report.painted != dim {
+		t.Fatalf("summary style = %q", report.painted)
+	}
+	report = toolReport{}
+	report.describeOutput("plain output")
+	if report.painted != plain {
+		t.Fatalf("output style = %q", report.painted)
+	}
+}

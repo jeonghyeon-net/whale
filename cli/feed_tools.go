@@ -54,7 +54,11 @@ func (f *feed) addTool(call session.ToolCall, result string, took time.Duration,
 	if f.results != nil {
 		f.results[call.ID] = result
 	}
-	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: accent}
+	mark := accent
+	if strings.HasPrefix(string(call.Name), "mcp__") {
+		mark = aqua
+	}
+	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: mark}
 	switch {
 	case errors.Is(err, context.Canceled):
 		report.mark, report.summary = red, []string{tr("stopped_it")}
@@ -120,10 +124,11 @@ func toolHeader(mark style, name, title string, columns int, isFull bool) []stri
 	if !isFull {
 		title = shorten(title, max(1, columns-textWidth(name)-3))
 	}
+	painted := mark.paint(name)
 	if title != "" {
-		title = "(" + title + ")"
+		painted += dim.paint("(" + title + ")")
 	}
-	return wrapWords(mark.paint(name)+title, columns)
+	return wrapWords(painted, columns)
 }
 
 func (f *feed) describe(call session.ToolCall) string {

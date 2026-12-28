@@ -14,6 +14,7 @@ var matchedLine = regexp.MustCompile(`(?m)^\d+[:-]`)
 func (r *toolReport) describeResult(call session.ToolCall, result string, took time.Duration) {
 	switch call.Name {
 	case "edit", "apply_patch":
+		r.painted = dim
 		r.summary = []string{r.change.summary()}
 	case "write":
 		r.describeWritten(call)
@@ -29,8 +30,10 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 	case "web_fetch":
 		r.summarize(trf("result_fetched_fmt", float64(len(result))/1000, inTime(took)), result)
 	case "skill":
+		r.painted = dim
 		r.summary = []string{tr("result_skill")}
 	case "wait_agent":
+		r.painted = dim
 		r.title, r.summary = "", []string{trf("result_waited_fmt", inTime(took))}
 	default:
 		r.describeOutput(result)
@@ -38,7 +41,9 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 }
 
 func (r *toolReport) describeOutput(result string) {
+	r.painted = plain
 	if strings.HasPrefix(result, "started ") {
+		r.painted = dim
 		r.summary = []string{tr("result_background")}
 		return
 	}
@@ -65,6 +70,7 @@ func cutExitCode(result string) (output, code string, hasFailed bool) {
 var numberedLine = regexp.MustCompile(`(?m)^\d+: `)
 
 func (r *toolReport) summarize(summary, result string) {
+	r.painted = dim
 	r.summary, r.hidden = []string{summary}, strings.Count(result, "\n")+1
 }
 
