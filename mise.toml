@@ -1,2 +1,5 @@
 [tools]
 go = "1.28rc1"
+
+[env]
+GOPROXY = "off"
