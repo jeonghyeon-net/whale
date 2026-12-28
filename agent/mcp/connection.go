@@ -32,7 +32,8 @@ type greeting struct {
 	ProtocolVersion protocolVersion `json:"protocolVersion"`
 	Instructions    string          `json:"instructions"`
 	Capabilities    struct {
-		Tools *struct{} `json:"tools"`
+		Tools     *struct{} `json:"tools"`
+		Resources *struct{} `json:"resources"`
 	} `json:"capabilities"`
 }
 

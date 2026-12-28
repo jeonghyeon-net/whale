@@ -3,60 +3,69 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
+	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
+	"github.com/jeonghyeon-net/whale/agent/tool/subagent_fork"
 )
 
 var errClosed = errors.New("whale is shutting down")
 
-type subagentKind string
-
-const (
-	freshSubagent  subagentKind = "subagent"
-	forkedSubagent subagentKind = "subagent_fork"
-)
-
 type subagents struct {
 	parent *Agent
-	kind   subagentKind
 }
 
-func (s subagents) Start(_ context.Context, name, description, prompt string) (string, error) {
+func (s subagents) Start(ctx context.Context, task subagent.Task) (string, error) {
+	model, err := s.parent.modelFor(ctx, task)
+	if err != nil {
+		return "", err
+	}
+	open := func(created *Agent) (*session.Session, loop.SessionID, error) {
+		opened, err := s.parent.session.Spawn(model.setup, created.sessionOptions())
+		return opened, newSessionID(opened), err
+	}
+	return s.start({name: Name(task.Name), description: task.Description, model: model}, task.Prompt, open)
+}
+
+func (s subagents) Fork(_ context.Context, task subagent_fork.Task) (string, error) {
+	open := func(created *Agent) (*session.Session, loop.SessionID, error) {
+		opened, err := s.parent.session.Fork(created.sessionOptions())
+		return opened, s.parent.sessionID, err
+	}
+	return s.start({name: Name(task.Name), description: task.Description, model: s.parent.model}, task.Prompt, open)
+}
+
+func (s subagents) start(added member, prompt string, open func(*Agent) (*session.Session, loop.SessionID, error)) (string, error) {
 	team := s.parent.team
 	if s.parent != team.lead {
-		return "", fmt.Errorf("a subagent cannot delegate: "+depthLimit, s.kind)
+		return "", errors.New("a subagent cannot delegate: " + depthLimit)
 	}
 	team.mutex.Lock()
 	defer team.mutex.Unlock()
 	if team.isClosed {
 		return "", errClosed
 	}
-	chosen, err := team.chooseName(Name(name))
+	name, err := team.chooseName(added.name)
 	if err != nil {
 		return "", err
 	}
-	created := team.newAgent(chosen)
-	opened, id, err := s.openSession(created.sessionOptions())
+	created := team.newAgent(name, added.model)
+	opened, id, err := open(created)
 	if err != nil {
 		return "", err
 	}
 	created.run(opened, id)
-	team.members = append(team.members, &member{name: chosen, description: description, path: opened.Path(), sessionID: id, awake: created})
-	created.loop.Send({Text: firstMessage(chosen, prompt)})
-	return string(chosen), nil
+	added.name, added.path, added.sessionID, added.awake = name, opened.Path(), id, created
+	team.members = append(team.members, &added)
+	created.loop.Send({Text: firstMessage(name, prompt)})
+	return string(name), nil
 }
 
-func (s subagents) openSession(options session.Options) (*session.Session, loop.SessionID, error) {
-	if s.kind == forkedSubagent {
-		forked, err := s.parent.session.Fork(options)
-		return forked, s.parent.sessionID, err
+func newSessionID(opened *session.Session) loop.SessionID {
+	if opened == nil {
+		return ""
 	}
-	created, err := s.parent.session.Spawn(s.parent.team.setup, options)
-	if err != nil {
-		return nil, "", err
-	}
-	return created, loop.SessionID(filepath.Base(created.Path())), nil
+	return loop.SessionID(filepath.Base(opened.Path()))
 }

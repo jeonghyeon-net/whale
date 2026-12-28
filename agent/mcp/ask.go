@@ -7,7 +7,7 @@ import (
 )
 
 type answerResult interface {
-	greeting | toolPage | callResult
+	greeting | toolPage | callResult | resourcePage | resourceContents
 }
 
 func (c *connection) ask[R answerResult](ctx context.Context, question request) (result R, err error) {

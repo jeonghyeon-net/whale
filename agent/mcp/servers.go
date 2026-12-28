@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -9,10 +10,11 @@ import (
 )
 
 type Servers struct {
-	servers      []*server
-	tools        []*Tool
-	instructions []string
-	problems     []error
+	servers       []*server
+	tools         []*Tool
+	instructions  []string
+	withResources []serverName
+	problems      []error
 }
 
 func Open(ctx context.Context, directory string, maxOutputBytes int, paths ...string) *Servers {
@@ -29,7 +31,11 @@ func (s *Servers) Tools() []*Tool    { return s.tools }
 func (s *Servers) Problems() []error { return s.problems }
 
 func (s *Servers) Instructions(maxBytes int) string {
-	return limitText(strings.Join(s.instructions, "\n\n"), maxBytes)
+	parts := s.instructions
+	if s.HasResources() {
+		parts = append(slices.Clip(parts), fmt.Sprintf("## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: %q.", s.withResources))
+	}
+	return limitText(strings.Join(parts, "\n\n"), maxBytes)
 }
 
 func (s *Servers) Close() {

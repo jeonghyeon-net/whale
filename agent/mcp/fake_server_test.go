@@ -39,6 +39,7 @@ type fakeCall struct {
 	Params struct {
 		Name      string         `json:"name"`
 		Cursor    string         `json:"cursor"`
+		URI       string         `json:"uri"`
 		Arguments fakeArguments  `json:"arguments"`
 		Meta      jsontext.Value `json:"_meta"`
 	} `json:"params"`
@@ -81,7 +82,7 @@ func (f *fakeServer) answerText(call fakeCall, text string) {
 	f.answer(call, fmt.Sprintf(`{"content":[{"type":"text","text":%s}]}`, quoted))
 }
 
-const fakeGreeting = `{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"instructions":"Echo things.\n"}`
+const fakeGreeting = `{"protocolVersion":"2025-06-18","capabilities":{"tools":{},"resources":{}},"instructions":"Echo things.\n"}`
 
 func (f *fakeServer) receive(call fakeCall, line string) {
 	switch {
@@ -97,6 +98,12 @@ func (f *fakeServer) receive(call fakeCall, line string) {
 		f.answer(call, fakeGreeting)
 	case call.Method == "tools/list" && call.Params.Cursor == "":
 		f.answer(call, `{"tools":[{"name":"text.echo","description":"Echo.","inputSchema":{"type":"object"}},{"name":"gather","annotations":{"readOnlyHint":true}}],"nextCursor":"2"}`)
+	case call.Method == "resources/list":
+		f.answer(call, fmt.Sprintf(`{"resources":[{"uri":"note://1","name":"after %s"}],"nextCursor":"3"}`, call.Params.Cursor))
+	case call.Method == "resources/templates/list":
+		f.answer(call, `{"resourceTemplates":[{"uriTemplate":"note://{id}"}]}`)
+	case call.Method == "resources/read":
+		f.answer(call, fmt.Sprintf(`{"contents":[{"uri":%q,"text":"hello"},{"uri":"b","blob":"QUJD"}]}`, call.Params.URI))
 	case call.Method == "tools/list":
 		f.answer(call, `{"tools":[{"name":"die"},{"name":"die-after-hang"},{"name":"hang"},{"name":"cancelled"},{"name":"noise"},{"name":"progress"},{"name":"meta"},{"name":"orphan"}],"nextCursor":"2"}`)
 	}

@@ -15,8 +15,9 @@ func main() {
 }
 
 func run(ctx context.Context, arguments []string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	home, homeErr := os.UserHomeDir()
+	directory, directoryErr := os.Getwd()
+	if err := errors.Join(homeErr, directoryErr); err != nil {
 		return err
 	}
 	name := ""
@@ -26,10 +27,32 @@ func run(ctx context.Context, arguments []string) error {
 	switch name {
 	case "login":
 		return login(ctx, home, arguments[1:])
-	case "models":
-		return showModels(ctx, home)
-	case "usage":
-		return showUsage(ctx, home)
+	case "models", "usage":
+		return report(ctx, home, name)
 	}
-	return chat(ctx, home, arguments)
+	launch, err := readLaunch(home, directory, arguments)
+	if err != nil {
+		return err
+	}
+	if isTerminal(os.Stdin) && isTerminal(os.Stdout) {
+		return runChat(ctx, launch)
+	}
+	return runPipe(ctx, launch)
+}
+
+func report(ctx context.Context, home, name string) error {
+	providers, err := openProviders(home)
+	if err != nil {
+		return err
+	}
+	asked := launch{options: {Providers: providers}}
+	if name == "usage" {
+		fmt.Println(asked.describeUsage(ctx))
+		return nil
+	}
+	paths, err := asked.modelPaths(ctx)
+	for _, path := range paths {
+		fmt.Println(path)
+	}
+	return err
 }

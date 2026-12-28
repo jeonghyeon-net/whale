@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -10,8 +11,8 @@ import (
 
 func (r request) mirror(header http.Header) {
 	header.Set("Mcp-Method", string(r.Method))
-	if r.Params.Name != "" {
-		header.Set("Mcp-Name", headerValue(r.Params.Name))
+	if name := cmp.Or(r.Params.Name, r.Params.URI); name != "" {
+		header.Set("Mcp-Name", headerValue(name))
 	}
 	mirrorArguments(header, r.schema, r.Params.Arguments)
 }

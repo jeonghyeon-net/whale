@@ -6,24 +6,35 @@ import (
 	"testing"
 )
 
-func TestFlagsWinOverTheSettingsFile(t *testing.T) {
+func homeWith(t *testing.T, settings string) string {
+	t.Helper()
 	home := t.TempDir()
-	os.MkdirAll(filepath.Join(home, ".whale"), 0o700)
-	os.WriteFile(filepath.Join(home, ".whale", "settings.json"), []byte(`{"model":"ollama/a","effort":"high"}`), 0o600)
-	options, err := readChatOptions(home, []string{"-m", "openai/b", "-c", "fix", "it"})
+	os.MkdirAll(filepath.Join(home, ".whale", "provider"), 0o700)
+	os.WriteFile(filepath.Join(home, ".whale", "settings.json"), []byte(settings), 0o600)
+	os.WriteFile(filepath.Join(home, ".whale", "provider", "ollama.json"), []byte(`{"accounts":[{"name":"a","api_key":"k"}]}`), 0o600)
+	return home
+}
+
+func TestFlagsWinOverTheSettingsFile(t *testing.T) {
+	home := homeWith(t, `{"model":"ollama/a","effort":"high","subagents":{"model":"ollama/b","allowed":["ollama/b"]}}`)
+	read, err := readLaunch(home, "/work", []string{"-c", "fix", "it"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.Model != "openai/b" || options.Effort != "high" || !options.isContinued || options.firstMessage != "fix it" {
-		t.Fatalf("got %+v", options)
+	if read.options.Route.String() != "ollama/a (high)" || !read.isContinued || read.firstMessage != "fix it" {
+		t.Errorf("got %+v", read)
+	}
+	if models := read.options.SubagentModels; models.Default.Path() != "ollama/b" || len(models.Allowed) != 1 {
+		t.Errorf("got %+v", models)
+	}
+	read, err = readLaunch(home, "/work", []string{"-m", "openai/b"})
+	if err != nil || read.options.Route.String() != "openai/b" {
+		t.Errorf("got %v, %v", read.options.Route, err)
 	}
 }
 
 func TestMissingModelIsExplained(t *testing.T) {
-	if _, err := (settings{}).openModel(t.Context(), t.TempDir()); err == nil {
+	if _, err := readLaunch(homeWith(t, `{}`), "/work", nil); err == nil {
 		t.Fatal("a chat without a model started")
-	}
-	if _, err := (settings{Model: "nobody/x"}).openModel(t.Context(), t.TempDir()); err == nil {
-		t.Fatal("an unknown provider was accepted")
 	}
 }

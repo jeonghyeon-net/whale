@@ -7,6 +7,8 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
+type ProviderName string
+
 type Provider interface {
 	Models(context.Context) ([]session.ModelID, error)
 	Model(context.Context, ModelChoice) (Model, error)

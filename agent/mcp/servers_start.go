@@ -57,6 +57,9 @@ func (s *Servers) accept(server *server, offer offer, failure error) {
 	for _, definition := range offer.tools {
 		s.tools = append(s.tools, newTool(server, definition))
 	}
+	if offer.hasResources {
+		s.withResources = append(s.withResources, server.name)
+	}
 	if offer.instructions != "" {
 		s.instructions = append(s.instructions, "### MCP server: "+string(server.name)+"\n\n"+offer.instructions)
 	}

@@ -1,0 +1,114 @@
+package agent
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/jeonghyeon-net/whale/agent/tool/update_goal"
+)
+
+const goalRound = `<goal_round>
+Objective: %q
+Round: %s
+
+Continue working toward the objective in this same session. Treat the current workspace, tool results, and durable session state as authoritative; inspect them instead of assuming earlier narration is still current. Make concrete progress and verify the result. Before claiming completion, gather evidence that the whole objective is achieved, read the current goal, and mark it complete. If work remains, leave the goal active for the next round. Follow the goal guidance before reporting a blocker.
+</goal_round>`
+
+const goalEnding = `
+This autonomous run is ending. Write the closing message to the user now: state the outcome, what was done and how it was verified, point to the concrete results, and say what the user should review or, if blocked, exactly what you need to continue. Report only what this session actually establishes. Do not call any more tools in this run.`
+
+type goals struct {
+	self *Agent
+}
+
+func (g goals) Create(objective string, maxRounds int) (string, error) {
+	return g.change(func(current *goal) error { return current.start(objective, maxRounds) })
+}
+
+func (g goals) Update(update update_goal.Update) (string, error) {
+	text, err := g.change(func(current *goal) error { return current.update(update) })
+	if err == nil && (update.Action == update_goal.Complete || update.Action == update_goal.Blocked) {
+		text += goalEnding
+	}
+	return text, err
+}
+
+func (g goals) Describe() (string, error) {
+	team := g.self.team
+	team.goal.mutex.Lock()
+	defer team.goal.mutex.Unlock()
+	if team.goal.current.Objective == "" {
+		return "There is no goal.", nil
+	}
+	return team.goal.current.describe(), nil
+}
+
+func (g goals) change(edit func(*goal) error) (string, error) {
+	if g.self != g.self.team.lead {
+		return "", errors.New("only the lead agent can change the goal")
+	}
+	changed, err := g.self.team.goal.change(edit)
+	if err != nil {
+		return "", err
+	}
+	return changed.describe(), nil
+}
+
+func (g goal) describe() string {
+	text, _ := json.Marshal(g)
+	return string(text)
+}
+
+func (t *team) continueAfter(finished *Agent, err error) {
+	if finished == t.lead && err != nil {
+		t.goal.pause()
+	}
+	go func() {
+		finished.loop.Wait(context.Background())
+		t.sleepIfIdle(finished)
+		t.continueGoal()
+	}()
+}
+
+func (t *team) continueGoal() {
+	t.lead.loop.Wait(context.Background())
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+	if t.isClosed || !t.goal.isActive() || t.lead.IsRunning() || t.isAnyMemberRunning() {
+		return
+	}
+	started, err := t.goal.change((*goal).startRound)
+	if err != nil {
+		t.goal.pause()
+		t.lead.loop.Notify("The goal is paused because its next round could not be saved: " + err.Error())
+		return
+	}
+	t.lead.loop.Notify(started.prompt())
+}
+
+func (g *goal) startRound() error {
+	if g.isOutOfRounds() {
+		g.Phase, g.BlockedReason = goalBlocked, fmt.Sprintf("all %d rounds are used", g.MaxRounds)
+		return nil
+	}
+	g.RoundsStarted++
+	return nil
+}
+
+func (g goal) prompt() string {
+	if g.Phase == goalBlocked {
+		return "The goal stopped: " + g.BlockedReason + "." + goalEnding
+	}
+	round := fmt.Sprint(g.RoundsStarted)
+	if g.MaxRounds > 0 {
+		round += fmt.Sprintf("/%d", g.MaxRounds)
+	}
+	return fmt.Sprintf(goalRound, g.Objective, round)
+}
+
+func (t *team) isAnyMemberRunning() bool {
+	return slices.ContainsFunc(t.awakeMembers(), func(one *member) bool { return one.awake.loop.IsRunning() })
+}

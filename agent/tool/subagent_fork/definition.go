@@ -10,7 +10,13 @@ type Tool struct {
 }
 
 type Subagents interface {
-	Start(context.Context, string, string, string) (string, error)
+	Fork(context.Context, Task) (name string, err error)
+}
+
+type Task struct {
+	Description string `json:"description"`
+	Name        string `json:"name"`
+	Prompt      string `json:"prompt"`
 }
 
 func (Tool) Name() string               { return "subagent_fork" }

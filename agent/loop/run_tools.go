@@ -47,22 +47,28 @@ func (a *Agent) runTogether(ctx context.Context, calls []session.ToolCall) error
 
 func (a *Agent) runTool(ctx context.Context, call session.ToolCall, warning string) error {
 	a.show(ToolStarted{call})
-	text, err := a.use(ctx, call)
-	a.show(ToolFinished{CallID: call.ID, Result: ToolText(text), Err: err})
+	content, err := a.use(ctx, call)
+	a.show(ToolFinished{CallID: call.ID, Result: ToolText(content.Text), Err: err})
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
-		text = "Error: " + err.Error()
+		content = {Text: "Error: " + err.Error()}
 	}
-	content := []session.Content{{Text: cmp.Or(text, "(no output)") + warning}}
-	return a.options.Session.Append(session.ToolResult{CallID: call.ID, Content: content})
+	content.Text = cmp.Or(content.Text, "(no output)") + warning
+	return a.options.Session.Append(session.ToolResult{CallID: call.ID, Content: {content}})
 }
 
-func (a *Agent) use(ctx context.Context, call session.ToolCall) (string, error) {
+func (a *Agent) use(ctx context.Context, call session.ToolCall) (session.Content, error) {
 	tool, found := a.tools[call.Name]
 	if !found {
-		return "", fmt.Errorf("there is no tool named %q", call.Name)
+		return {}, fmt.Errorf("there is no tool named %q", call.Name)
 	}
-	return tool.Run(ctx, jsontext.Value(call.Arguments))
+	arguments := jsontext.Value(call.Arguments)
+	if reader, readsFiles := tool.(FileTool); readsFiles {
+		mediaType, data, err := reader.ReadFile(ctx, arguments)
+		return {Text: "Read " + mediaType, File: {MediaType: session.MediaType(mediaType), Data: data}}, err
+	}
+	text, err := tool.Run(ctx, arguments)
+	return {Text: text}, err
 }

@@ -22,7 +22,7 @@ func TestToolListIsSortedAndClean(t *testing.T) {
 		names += tool.Name() + " "
 	}
 	wantText(t, names, "mcp__fake__cancelled mcp__fake__die mcp__fake__die-after-hang mcp__fake__gather mcp__fake__hang mcp__fake__meta mcp__fake__noise mcp__fake__orphan mcp__fake__progress mcp__fake__text_echo_d90ee6ee57e7 ")
-	wantText(t, opened.Instructions(1000), "### MCP server: fake\n\nEcho things.")
+	wantContains(t, opened.Instructions(1000), "### MCP server: fake\n\nEcho things.\n\n## MCP resource servers")
 	wantText(t, string(opened.find(t, "die").Parameters()), `{"type":"object"}`)
 	if !opened.find(t, "gather").Parallel() || opened.find(t, "die").Parallel() {
 		t.Fatal("only tools with readOnlyHint may run in parallel")
@@ -149,4 +149,21 @@ func wantGone(t *testing.T, child string) {
 		t.Fatal(err)
 	}
 	eventually(t, "the child ends", func() bool { return errors.Is(syscall.Kill(id, 0), syscall.ESRCH) })
+}
+
+func TestResources(t *testing.T) {
+	t.Parallel()
+	opened := openFake(t, "")
+	listed, err := opened.ListResources(t.Context(), "fake", "2")
+	wantText(t, listed, `{"resources":[{"uri":"note://1","name":"after 2"}],"nextCursor":"3"}`)
+	templates, templatesErr := opened.ListResourceTemplates(t.Context(), "fake", "")
+	wantText(t, templates, `{"resourceTemplates":[{"uriTemplate":"note://{id}"}]}`)
+	read, readErr := opened.ReadResource(t.Context(), "fake", "note://1")
+	wantText(t, read, "note://1\nhello\n\nb\n[binary resource: 4 base64 characters]")
+	if err := errors.Join(err, templatesErr, readErr); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.ReadResource(t.Context(), "other", "note://1"); err == nil {
+		t.Fatal("an unknown server answered")
+	}
 }

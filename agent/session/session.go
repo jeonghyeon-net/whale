@@ -55,6 +55,24 @@ func Open(path string, options Options) (*Session, error) {
 	return loadSession(opened, options)
 }
 
+func (s *Session) ChangeModel(options Options, setup Setup) error {
+	limits, err := newLimits(options)
+	if err != nil {
+		return err
+	}
+	s.mutex.Lock()
+	s.options, s.limits = options, limits
+	s.conversation.forgetReport()
+	s.mutex.Unlock()
+	return s.Configure(setup)
+}
+
+func (s *Session) Messages() []Message {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.contextUntil(len(s.conversation.entries)).Messages
+}
+
 func (s *Session) Path() string {
 	return filepath.Join(s.folder, string(s.name))
 }

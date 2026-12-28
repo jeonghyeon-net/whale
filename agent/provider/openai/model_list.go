@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
@@ -20,6 +21,26 @@ type planModel struct {
 	Visibility       string          `json:"visibility"`
 	ContextWindow    int             `json:"context_window"`
 	MaxContextWindow int             `json:"max_context_window"`
+	Efforts          []planEffort    `json:"supported_reasoning_levels"`
+	Modalities       []modality      `json:"input_modalities"`
+}
+
+type planEffort struct {
+	Effort loop.Effort `json:"effort"`
+}
+
+type modality string
+
+func (m planModel) efforts() []loop.Effort {
+	var efforts []loop.Effort
+	for _, level := range m.Efforts {
+		efforts = append(efforts, level.Effort)
+	}
+	return efforts
+}
+
+func (m planModel) readsImages() bool {
+	return m.Modalities == nil || slices.Contains(m.Modalities, "image")
 }
 
 type apiModel struct {
@@ -34,18 +55,20 @@ type offer struct {
 }
 
 type offeredModel struct {
-	id       session.ModelID
-	limits   modelLimits
-	isHidden bool
+	id          session.ModelID
+	limits      modelLimits
+	efforts     []loop.Effort
+	readsImages bool
+	isHidden    bool
 }
 
 func (l modelList) offered() []offeredModel {
 	var models []offeredModel
 	for _, model := range l.PlanModels {
-		models = append(models, {id: model.Slug, limits: model.limits(), isHidden: model.Visibility != "list"})
+		models = append(models, {id: model.Slug, limits: model.limits(), efforts: model.efforts(), readsImages: model.readsImages(), isHidden: model.Visibility != "list"})
 	}
 	for _, model := range l.APIModels {
-		models = append(models, {id: model.ID, limits: apiModelLimits(model.ID)})
+		models = append(models, {id: model.ID, limits: apiModelLimits(model.ID), readsImages: true})
 	}
 	return models
 }

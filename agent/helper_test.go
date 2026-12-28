@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -22,8 +24,10 @@ type rule struct {
 
 type fakeModel []rule
 
-func (fakeModel) ContextTokens() int { return 200_000 }
-func (fakeModel) OutputTokens() int  { return 20_000 }
+func (fakeModel) ContextTokens() int     { return 200_000 }
+func (fakeModel) OutputTokens() int      { return 20_000 }
+func (fakeModel) Efforts() []loop.Effort { return {"low", "high"} }
+func (fakeModel) ReadsImages() bool      { return true }
 
 func (m fakeModel) Reply(ctx context.Context, request loop.Request) (loop.Reply, error) {
 	last := lastText(request)
@@ -56,8 +60,25 @@ func hang(ctx context.Context, _ loop.Request) (loop.Reply, error) {
 func firstText(request loop.Request) string { return textOf(request.Context.Messages[0]) }
 
 func lastText(request loop.Request) string {
-	return textOf(request.Context.Messages[len(request.Context.Messages)-1])
+	isReading := func(message session.Message) bool { return strings.Contains(textOf(message), "The time is now") }
+	messages := slices.DeleteFunc(slices.Clone(request.Context.Messages), isReading)
+	return textOf(messages[len(messages)-1])
 }
+
+type fakeProvider map[session.ModelID]loop.Model
+
+func (p fakeProvider) Models(context.Context) ([]session.ModelID, error) {
+	return slices.Sorted(maps.Keys(p)), nil
+}
+
+func (p fakeProvider) Model(_ context.Context, choice loop.ModelChoice) (loop.Model, error) {
+	if p[choice.ID] == nil {
+		return nil, errors.New("no such model")
+	}
+	return p[choice.ID], nil
+}
+
+func (fakeProvider) Usage(context.Context) []loop.AccountUsage { return nil }
 
 func textOf(message session.Message) string {
 	var content []session.Content
@@ -98,12 +119,12 @@ func (a *answers) has(wanted string) bool {
 func testOptions(t *testing.T, model fakeModel) (Options, *answers) {
 	t.Helper()
 	seen := &answers{}
-	return {Home: t.TempDir(), Directory: t.TempDir(), Model: model, ModelID: "fake", Show: seen.show}, seen
+	return {Home: t.TempDir(), Directory: t.TempDir(), Providers: {"test": fakeProvider{"fake": model}}, Route: {Provider: "test", Model: "fake"}, Show: seen.show}, seen
 }
 
 func mustStart(t *testing.T, options Options) *Agent {
 	t.Helper()
-	lead, err := Start(options)
+	lead, err := Start(t.Context(), options)
 	if err != nil {
 		t.Fatal(err)
 	}

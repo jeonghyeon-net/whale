@@ -9,7 +9,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-const depthLimit = "Delegation depth for `%s`: current 1, maximum 1, remaining levels 0. Do not call it at this depth; carry out the work directly."
+const depthLimit = "Delegation depth for `subagent` and `subagent_fork`: current 1, maximum 1, remaining levels 0. Do not call them at this depth; carry out the work directly."
 
 const subagentTask = `<system-reminder>
 You are a subagent delegated by agent "lead".
@@ -20,8 +20,7 @@ Messages from other agents begin with "Agent <name> sent a message:".
 To message other agents, use send_message({ agent: "<agent-name>", message: "..." }).
 Use list_agents({}) to find your collaborator agents and their names.
 
-%s
-%s
+` + depthLimit + `
 </system-reminder>
 
 %s
@@ -29,8 +28,7 @@ Use list_agents({}) to find your collaborator agents and their names.
 Your final answer is delivered automatically if your parent is still online. Include the result and relevant evidence in that answer; the parent does not receive your full transcript, tool output, or reasoning.`
 
 func firstMessage(name Name, prompt string) string {
-	noFresh, noForked := fmt.Sprintf(depthLimit, freshSubagent), fmt.Sprintf(depthLimit, forkedSubagent)
-	return fmt.Sprintf(subagentTask, name, noFresh, noForked, prompt)
+	return fmt.Sprintf(subagentTask, name, prompt)
 }
 
 func (a *Agent) finishedNotice(finished loop.TurnFinished) string {
@@ -54,7 +52,7 @@ func ending(err error) string {
 }
 
 func (a *Agent) shortened(answer string) string {
-	maxBytes := a.team.options.MaxOutputBytes
+	maxBytes := a.model.maxOutputBytes
 	if len(answer) <= maxBytes {
 		return answer
 	}

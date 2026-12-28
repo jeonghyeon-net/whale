@@ -10,6 +10,8 @@ import (
 type Model interface {
 	ContextTokens() int
 	OutputTokens() int
+	Efforts() []Effort
+	ReadsImages() bool
 	Reply(context.Context, Request) (Reply, error)
 }
 

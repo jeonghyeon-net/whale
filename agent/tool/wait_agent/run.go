@@ -9,11 +9,7 @@ import (
 	"time"
 )
 
-const (
-	defaultWait = 30 * time.Second
-	minWait     = 10 * time.Second
-	maxWait     = time.Hour
-)
+const defaultWait = 30 * time.Second
 
 type arguments struct {
 	Milliseconds int `json:"timeout_ms"`
@@ -29,6 +25,5 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 }
 
 func (a arguments) wait() time.Duration {
-	milliseconds := min(max(a.Milliseconds, 0), int(maxWait/time.Millisecond))
-	return max(cmp.Or(time.Duration(milliseconds)*time.Millisecond, defaultWait), minWait)
+	return cmp.Or(time.Duration(a.Milliseconds)*time.Millisecond, defaultWait)
 }

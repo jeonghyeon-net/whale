@@ -46,7 +46,7 @@ func (t *team) wake(asleep *member) error {
 	if asleep.awake != nil {
 		return nil
 	}
-	woken := t.newAgent(asleep.name)
+	woken := t.newAgent(asleep.name, asleep.model)
 	opened, err := session.Open(asleep.path, woken.sessionOptions())
 	if err != nil {
 		return err

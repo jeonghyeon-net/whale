@@ -3,23 +3,31 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-func showUsage(ctx context.Context, home string) error {
-	for _, name := range providerNames() {
-		provider, err := openProvider(home, name)
-		if err != nil {
-			fmt.Printf("%s: %v\n", name, err)
-			continue
-		}
-		for _, usage := range provider.Usage(ctx) {
-			fmt.Printf("%s/%s: %s\n", name, usage.Account, describeUsage(usage))
-		}
+func (l launch) describeUsage(ctx context.Context) string {
+	names := slices.Sorted(maps.Keys(l.options.Providers))
+	reports := make([][]string, len(names))
+	var asking sync.WaitGroup
+	for index, name := range names {
+		asking.Go(func() { reports[index] = describeAccounts(name, l.options.Providers[name].Usage(ctx)) })
 	}
-	return nil
+	asking.Wait()
+	return strings.Join(slices.Concat(reports...), "\n")
+}
+
+func describeAccounts(provider loop.ProviderName, accounts []loop.AccountUsage) []string {
+	var lines []string
+	for _, usage := range accounts {
+		lines = append(lines, fmt.Sprintf("%s/%s: %s", provider, usage.Account, describeUsage(usage)))
+	}
+	return lines
 }
 
 func describeUsage(usage loop.AccountUsage) string {

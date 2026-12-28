@@ -12,3 +12,8 @@ type Tool interface {
 	Parallel() bool
 	Run(context.Context, jsontext.Value) (string, error)
 }
+
+type FileTool interface {
+	Tool
+	ReadFile(context.Context, jsontext.Value) (mediaType string, data []byte, err error)
+}

@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
@@ -39,5 +40,20 @@ func (a *Agent) readInboxAndStep(ctx context.Context, hasUnread bool) (session.A
 	if err := a.readInbox(hasUnread); err != nil {
 		return {}, err
 	}
+	if err := a.remind(); err != nil {
+		return {}, err
+	}
 	return a.step(ctx)
+}
+
+func (a *Agent) remind() error {
+	text := a.options.Reminder()
+	if text == "" {
+		return nil
+	}
+	err := a.options.Session.Append(session.UserMessage{Content: {{Text: text}}})
+	if errors.Is(err, session.ErrMessageTooLarge) {
+		return nil
+	}
+	return err
 }

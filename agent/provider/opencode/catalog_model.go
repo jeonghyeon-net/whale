@@ -3,6 +3,7 @@ package opencode
 import (
 	"slices"
 
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -28,6 +29,9 @@ type capabilities struct {
 	Tools struct {
 		Supported bool `json:"supported"`
 	} `json:"tools"`
+	Reasoning struct {
+		Efforts []loop.Effort `json:"effort"`
+	} `json:"reasoning"`
 }
 
 type apiKind string

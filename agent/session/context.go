@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -23,6 +24,19 @@ func (s *Session) Context(ctx context.Context) (Context, error) {
 		return {}, err
 	}
 	return s.contextUntil(len(s.conversation.entries)), nil
+}
+
+func (s *Session) Compact(ctx context.Context) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	failures := s.failures
+	if err := cmp.Or(s.interruptUnanswered(), s.waitForSummary(ctx)); err != nil {
+		return err
+	}
+	if s.failures > failures {
+		return errors.New("the model could not write a summary")
+	}
+	return nil
 }
 
 func (s *Session) ReportOverflow() {

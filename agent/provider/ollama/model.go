@@ -11,6 +11,7 @@ type Model struct {
 	provider      *Provider
 	choice        loop.ModelChoice
 	contextTokens int
+	efforts       []loop.Effort
 	seesImages    bool
 }
 
@@ -21,12 +22,20 @@ func (p *Provider) Model(ctx context.Context, choice loop.ModelChoice) (loop.Mod
 	if err != nil {
 		return nil, err
 	}
-	model := &Model{provider: p, choice: choice, contextTokens: details.contextTokens(), seesImages: details.seesImages()}
+	model := &Model{
+		provider:      p,
+		choice:        choice,
+		contextTokens: details.contextTokens(),
+		efforts:       details.efforts(),
+		seesImages:    details.seesImages(),
+	}
 	if model.OutputTokens() <= 0 {
 		return nil, fmt.Errorf("Ollama did not report the context length of %s", choice.ID)
 	}
 	return model, nil
 }
 
-func (m *Model) ContextTokens() int { return m.contextTokens }
-func (m *Model) OutputTokens() int  { return m.contextTokens / 4 }
+func (m *Model) ContextTokens() int     { return m.contextTokens }
+func (m *Model) OutputTokens() int      { return m.contextTokens / 4 }
+func (m *Model) Efforts() []loop.Effort { return m.efforts }
+func (m *Model) ReadsImages() bool      { return m.seesImages }

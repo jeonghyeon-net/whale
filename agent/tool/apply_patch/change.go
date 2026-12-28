@@ -1,0 +1,110 @@
+package apply_patch
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+)
+
+type change struct {
+	*operation
+	path     string
+	target   string
+	original *lockedFile
+	edited   string
+}
+
+func (t Tool) prepare(ctx context.Context, operation *operation) (*change, error) {
+	prepared := &change{operation: operation, path: t.resolve(operation.path)}
+	if operation.action == add {
+		return prepared, requireMissing(prepared.path)
+	}
+	info, err := os.Lstat(prepared.path)
+	if err != nil {
+		return prepared, err
+	}
+	isLink := info.Mode()&fs.ModeSymlink != 0
+	if operation.action == remove {
+		return prepared, requireFile(prepared.path, isLink || info.Mode().IsRegular())
+	}
+	if operation.moveTo != "" {
+		prepared.target = t.resolve(operation.moveTo)
+		err = errors.Join(requireMissing(prepared.target), requireFile(prepared.path, !isLink))
+	}
+	if err != nil {
+		return prepared, err
+	}
+	return prepared, prepared.open(ctx)
+}
+
+func requireMissing(path string) error {
+	_, err := os.Lstat(path)
+	if err == nil {
+		return fmt.Errorf("%s already exists", path)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func requireFile(path string, isFile bool) error {
+	if isFile {
+		return nil
+	}
+	return fmt.Errorf("%s is not a regular file", path)
+}
+
+func (c *change) open(ctx context.Context) error {
+	path, err := filepath.EvalSymlinks(c.path)
+	if err != nil {
+		return err
+	}
+	c.original, err = openLocked(ctx, path)
+	if err != nil {
+		return err
+	}
+	content, err := readContent(c.original)
+	if err != nil {
+		return err
+	}
+	c.edited, err = c.edit(content)
+	return err
+}
+
+func (c *change) close() {
+	if c.original != nil {
+		c.original.Close()
+	}
+}
+
+func (c *change) apply() error {
+	switch c.action {
+	case add:
+		return createFile(c.path, c.content.String())
+	case remove:
+		return os.Remove(c.path)
+	}
+	if err := replaceFile(c.original, c.edited); err != nil || c.target == "" {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(c.target), 0o777); err != nil {
+		return err
+	}
+	return os.Rename(c.original.Name(), c.target)
+}
+
+func (c *change) describe() string {
+	switch {
+	case c.action == add:
+		return "A " + c.path
+	case c.action == remove:
+		return "D " + c.path
+	case c.target != "":
+		return "M " + c.path + " -> " + c.target
+	}
+	return "M " + c.path
+}

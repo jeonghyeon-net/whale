@@ -2,23 +2,24 @@ package agent
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/mcp"
-	"github.com/jeonghyeon-net/whale/agent/session"
-	"github.com/jeonghyeon-net/whale/agent/skill"
 	"github.com/jeonghyeon-net/whale/agent/tool/bash"
+	"github.com/jeonghyeon-net/whale/agent/tool/web_search"
 )
 
 const LeadName Name = "lead"
 
 type team struct {
 	options  Options
-	setup    session.Setup
-	skills   skill.Skills
+	opening  sync.Mutex
+	models   map[Route]*model
 	servers  *mcp.Servers
+	goal     savedGoal
 	lead     *Agent
 	showing  sync.Mutex
 	mutex    sync.Mutex
@@ -31,12 +32,26 @@ type member struct {
 	description string
 	path        string
 	sessionID   loop.SessionID
+	model       *model
 	awake       *Agent
 }
 
-func (t *team) newAgent(name Name) *Agent {
-	created := &Agent{name: name, team: t}
-	created.jobs = bash.NewJobs(func(notice string) { created.loop.Notify(notice) }, t.options.MaxOutputBytes)
+func newTeam(options Options) *team {
+	if options.SearchServices == nil {
+		options.SearchServices = web_search.DefaultServices()
+	}
+	return &team{options: options, models: map[Route]*model{}}
+}
+
+func (t *team) openServers(maxOutputBytes int) {
+	forAll := filepath.Join(t.options.Home, ".whale", "mcp.json")
+	forProject := filepath.Join(t.options.Directory, ".mcp.json")
+	t.servers = mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)
+}
+
+func (t *team) newAgent(name Name, model *model) *Agent {
+	created := &Agent{name: name, team: t, model: model}
+	created.jobs = bash.NewJobs(func(notice string) { created.loop.Notify(notice) }, model.maxOutputBytes)
 	return created
 }
 
@@ -44,18 +59,21 @@ func (t *team) show(from *Agent, event loop.Event) {
 	t.showing.Lock()
 	t.options.Show(from.name, event)
 	t.showing.Unlock()
-	if finished, isFinished := event.(loop.TurnFinished); isFinished && from != t.lead {
-		t.lead.loop.Notify(from.finishedNotice(finished))
-		go t.sleepWhenIdle(from)
+	finished, isFinished := event.(loop.TurnFinished)
+	if !isFinished {
+		return
 	}
+	if from != t.lead {
+		t.lead.loop.Notify(from.finishedNotice(finished))
+	}
+	t.continueAfter(from, finished.Err)
 }
 
-func (t *team) sleepWhenIdle(finished *Agent) {
-	finished.loop.Wait(context.Background())
+func (t *team) sleepIfIdle(finished *Agent) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	member := t.find(finished.name)
-	if !t.isClosed && member.awake == finished && !finished.isBusy() {
+	if member != nil && !t.isClosed && member.awake == finished && !finished.isBusy() {
 		member.awake = nil
 		finished.stop()
 	}
@@ -71,7 +89,9 @@ func (t *team) close() {
 		group.Go(func() { member.awake.stop() })
 	}
 	group.Wait()
-	t.servers.Close()
+	if t.servers != nil {
+		t.servers.Close()
+	}
 }
 
 func (t *team) isAnyMemberBusy() bool {

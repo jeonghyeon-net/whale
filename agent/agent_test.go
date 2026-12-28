@@ -10,6 +10,7 @@ import (
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
+	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 )
 
 func TestBackgroundJobWakesTheAgentWhenItEnds(t *testing.T) {
@@ -43,16 +44,16 @@ func countAwake(t *team) int {
 }
 
 func TestForkKnowsTheConversationAndAFreshSubagentDoesNot(t *testing.T) {
-	expectSubagentSees(t, forkedSubagent, "it starts with: the secret is 42")
-	expectSubagentSees(t, freshSubagent, "it starts with: <system-reminder>\nYou are a subagent")
+	expectSubagentSees(t, "subagent_fork", "it starts with: the secret is 42")
+	expectSubagentSees(t, "subagent", "it starts with: <system-reminder>\nYou are a subagent")
 }
 
-func expectSubagentSees(t *testing.T, kind subagentKind, wanted string) {
+func expectSubagentSees(t *testing.T, kind session.ToolName, wanted string) {
 	t.Helper()
 	options, seen := testOptions(t, {
 		{"Background subagent", sayAbout(lastText)},
 		{"the secret is 42", say("noted")},
-		{"hand it over", use(session.ToolName(kind), `{"description":"ask","prompt":"what did you hear"}`)},
+		{"hand it over", use(kind, `{"description":"ask","prompt":"what did you hear"}`)},
 		{"what did you hear", sayAbout(func(request loop.Request) string { return "it starts with: " + firstText(request) })},
 		{"", sayAbout(lastText)},
 	})
@@ -80,12 +81,12 @@ func TestASleepingSubagentContinuesItsConversation(t *testing.T) {
 func TestManySubagentsButOnlyOneLevel(t *testing.T) {
 	options, _ := testOptions(t, {{"", hang}})
 	lead := mustStart(t, options)
-	fresh := subagents{parent: lead, kind: freshSubagent}
+	fresh := subagents{lead}
 	for range 50 {
-		mustSpawn(t, fresh, "")
+		mustSpawn(t, fresh)
 	}
-	child := subagents{parent: lead.team.members[0].awake, kind: freshSubagent}
-	if _, err := child.Start(t.Context(), "", "d", "p"); err == nil || !strings.Contains(err.Error(), "depth") {
+	child := subagents{lead.team.members[0].awake}
+	if _, err := child.Start(t.Context(), {Description: "d", Prompt: "p"}); err == nil || !strings.Contains(err.Error(), "depth") {
 		t.Errorf("a subagent of a subagent got %v", err)
 	}
 	if listed := (agents{lead}).List(); !strings.Contains(listed, "agent-50 [running] — d") {
@@ -93,9 +94,9 @@ func TestManySubagentsButOnlyOneLevel(t *testing.T) {
 	}
 }
 
-func mustSpawn(t *testing.T, from subagents, name string) {
+func mustSpawn(t *testing.T, from subagents) {
 	t.Helper()
-	if _, err := from.Start(t.Context(), name, "d", "p"); err != nil {
+	if _, err := from.Start(t.Context(), {Description: "d", Prompt: "p"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -111,13 +112,13 @@ func TestResumeContinuesTheConversation(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	second, err := Resume(path, options)
+	second, err := Resume(t.Context(), path, options)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer second.Close()
 	second.Send({Text: "and now"})
-	eventually(t, func() bool { return seen.has("4 messages, first: hello") })
+	eventually(t, func() bool { return seen.has("6 messages, first: hello") })
 }
 
 func TestCloseWhileEverythingIsBusy(t *testing.T) {
@@ -128,7 +129,7 @@ func TestCloseWhileEverythingIsBusy(t *testing.T) {
 	lead := mustStart(t, options)
 	lead.Send({Text: "first task"})
 	for range 8 {
-		mustSpawn(t, subagents{parent: lead, kind: freshSubagent}, "")
+		mustSpawn(t, subagents{lead})
 	}
 	lead.Close()
 }
@@ -140,9 +141,9 @@ func TestSystemPromptHoldsEverything(t *testing.T) {
 	mustWrite(t, filepath.Join(options.Home, ".whale/memory/MEMORY.md"), "- [Port](port.md): the port is 8123")
 	lead := mustStart(t, options)
 	for _, wanted := range []string{"powered by the fake model", options.Directory, "always answer in haiku", "`deploy`: ship it", "the port is 8123"} {
-		expectContains(t, lead.team.setup.System, wanted)
+		expectContains(t, lead.model.setup.System, wanted)
 	}
-	if encoded, err := json.Marshal(lead.team.setup.Tools); err != nil {
+	if encoded, err := json.Marshal(lead.model.setup.Tools); err != nil {
 		t.Errorf("tool definitions are not JSON: %v, %s", err, encoded)
 	}
 }
@@ -160,4 +161,111 @@ func mustWrite(t *testing.T, path, text string) {
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestSubagentsRunOnTheChosenModel(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"Background subagent", sayAbout(lastText)},
+		{"first task", use("subagent", `{"description":"d","prompt":"work","provider":"test","model":"small","reasoning_effort":"low"}`)},
+		{"", say("waiting")},
+	})
+	options.Providers["test"].(fakeProvider)["small"] = fakeModel{{"", say("the small model answered")}}
+	lead := mustStart(t, options)
+	lead.Send({Text: "first task"})
+	eventually(t, func() bool { return seen.has("the small model answered") })
+	expectContains(t, lead.team.members[0].model.setup.System, "powered by the small model")
+}
+
+func TestSubagentModelRules(t *testing.T) {
+	options, _ := testOptions(t, {{"", say("done")}})
+	options.Providers["test"].(fakeProvider)["small"] = fakeModel{{"", say("small")}}
+	options.SubagentModels = {Default: {Provider: "test", Model: "small"}, Allowed: {{Provider: "test", Model: "small"}}}
+	lead := mustStart(t, options)
+	chosen, err := lead.modelFor(t.Context(), {})
+	if err != nil || chosen.route.Model != "small" {
+		t.Errorf("got %v, %v", chosen, err)
+	}
+	for wanted, task := range map[string]subagent.Task{
+		"not allowed":         {Provider: "test", Model: "fake"},
+		"no reasoning effort": {Provider: "test", Model: "small", ReasoningEffort: "extreme"},
+	} {
+		_, err := lead.modelFor(t.Context(), task)
+		expectContains(t, fmt.Sprint(err), wanted)
+	}
+	listed, _ := subagentModels{lead.team}.Describe(t.Context(), "test", "")
+	if strings.Contains(listed, "fake") || !strings.Contains(listed, "small") {
+		t.Errorf("got %s", listed)
+	}
+}
+
+func TestModelChangesBetweenTurns(t *testing.T) {
+	options, seen := testOptions(t, {{"", say("from fake")}})
+	options.Providers["test"].(fakeProvider)["small"] = fakeModel{{"", sayAbout(func(request loop.Request) string {
+		return "small knows: " + firstText(request)
+	})}}
+	lead := mustStart(t, options)
+	lead.Send({Text: "remember 7"})
+	lead.Wait(t.Context())
+	if err := lead.ChangeModel(t.Context(), {Provider: "test", Model: "small", Effort: "high"}); err != nil {
+		t.Fatal(err)
+	}
+	lead.Send({Text: "now"})
+	eventually(t, func() bool { return seen.has("small knows: remember 7") })
+}
+
+func TestGoalKeepsWorkingUntilItIsComplete(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"finish it", use("create_goal", `{"objective":"count to three"}`)},
+		{"Round: 3", use("update_goal", `{"action":"complete"}`)},
+		{"This autonomous run is ending", say("counted")},
+		{"", say("still counting")},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "finish it"})
+	eventually(t, func() bool { return seen.has("counted") && !lead.IsAnyoneBusy() })
+	if goal := lead.team.goal.current; goal.RoundsStarted != 3 || goal.Phase != goalComplete {
+		t.Errorf("got %+v", goal)
+	}
+}
+
+func TestGoalStopsAtItsLimit(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"finish it", use("create_goal", `{"objective":"never ends","max_goal_rounds":2}`)},
+		{"all 2 rounds are used", say("out of rounds")},
+		{"", say("still going")},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "finish it"})
+	eventually(t, func() bool { return seen.has("out of rounds") && !lead.IsAnyoneBusy() })
+}
+
+func TestResumedGoalWaitsForTheUser(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"finish it", use("create_goal", `{"objective":"long work"}`)},
+		{"go on", use("update_goal", `{"action":"resume"}`)},
+		{"Round: 2", use("update_goal", `{"action":"complete"}`)},
+		{"Round: 1", use("bash", `{"command":"sleep 60","description":"wait"}`)},
+		{"This autonomous run is ending", say("done at last")},
+		{"", say("ok")},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "finish it"})
+	eventually(t, func() bool { return lead.team.goal.roundsStarted() == 1 })
+	lead.Close()
+	again, err := Resume(t.Context(), lead.SessionPath(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if again.IsAnyoneBusy() {
+		t.Error("the goal went on by itself")
+	}
+	again.Send({Text: "go on"})
+	eventually(t, func() bool { return seen.has("done at last") })
+}
+
+func (s *savedGoal) roundsStarted() int {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.current.RoundsStarted
 }

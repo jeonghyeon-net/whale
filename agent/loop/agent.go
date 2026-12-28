@@ -2,16 +2,20 @@ package loop
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
+
+var ErrRunning = errors.New("the agent is working; interrupt it or wait first")
 
 type Options struct {
 	Session   *session.Session
 	SessionID SessionID
 	Model     Model
 	Tools     []Tool
+	Reminder  func() string
 	Show      func(Event)
 }
 
@@ -32,16 +36,35 @@ type Agent struct {
 func New(options Options) *Agent {
 	created := &Agent{
 		options:  options,
-		tools:    make(map[session.ToolName]Tool),
 		arrived:  make(chan struct{}),
 		idle:     make(chan struct{}),
 		stopTurn: func() {},
 	}
 	close(created.idle)
-	for _, tool := range options.Tools {
-		created.tools[session.ToolName(tool.Name())] = tool
-	}
+	created.setTools(options.Tools)
 	return created
+}
+
+func (a *Agent) setTools(tools []Tool) {
+	a.tools = make(map[session.ToolName]Tool)
+	for _, tool := range tools {
+		a.tools[session.ToolName(tool.Name())] = tool
+	}
+}
+
+func (a *Agent) ChangeModel(change func() (Model, []Tool, error)) error {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	if a.isRunning {
+		return ErrRunning
+	}
+	model, tools, err := change()
+	if err != nil {
+		return err
+	}
+	a.options.Model = model
+	a.setTools(tools)
+	return nil
 }
 
 func (a *Agent) Interrupt() {

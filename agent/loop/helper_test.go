@@ -21,6 +21,8 @@ type scriptedModel struct {
 
 func (*scriptedModel) ContextTokens() int { return 100_000 }
 func (*scriptedModel) OutputTokens() int  { return 10_000 }
+func (*scriptedModel) Efforts() []Effort  { return nil }
+func (*scriptedModel) ReadsImages() bool  { return false }
 
 func (m *scriptedModel) Reply(ctx context.Context, request Request) (Reply, error) {
 	m.mutex.Lock()
@@ -103,7 +105,7 @@ func startAgent(t *testing.T, model *scriptedModel, tools ...Tool) (*Agent, *rec
 		t.Fatal(err)
 	}
 	recorded := &recorder{}
-	agent := New({Session: opened, SessionID: "test", Model: model, Tools: tools, Show: recorded.show})
+	agent := New({Session: opened, SessionID: "test", Model: model, Tools: tools, Reminder: func() string { return "" }, Show: recorded.show})
 	t.Cleanup(func() {
 		agent.Close()
 		opened.Close()

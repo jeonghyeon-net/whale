@@ -1,26 +1,29 @@
 package main
 
 import (
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/session"
 	"github.com/jeonghyeon-net/whale/agent/tool/web_search"
 )
 
-type modelPath string
-
 type settings struct {
-	Model          modelPath             `json:"model"`
+	Model          string                `json:"model"`
 	Effort         loop.Effort           `json:"effort"`
+	Subagents      subagentSettings      `json:"subagents"`
 	SearchServices []*web_search.Service `json:"search_services"`
+}
+
+type subagentSettings struct {
+	Model   string      `json:"model"`
+	Effort  loop.Effort `json:"effort"`
+	Allowed []string    `json:"allowed"`
 }
 
 func readSettings(home string) (settings, error) {
@@ -39,14 +42,23 @@ func readSettings(home string) (settings, error) {
 	return found, nil
 }
 
-func (s settings) openModel(ctx context.Context, home string) (loop.Model, error) {
-	name, id, isComplete := strings.Cut(string(s.Model), "/")
-	if !isComplete {
-		return nil, errors.New("choose a model with -m <provider>/<model> or \"model\" in ~/.whale/settings.json; `whale models` lists them")
-	}
-	provider, err := openProvider(home, providerName(name))
+func (s settings) options(home, directory string) (agent.Options, error) {
+	providers, err := openProviders(home)
 	if err != nil {
-		return nil, err
+		return {}, err
 	}
-	return provider.Model(ctx, {ID: session.ModelID(id), Effort: s.Effort})
+	models, err := s.Subagents.models()
+	return {Home: home, Directory: directory, Providers: providers, SubagentModels: models, SearchServices: s.SearchServices}, err
+}
+
+func (s subagentSettings) models() (models agent.SubagentModels, err error) {
+	if s.Model != "" {
+		models.Default, err = agent.ParseRoute(s.Model, s.Effort)
+	}
+	problems := []error{err}
+	for _, path := range s.Allowed {
+		route, err := agent.ParseRoute(path, "")
+		models.Allowed, problems = append(models.Allowed, route), append(problems, err)
+	}
+	return models, errors.Join(problems...)
 }

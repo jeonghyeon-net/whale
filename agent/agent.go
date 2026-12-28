@@ -15,6 +15,8 @@ type Agent struct {
 	team      *team
 	session   *session.Session
 	sessionID loop.SessionID
+	model     *model
+	clock     clock
 	loop      *loop.Agent
 	jobs      *bash.Jobs
 }
@@ -41,10 +43,32 @@ func (a *Agent) stop() error {
 	return a.session.Close()
 }
 
+func (a *Agent) Route() Route                      { return a.model.route }
+func (a *Agent) ContextTokens() int                { return a.model.ContextTokens() }
+func (a *Agent) Efforts() []loop.Effort            { return a.model.Efforts() }
+func (a *Agent) Compact(ctx context.Context) error { return a.session.Compact(ctx) }
+func (a *Agent) DescribeJobs() string              { return a.jobs.List() }
+func (a *Agent) DescribeAgents() string            { return agents{a}.List() }
+
+func (a *Agent) ChangeModel(ctx context.Context, route Route) error {
+	next, err := a.team.openModel(ctx, route)
+	if err != nil {
+		return err
+	}
+	return a.loop.ChangeModel(func() (loop.Model, []loop.Tool, error) {
+		a.model = next
+		return next, a.tools(), a.session.ChangeModel(a.sessionOptions(), next.setup)
+	})
+}
+
+func (a *Agent) Messages() []session.Message { return a.session.Messages() }
+func (a *Agent) AreJobsRunning() bool        { return a.jobs.AreRunning() }
+func (a *Agent) IsPursuingGoal() bool        { return a.team.goal.isActive() }
+
 func (a *Agent) IsRunning() bool { return a.loop.IsRunning() }
 
 func (a *Agent) IsAnyoneBusy() bool {
-	return a.team.isAnyMemberBusy() || a.isBusy()
+	return a.team.isAnyMemberBusy() || a.isBusy() || a.team.goal.isActive()
 }
 
 func (a *Agent) isBusy() bool {
@@ -56,17 +80,17 @@ func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 	a.loop = loop.New({
 		Session:   opened,
 		SessionID: id,
-		Model:     a.team.options.Model,
+		Model:     a.model,
 		Tools:     a.tools(),
+		Reminder:  a.clock.remind,
 		Show:      func(event loop.Event) { a.team.show(a, event) },
 	})
 }
 
 func (a *Agent) sessionOptions() session.Options {
-	model := a.team.options.Model
-	return {ContextTokens: model.ContextTokens(), OutputTokens: model.OutputTokens(), Summarize: a.summarize}
+	return {ContextTokens: a.model.ContextTokens(), OutputTokens: a.model.OutputTokens(), Summarize: a.summarize}
 }
 
 func (a *Agent) summarize(ctx context.Context, request session.SummaryRequest) (string, error) {
-	return loop.Summarize(ctx, a.team.options.Model, a.sessionID, request)
+	return loop.Summarize(ctx, a.model, a.sessionID, request)
 }

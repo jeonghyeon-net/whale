@@ -1,0 +1,87 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jeonghyeon-net/whale/agent"
+	"github.com/jeonghyeon-net/whale/agent/loop"
+)
+
+type pipe struct {
+	isMidLine bool
+	failure   error
+}
+
+func runPipe(ctx context.Context, launch launch) error {
+	message, err := launch.pipedMessage()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	var output pipe
+	launch.options.Show = output.show
+	lead, err := launch.open(ctx, launch.options)
+	if err != nil {
+		return err
+	}
+	for _, problem := range lead.Problems() {
+		fmt.Fprintln(os.Stderr, problem)
+	}
+	lead.Send({Text: message})
+	for lead.IsAnyoneBusy() && ctx.Err() == nil {
+		time.Sleep(frameInterval)
+	}
+	return errors.Join(lead.Close(), output.failure)
+}
+
+func (l launch) pipedMessage() (string, error) {
+	var piped []byte
+	var err error
+	if !isTerminal(os.Stdin) {
+		piped, err = io.ReadAll(os.Stdin)
+	}
+	message := strings.TrimSpace(l.firstMessage + "\n\n" + string(piped))
+	if message == "" {
+		err = errors.Join(err, errors.New("there is nothing to do; give a message"))
+	}
+	return message, err
+}
+
+func (p *pipe) show(from agent.Name, event loop.Event) {
+	switch event := event.(type) {
+	case loop.ToolStarted:
+		p.endLine()
+		fmt.Fprintf(os.Stderr, "%s: %s %s\n", from, event.Call.Name, shorten(describeCall(event.Call), 200))
+	case loop.Retrying:
+		fmt.Fprintf(os.Stderr, "%s: retrying in %s: %v\n", from, event.After.Round(time.Second), event.Cause)
+	case loop.Shown:
+		p.write(from, event.Text)
+	case loop.TurnFinished:
+		p.endLine()
+		p.failure = event.Err
+	}
+}
+
+func (p *pipe) write(from agent.Name, text string) {
+	if from != agent.LeadName || text == "" {
+		return
+	}
+	os.Stdout.WriteString(text)
+	p.isMidLine = !strings.HasSuffix(text, "\n")
+}
+
+func (p *pipe) endLine() {
+	if p.isMidLine {
+		os.Stdout.WriteString("\n")
+	}
+	p.isMidLine = false
+}

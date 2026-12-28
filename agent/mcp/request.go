@@ -12,14 +12,17 @@ type (
 )
 
 const (
-	methodInitialize  method = "initialize"
-	methodInitialized method = "notifications/initialized"
-	methodDiscover    method = "server/discover"
-	methodListTools   method = "tools/list"
-	methodCallTool    method = "tools/call"
-	methodCancelled   method = "notifications/cancelled"
-	methodProgress    method = "notifications/progress"
-	methodPing        method = "ping"
+	methodInitialize    method = "initialize"
+	methodInitialized   method = "notifications/initialized"
+	methodDiscover      method = "server/discover"
+	methodListTools     method = "tools/list"
+	methodCallTool      method = "tools/call"
+	methodListResources method = "resources/list"
+	methodListTemplates method = "resources/templates/list"
+	methodReadResource  method = "resources/read"
+	methodCancelled     method = "notifications/cancelled"
+	methodProgress      method = "notifications/progress"
+	methodPing          method = "ping"
 )
 
 type request struct {
@@ -38,6 +41,7 @@ type parameters struct {
 	ClientInfo      *clientInfo     `json:"clientInfo,omitzero"`
 	Cursor          *cursor         `json:"cursor,omitzero"`
 	Name            string          `json:"name,omitzero"`
+	URI             string          `json:"uri,omitzero"`
 	Arguments       jsontext.Value  `json:"arguments,omitzero"`
 	RequestID       requestID       `json:"requestId,omitzero"`
 	Meta            metadata        `json:"_meta,omitzero"`
@@ -65,7 +69,7 @@ func (jsonrpcVersion) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return encoder.WriteToken(jsontext.String("2.0"))
 }
 
-func encode[M request | reply](message M) []byte {
+func encode[M request | reply | resourcePage](message M) []byte {
 	data, _ := json.Marshal(message, acceptSloppyJSON)
 	return data
 }

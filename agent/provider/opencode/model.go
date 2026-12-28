@@ -49,6 +49,17 @@ func (m *Model) smallestLimit() tokenLimit {
 func (m *Model) ContextTokens() int { return m.limit.Context }
 func (m *Model) OutputTokens() int  { return m.limit.Output }
 
+func (m *Model) Efforts() []loop.Effort {
+	return m.offers[m.order()[0]].model.Capabilities.Reasoning.Efforts
+}
+
+func (m *Model) ReadsImages() bool {
+	refusesImages := func(account int) bool {
+		return !slices.Contains(m.offers[account].model.Modalities.Input, "image/png")
+	}
+	return !slices.ContainsFunc(m.order(), refusesImages)
+}
+
 func (m *Model) order() []int {
 	return slices.DeleteFunc(m.provider.rotation.order(), func(account int) bool { return m.offers[account].model.ID == "" })
 }
