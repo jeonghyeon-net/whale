@@ -159,3 +159,25 @@ func TestHumanDurationLocalized(t *testing.T) {
 		t.Fatalf("ko minutes got %q", got)
 	}
 }
+
+func TestDurationFormattingNeverLeaksKeys(t *testing.T) {
+	preserveLocale(t)
+	for _, language := range []string{"en", "ko", "ja", "zh-Hans", "zh-Hant"} {
+		if err := configureLocale(language, "UTC"); err != nil {
+			t.Fatal(err)
+		}
+		got := humanDuration(2 * time.Second)
+		if got == "" || containsText(got, "duration_") || containsText(got, "%!") {
+			t.Errorf("%s duration = %q", language, got)
+		}
+	}
+	if err := configureLocale("ko", "Asia/Seoul"); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		got := turnNotificationMessage(2*time.Second, nil)
+		if !containsText(got, "2초 만에 끝냈어요") || containsText(got, "duration_") || containsText(got, "%!") {
+			t.Fatalf("korean notification = %q", got)
+		}
+	}
+}
