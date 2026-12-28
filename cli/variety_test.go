@@ -52,3 +52,32 @@ func TestPlaceholderAlwaysKeepsShortcutHint(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestPlaceholdersChangeWithTimeOfDay(t *testing.T) {
+	if got := placeholdersAt(23); len(got) == 0 || got[0] != lateNightPlaceholders[0] {
+		t.Fatalf("night got %v", got)
+	}
+	if got := placeholdersAt(3); len(got) == 0 || got[0] != lateNightPlaceholders[0] {
+		t.Fatalf("early morning got %v", got)
+	}
+	if got := placeholdersAt(7); len(got) == 0 || got[0] != morningPlaceholders[0] {
+		t.Fatalf("morning got %v", got)
+	}
+	if got := placeholdersAt(14); len(got) == 0 || got[0] != placeholderVariants[0] {
+		t.Fatalf("day got %v", got)
+	}
+	for _, set := range [][]string{placeholderVariants, lateNightPlaceholders, morningPlaceholders} {
+		for _, text := range set {
+			if !strings.Contains(text, "? shortcuts") {
+				t.Fatalf("placeholder missing shortcut hint: %q", text)
+			}
+		}
+	}
+}
+
+func TestStatusLineFitsNarrowTerminal(t *testing.T) {
+	line := statusLine("•", accent.paint("Whale-chan is pretending not to be sleepy…")+dim.paint(" (12s · esc to interrupt)"), 24)
+	if len(line) != 1 || textWidth(line[0]) > 24 {
+		t.Fatalf("line does not fit: %q width=%d", line, textWidth(line[0]))
+	}
+}

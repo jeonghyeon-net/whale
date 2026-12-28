@@ -14,6 +14,30 @@ var placeholderVariants = []string{
 	"Whale-chan is all ears · ? shortcuts",
 }
 
+var lateNightPlaceholders = []string{
+	"Whale-chan is up late with you · ? shortcuts",
+	"Midnight snack? Talk to Whale-chan · ? shortcuts",
+	"Don't tell anyone we're still awake · ? shortcuts",
+	"One more rice ball before bed? · ? shortcuts",
+}
+
+var morningPlaceholders = []string{
+	"Morning, Whale-chan is still sleepy · ? shortcuts",
+	"Breakfast first, then tell Whale-chan · ? shortcuts",
+	"Whale-chan is pretending to be awake · ? shortcuts",
+}
+
+func placeholdersAt(hour int) []string {
+	switch {
+	case hour >= 22 || hour < 5:
+		return lateNightPlaceholders
+	case hour >= 5 && hour < 10:
+		return morningPlaceholders
+	default:
+		return placeholderVariants
+	}
+}
+
 var runningPhrases = []string{
 	"Nibbling through it… ",
 	"Whale-chan is poking at it… ",

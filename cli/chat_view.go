@@ -160,11 +160,13 @@ func (c *chat) placeholder() string {
 	case len(c.feed.waiting) > 0:
 		return "↑ edit queue · ctrl+enter steer now · ? shortcuts"
 	}
-	index := (time.Now().Unix()/45 + int64(c.seed%uint64(len(placeholderVariants)))) % int64(len(placeholderVariants))
+	now := time.Now()
+	choices := placeholdersAt(now.Hour())
+	index := (now.Unix()/45 + int64(c.seed%uint64(len(choices)))) % int64(len(choices))
 	if index < 0 {
 		index = -index
 	}
-	return placeholderVariants[index]
+	return choices[index]
 }
 
 func (c *chat) status(columns int) []string {
@@ -174,7 +176,7 @@ func (c *chat) status(columns int) []string {
 	case c.isLeaving:
 		return nil
 	case c.busy != "":
-		return []string{frame + " " + accent.paint(whaleBusy(c.busy)+"…")}
+		return statusLine(frame, accent.paint(whaleBusy(c.busy)+"…"), columns)
 	case c.feed.problem != "":
 		return hang(wrapWords(red.paint(clean(c.feed.problem)), columns-2), frame+" ", "  ")
 	case !started.IsZero():
@@ -184,11 +186,19 @@ func (c *chat) status(columns int) []string {
 			phase = 0
 		}
 		moment := order[phase%len(order)]
-		return []string{frame + " " + accent.paint("Whale-chan is "+moment+"…") + dim.paint(" ("+c.progress()+")")}
+		return statusLine(frame, accent.paint("Whale-chan is "+moment+"…")+dim.paint(" ("+c.progress()+")"), columns)
 	case len(c.feed.subagents) > 0:
-		return []string{frame + " " + accent.paint("Whale-chan is waiting for her helpers…")}
+		return statusLine(frame, accent.paint("Whale-chan is waiting for her helpers…"), columns)
 	}
 	return nil
+}
+
+func statusLine(frame, text string, columns int) []string {
+	line := frame + " " + text
+	if columns > 0 && textWidth(line) > columns {
+		line = cut(line, columns)
+	}
+	return []string{line}
 }
 
 func whaleBusy(busy string) string {
