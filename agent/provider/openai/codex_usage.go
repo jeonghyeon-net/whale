@@ -76,23 +76,21 @@ func readCodexAnswers(answers *jsontext.Decoder) (usage codexUsage, err error) {
 	for missing := 2; err == nil && missing > 0; {
 		var answer codexAnswer
 		err = errors.Join(json.UnmarshalDecode(answers, &answer), answer.failure())
-		if usage.accept(answer) {
-			missing--
-		}
+		missing -= usage.accept(answer)
 	}
 	return usage, err
 }
 
-func (u *codexUsage) accept(answer codexAnswer) (isWanted bool) {
+func (u *codexUsage) accept(answer codexAnswer) (accepted int) {
 	switch string(answer.ID) {
 	case "2":
 		u.Email = answer.Result.Account.Email
 	case "3":
 		u.Windows = answer.Result.RateLimits.windows()
 	default:
-		return false
+		return 0
 	}
-	return true
+	return 1
 }
 
 func (a codexAnswer) failure() error {
