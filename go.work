@@ -4,5 +4,6 @@ use (
 	./cli
 	./core
 	./provider/ollama
+	./provider/openai
 	./provider/opencode
 )
