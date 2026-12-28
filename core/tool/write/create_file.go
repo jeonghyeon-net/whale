@@ -1,6 +1,7 @@
 package write
 
 import (
+	"crypto/rand"
 	"errors"
 	"io/fs"
 	"os"
@@ -8,20 +9,24 @@ import (
 )
 
 func createFile(path, content string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+	directory := filepath.Dir(path)
+	if err := os.MkdirAll(directory, 0o777); err != nil {
 		return err
 	}
-	temporary, err := newTemporaryFile(path)
+	temporary, err := newTemporaryFile(filepath.Join(directory, ".whale-"+rand.Text()))
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temporary.Name())
-	if err := fillAndClose(temporary, content); err != nil {
+	defer temporary.discard()
+	if err := temporary.fill(content); err != nil {
 		return err
 	}
-	err = os.Link(temporary.Name(), path)
+	if !temporary.hasName {
+		return linkUnnamed(temporary.File, path)
+	}
+	err = os.Link(temporary.path, path)
 	if err == nil || errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	return os.Rename(temporary.Name(), path)
+	return temporary.moveTo(path)
 }

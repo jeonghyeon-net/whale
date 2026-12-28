@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -39,6 +40,54 @@ func TestBashTimeoutKillsStubbornChildren(t *testing.T) {
 	directory := t.TempDir()
 	got := mustRun(t, directory, `{"command": "(trap '' TERM; while true; do date +%s%N > alive; sleep 0.05; done) & wait", "timeout_ms": 200}`)
 	wantContains(t, got, "[timed out after 200ms]")
+	before := readAlive(t, directory)
+	time.Sleep(300 * time.Millisecond)
+	if readAlive(t, directory) != before {
+		t.Fatal("a child is still running")
+	}
+}
+
+func TestBashTimeoutKillsDetachedChildren(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	mustRun(t, directory, `{"command": "setsid bash -c 'while true; do date +%s%N > alive; sleep 0.05; done' > /dev/null 2>&1 & sleep 5", "timeout_ms": 300}`)
+	wantStopped(t, directory)
+}
+
+func TestBashKeepsBackgroundProcessAfterSuccess(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	mustRun(t, directory, `{"command": "(sleep 0.5; echo done > alive) > /dev/null 2>&1 &"}`)
+	time.Sleep(time.Second)
+	wantContains(t, readAlive(t, directory), "done")
+}
+
+func TestBashChildrenDieWithWhale(t *testing.T) {
+	t.Parallel()
+	directory := t.TempDir()
+	whale := exec.Command(os.Args[0], "-test.run=^TestWhaleProcess$")
+	whale.Env = append(os.Environ(), "WHALE_DIRECTORY="+directory)
+	if err := whale.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	readAlive(t, directory)
+	whale.Process.Kill()
+	whale.Wait()
+	time.Sleep(300 * time.Millisecond)
+	wantStopped(t, directory)
+}
+
+func TestWhaleProcess(t *testing.T) {
+	directory := os.Getenv("WHALE_DIRECTORY")
+	if directory == "" {
+		t.Skip("only runs inside TestBashChildrenDieWithWhale")
+	}
+	mustRun(t, directory, `{"command": "setsid bash -c 'while true; do date +%s%N > alive; sleep 0.05; done' & sleep 30"}`)
+}
+
+func wantStopped(t *testing.T, directory string) {
+	t.Helper()
 	before := readAlive(t, directory)
 	time.Sleep(300 * time.Millisecond)
 	if readAlive(t, directory) != before {

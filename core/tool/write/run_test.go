@@ -3,9 +3,12 @@ package write
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -96,4 +99,44 @@ func TestWriteGivesUpOnStuckLock(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	wantFile(t, path, "old")
+}
+
+func TestTemporaryFileIsInvisible(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux has unnamed files")
+	}
+	directory := t.TempDir()
+	temporary, err := newTemporaryFile(filepath.Join(directory, "temporary"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer temporary.discard()
+	if err := temporary.fill("half written"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("visible files %v, error %v", entries, err)
+	}
+}
+
+func TestWriteCleansUpAfterCrash(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "old")
+	if err := os.WriteFile(replacementPath(path), []byte("left by a crash"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, directory, `{"file_path": "file", "content": "new"}`)
+	wantFile(t, path, "new")
+	wantOnlyFile(t, directory)
+}
+
+func TestCreateDoesNotReplaceExistingFile(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "old")
+	if err := createFile(path, "new"); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("got %v", err)
+	}
+	wantFile(t, path, "old")
+	wantOnlyFile(t, directory)
 }
