@@ -53,11 +53,22 @@ func (a *Agent) setTools(tools []Tool) {
 	}
 }
 
-func (a *Agent) UpdateTools(tools []Tool) {
+// WithIdle runs change only while the loop is idle and installs the returned
+// tools atomically. Sends and model changes wait on the loop mutex while
+// change runs, and an active turn returns ErrRunning without running it.
+func (a *Agent) WithIdle(change func() ([]Tool, error)) error {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	if a.isRunning || a.isReading || a.isClosed {
+		return ErrRunning
+	}
+	tools, err := change()
+	if err != nil {
+		return err
+	}
 	a.options.Tools = tools
 	a.setTools(tools)
+	return nil
 }
 
 func (a *Agent) ChangeModel(change func() (Model, []Tool, error)) error {

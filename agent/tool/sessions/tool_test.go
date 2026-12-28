@@ -115,3 +115,17 @@ func TestSessionsRejectsMissingOrAmbiguousID(t *testing.T) {
 		t.Fatal("ambiguous prefix expected error (or no match)")
 	}
 }
+
+func TestSessionSearchHandlesUnicodeCaseExpansion(t *testing.T) {
+	home := t.TempDir()
+	created := addSession(t, home, "/work", "unicode", "ȺȺȺx payload", "ok")
+	defer created.Close()
+	tool := Tool{Home: home, Directory: "/work", MaxOutputBytes: 20000}
+	out, err := run(t, tool, map[string]any{"action": "search", "query": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "unicode") || !strings.Contains(out, "payload") {
+		t.Fatalf("search output: %q", out)
+	}
+}

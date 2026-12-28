@@ -93,7 +93,7 @@ func describeAnswer(answer ask_user_question.Answer) string {
 		parts = append(parts, answer.Custom)
 	}
 	if len(parts) == 0 {
-		return "(skipped)"
+		return tr("answer_skipped")
 	}
 	return strings.Join(parts, ", ")
 }

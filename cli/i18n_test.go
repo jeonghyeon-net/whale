@@ -252,3 +252,16 @@ func TestLocalizedFormatsRenderWithoutDiagnostics(t *testing.T) {
 		t.Fatalf("clean_empty_fmt = %q", got)
 	}
 }
+
+func TestLCAllTakesPrecedenceOverLang(t *testing.T) {
+	preserveLocale(t)
+	t.Setenv("WHALE_LANG", "")
+	t.Setenv("LC_ALL", "C")
+	t.Setenv("LANG", "ko_KR.UTF-8")
+	if err := configureLocale("", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	if activeLanguage != "en" {
+		t.Fatalf("LC_ALL=C fell through to %s", activeLanguage)
+	}
+}

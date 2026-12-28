@@ -31,12 +31,15 @@ type tokenBudgetSettings struct {
 }
 
 func (s tokenBudgetSettings) apply() (contextTokens, outputTokens int, err error) {
+	if s.ContextTokens < 0 || s.OutputTokens < 0 {
+		return 0, 0, errors.New("token limits must not be negative")
+	}
 	contextTokens = s.ContextTokens
-	if contextTokens <= 0 {
+	if contextTokens == 0 {
 		contextTokens = agent.DefaultContextTokens
 	}
 	outputTokens = s.OutputTokens
-	if outputTokens <= 0 {
+	if outputTokens == 0 {
 		outputTokens = agent.DefaultOutputTokens
 	}
 	if outputTokens >= contextTokens {
@@ -84,6 +87,12 @@ func readSettings(home string) (settings, error) {
 	}
 	if err := json.Unmarshal(content, &found); err != nil {
 		return found, fmt.Errorf("%s: %w", path, err)
+	}
+	if found.Limits.ContextTokens < 0 || found.Limits.OutputTokens < 0 {
+		return found, fmt.Errorf("%s: token limits must not be negative", path)
+	}
+	if found.Sessions.Keep < 0 {
+		return found, fmt.Errorf("%s: sessions.keep must not be negative", path)
 	}
 	return found, nil
 }

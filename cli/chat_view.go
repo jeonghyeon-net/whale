@@ -57,6 +57,9 @@ func (c *chat) addInput(view *block, columns, rows int) {
 	if c.editor.String() == "" {
 		typed.lines[0] = dim.paint(cut(c.placeholder(), inner))
 	}
+	if c.showsKeys {
+		view.add(dim.paintAll(keyHelpLines(columns))...)
+	}
 	card := block{row: 1 + typed.row, column: 4 + typed.column}
 	card.add(cardTop(columns, tr("app_name")))
 	for index, line := range typed.lines {
@@ -69,7 +72,6 @@ func (c *chat) addInput(view *block, columns, rows int) {
 	card.add(cardBottom(columns, c.footer()))
 	view.addWithCursor(card)
 	if c.showsKeys {
-		view.add(dim.paintAll(trLines("key_help"))...)
 		return
 	}
 	if len(c.suggested.choices) > 0 {
@@ -79,6 +81,9 @@ func (c *chat) addInput(view *block, columns, rows int) {
 }
 
 func (c *chat) addPlainInput(view *block, columns, rows int) {
+	if c.showsKeys {
+		view.add(dim.paintAll(keyHelpLines(columns))...)
+	}
 	view.add(rule.paint(strings.Repeat("─", columns)))
 	typed := c.editor.view(max(columns-2, 1), rows/3+1)
 	if c.editor.String() == "" {
@@ -88,7 +93,6 @@ func (c *chat) addPlainInput(view *block, columns, rows int) {
 	typed.column += 2
 	view.addWithCursor(typed)
 	if c.showsKeys {
-		view.add(dim.paintAll(trLines("key_help"))...)
 		return
 	}
 	if len(c.suggested.choices) > 0 {

@@ -233,7 +233,7 @@ func (t Tool) search(args arguments) (string, error) {
 				continue
 			}
 			role := entry.Role
-			matches = append(matches, fmt.Sprintf("- %s · %s · [%d %s]\n  %s", session.SessionID(one.Path), title, index, role, snippet(haystack, at, len(query))))
+			matches = append(matches, fmt.Sprintf("- %s · %s · [%d %s]\n  %s", session.SessionID(one.Path), title, index, role, snippet(haystack, strings.ToLower(args.Query))))
 			if len(matches) == limit {
 				return strings.Join(matches, "\n"), nil
 			}
@@ -306,11 +306,18 @@ func truncateRunes(text string, limit int) string {
 	return string(runes[:limit]) + "…"
 }
 
-func snippet(text string, at, length int) string {
+func snippet(text, query string) string {
+	lower := strings.ToLower(text)
+	at := strings.Index(lower, query)
+	if at < 0 {
+		return ""
+	}
+	runeAt := utf8.RuneCountInString(lower[:at])
+	queryRunes := utf8.RuneCountInString(query)
 	runes := []rune(text)
-	runeAt := utf8.RuneCountInString(text[:at])
+	runeAt = min(runeAt, len(runes))
 	start := max(0, runeAt-70)
-	end := min(len(runes), runeAt+length+90)
+	end := min(len(runes), runeAt+queryRunes+90)
 	part := strings.Join(strings.Fields(string(runes[start:end])), " ")
 	if start > 0 {
 		part = "…" + part

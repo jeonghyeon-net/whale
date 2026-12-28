@@ -12,7 +12,7 @@ func (c *chat) press(pressed key) {
 	c.isLeaving = false
 	showedKeys := c.showsKeys
 	c.showsKeys = false
-	if pressed.text == "?" && c.editor.String() == "" {
+	if pressed.name == keyText && pressed.text == "?" && c.editor.String() == "" {
 		c.showsKeys = !showedKeys
 		return
 	}
@@ -96,9 +96,10 @@ func (c *chat) interrupt(isSecond bool) {
 	case c.editor.String() != "":
 		c.editor.set("")
 		c.pressed = ""
-	case c.stopWork():
 	case isSecond:
+		c.stopWork()
 		c.quit()
+	case c.stopWork():
 	default:
 		c.isLeaving = true
 	}
@@ -133,5 +134,8 @@ func (c *chat) toggleDetails() {
 		c.feed.results = nil
 		return
 	}
-	c.feed.results = resultsIn(c.lead.Messages())
+	results := resultsIn(c.lead.Messages())
+	if len(results) > 0 {
+		c.feed.results = results
+	}
 }

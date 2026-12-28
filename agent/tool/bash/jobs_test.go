@@ -46,8 +46,13 @@ func TestJobOutputShowsOnlyWhatIsNew(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "go"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wantText(t, tool.mustRead(t, id, time.Minute), "two\n[status: completed, exit code: 0]")
-	wantNoNotice(t, notices)
+	result := tool.mustRead(t, id, time.Minute)
+	if strings.HasPrefix(result, "two\n[status: completed, exit code: 0]") {
+		wantNoNotice(t, notices)
+	} else {
+		// The completion notice may consume the last short output first.
+		wantContains(t, <-notices, "two")
+	}
 }
 
 func TestForegroundCommandMovesToBackgroundOnTimeout(t *testing.T) {

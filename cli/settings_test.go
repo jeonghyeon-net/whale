@@ -77,3 +77,24 @@ func TestTokenBudgetsDefaultAndOverride(t *testing.T) {
 		t.Fatal("output budget >= context budget was accepted")
 	}
 }
+
+func TestInvalidConfigurationIsRejected(t *testing.T) {
+	cases := []struct {
+		settings string
+		args     []string
+	}{
+		{`{"limits":{"context_tokens":-1}}`, nil},
+		{`{"limits":{"output_tokens":-5}}`, nil},
+		{`{"sessions":{"keep":-3}}`, nil},
+		{`{"language":"klingon"}`, nil},
+		{`{}`, []string{"--context-tokens", "-5"}},
+		{`{}`, []string{"--output-tokens", "-7"}},
+		{`{}`, []string{"--lang", "klingon"}},
+	}
+	for index, one := range cases {
+		home := homeWith(t, one.settings)
+		if _, err := readLaunch(home, "/work", one.args); err == nil {
+			t.Errorf("case %d was accepted: %s %v", index, one.settings, one.args)
+		}
+	}
+}

@@ -13,6 +13,10 @@ import (
 )
 
 func (c *chat) compact(string) {
+	if c.lead.IsRunning() {
+		c.feed.fail(errors.New(tr("compact_busy")))
+		return
+	}
 	lead := c.lead
 	c.inBackground("summarizing the conversation", func(ctx context.Context) (report func(), err error) {
 		return func() { c.feed.note("the conversation was summarized") }, lead.Compact(ctx)
@@ -42,7 +46,7 @@ func (c *chat) chooseSession(string) {
 		choices = append(choices, {label: formatSessionTime(one.LastUsed), description: description})
 	}
 	if len(resumable) == 0 {
-		c.feed.fail(errNoSession)
+		c.feed.fail(errNoSession())
 		return
 	}
 	resume := func(index int) { c.open(resuming(resumable[index].Path), "") }
@@ -67,7 +71,7 @@ func (c *chat) steerGoal(argument string) {
 	case argument == "clear":
 		err = c.lead.ClearGoal()
 	case argument == "edit":
-		err = errors.New("say what the goal should be: /goal edit <objective>")
+		err = errors.New(tr("goal_edit_usage"))
 	case action == "edit":
 		err = c.lead.EditGoal(objective)
 	default:
@@ -89,6 +93,7 @@ func (c *chat) cleanSessions(argument string) {
 	text := strings.TrimSpace(argument)
 	if text == "here" {
 		directory = c.launch.options.Directory
+		text = ""
 	} else if rest, isHere := strings.CutPrefix(text, "here "); isHere {
 		directory = c.launch.options.Directory
 		text = strings.TrimSpace(rest)
@@ -113,6 +118,7 @@ func (c *chat) cleanSessions(argument string) {
 	removed, err := session.Prune(root, directory, keep)
 	if err != nil {
 		c.feed.fail(err)
+		return
 	}
 	scope := tr("clean_scope_all")
 	if directory != "" {

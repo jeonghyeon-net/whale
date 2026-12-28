@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/jeonghyeon-net/whale/agent"
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 func mcpConfigPaths(home, directory string) []string {
@@ -40,12 +42,15 @@ func (c *chat) reloadMCPIfChanged(lead *agent.Agent) {
 		return
 	}
 	c.mcpReloading = true
-	c.mcpStamp = stamp
 	c.mutex.Unlock()
 	go func() {
 		err := lead.ReloadMCPServers()
 		c.update(func() {
 			c.mcpReloading = false
+			if errors.Is(err, loop.ErrRunning) {
+				return
+			}
+			c.mcpStamp = stamp
 			if err != nil {
 				c.feed.fail(err)
 				return

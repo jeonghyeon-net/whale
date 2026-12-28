@@ -13,7 +13,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-var errNoSession = errors.New("there is no earlier session in this directory")
+func errNoSession() error { return errors.New(tr("err_no_session")) }
 
 type launch struct {
 	options       agent.Options
@@ -41,6 +41,9 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 		flags.PrintDefaults()
 	}
 	flags.Parse(arguments)
+	if *contextTokens < 0 || *outputTokens < 0 {
+		return {}, errors.New("--context-tokens and --output-tokens must not be negative")
+	}
 	if err := configureLocale(cmp.Or(*language, os.Getenv("WHALE_LANG"), saved.Language), cmp.Or(*timezone, os.Getenv("WHALE_TZ"), saved.Timezone)); err != nil {
 		return {}, err
 	}
@@ -71,7 +74,7 @@ func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, 
 		return nil, err
 	}
 	if len(sessions) == 0 {
-		return nil, errNoSession
+		return nil, errNoSession()
 	}
 	return agent.Resume(ctx, sessions[0].Path, options)
 }

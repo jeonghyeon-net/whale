@@ -47,9 +47,14 @@ func normalizeLanguage(raw string) string {
 
 func systemLanguage() string {
 	for _, name := range []string{"WHALE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
-		if value := normalizeLanguage(os.Getenv(name)); value != "" {
+		raw, set := os.LookupEnv(name)
+		if !set || strings.TrimSpace(raw) == "" {
+			continue
+		}
+		if value := normalizeLanguage(raw); value != "" {
 			return value
 		}
+		return "en"
 	}
 	return "en"
 }
@@ -59,10 +64,11 @@ func configureLocale(language, timezone string) error {
 	if language == "" {
 		language = systemLanguage()
 	} else {
-		language = normalizeLanguage(language)
-		if language == "" {
-			language = "en"
+		normalized := normalizeLanguage(language)
+		if normalized == "" {
+			return fmt.Errorf("unknown language %q (use en, ko, ja, zh-Hans, or zh-Hant)", language)
 		}
+		language = normalized
 	}
 	if _, ok := localeTexts[language]; !ok {
 		language = "en"

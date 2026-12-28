@@ -51,6 +51,10 @@ func (t *team) wake(asleep *member) error {
 	if err != nil {
 		return err
 	}
+	if err := opened.Configure(asleep.model.setup); err != nil {
+		opened.Close()
+		return err
+	}
 	woken.run(opened, asleep.sessionID)
 	asleep.awake = woken
 	return nil

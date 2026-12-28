@@ -36,16 +36,51 @@ func Delete(path string) error {
 		}
 		_ = file.Close()
 	}()
+	children, _ := childSubagentLogs(path)
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	var problems []error
 	for _, sidecar := range sessionSidecars(path) {
 		if err := os.Remove(sidecar); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			problems = append(problems, err)
+		}
+	}
+	for _, child := range children {
+		if err := Delete(child); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			problems = append(problems, err)
 		}
 	}
 	_ = os.Remove(filepath.Dir(path))
-	return nil
+	return errors.Join(problems...)
+}
+
+// childSubagentLogs returns hidden subagent logs whose parent is path. Visible
+// fork logs are independent sessions and are never included.
+func childSubagentLogs(path string) ([]string, error) {
+	folder := filepath.Dir(path)
+	base := filepath.Base(path)
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil, err
+	}
+	var children []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, string(fileExtension)) || name == base {
+			continue
+		}
+		file, err := os.Open(filepath.Join(folder, name))
+		if err != nil {
+			continue
+		}
+		start, startErr := readStart(file)
+		file.Close()
+		if startErr == nil && start.Kind == "subagent" && filepath.Base(string(start.Parent)) == base {
+			children = append(children, filepath.Join(folder, name))
+		}
+	}
+	return children, nil
 }
 
 func sessionSidecars(path string) []string {

@@ -164,6 +164,8 @@ func (e *editor) showHistory(index int) {
 }
 
 func (e *editor) view(columns, maxRows int) block {
+	columns = max(columns, 1)
+	maxRows = max(maxRows, 1)
 	before := wrapLines(string(e.text[:e.cursor]), columns)
 	lines := wrapLines(e.String(), columns)
 	row := len(before) - 1

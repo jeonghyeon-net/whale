@@ -88,3 +88,12 @@ func writeInParts(typing *io.PipeWriter, parts ...string) {
 	}
 	typing.Close()
 }
+
+func TestEmptyPasteIsIgnoredAndQuestionPasteIsText(t *testing.T) {
+	if got, size := decodeKey([]byte("\x1b[200~\x1b[201~")); got.name != "" || size != len("\x1b[200~\x1b[201~") {
+		t.Fatalf("empty paste decoded to %+v size=%d", got, size)
+	}
+	if got, _ := decodeKey([]byte("\x1b[200~?\x1b[201~")); got.name != keyPaste || got.text != "?" {
+		t.Fatalf("question paste = %+v", got)
+	}
+}

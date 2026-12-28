@@ -54,7 +54,7 @@ func runChat(ctx context.Context, launch launch) error {
 		return err
 	}
 	defer stopKeyboard()
-	ctx, quit := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, quit := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGHUP, os.Interrupt)
 	defer quit()
 	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), asking: make(chan struct{}, 1), quit: quit, seed: uint64(time.Now().UnixNano())}
 	created.display.output, created.size = os.Stdout, currentSize()
@@ -71,7 +71,7 @@ func (c *chat) start() {
 	}
 	c.editor.history, c.editor.shown = history, len(history)
 	if c.launch.isContinued && c.launch.hasNoSession() {
-		c.feed.fail(errNoSession)
+		c.feed.fail(errNoSession())
 		c.launch.isContinued = false
 	}
 	if c.launch.options.Route.Model == "" {
@@ -117,7 +117,7 @@ func (c *chat) open(open opener, firstMessage string) {
 		})
 	}
 	c.inBackground(startingUp, func(ctx context.Context) (report func(), err error) {
-		opened, err := open(context.WithoutCancel(ctx), options)
+		opened, err := open(ctx, options)
 		closeReplaced(previous, err)
 		return func() { c.begin(opened, next, firstMessage) }, err
 	})

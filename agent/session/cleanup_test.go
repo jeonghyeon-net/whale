@@ -95,3 +95,25 @@ func TestPruneAllKeepsGlobalNewest(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteRemovesSubagentLogsButKeepsForks(t *testing.T) {
+	root := t.TempDir()
+	parent, err := Create(root, "/work", testSetup, testOptions(instantSummary))
+	mustNot(t, err)
+	mustAppend(t, parent, userText("parent"))
+	fork, err := parent.ForkSession(testOptions(instantSummary))
+	mustNot(t, err)
+	sub, err := parent.Spawn(testSetup, testOptions(instantSummary))
+	mustNot(t, err)
+	subPath := sub.Path()
+	mustNot(t, sub.Close())
+	mustNot(t, parent.Close())
+	mustNot(t, Delete(parent.Path()))
+	if _, err := os.Stat(subPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("subagent log still exists: %v", err)
+	}
+	if _, err := os.Stat(fork.Path()); err != nil {
+		t.Fatalf("fork was removed: %v", err)
+	}
+	mustNot(t, fork.Close())
+}

@@ -49,7 +49,7 @@ func (r *toolReport) describeOutput(result string) {
 	}
 	if output, code, hasFailed := cutExitCode(result); hasFailed {
 		r.mark, r.painted = red, red
-		result = strings.TrimSpace(trf("result_error_fmt", "Exit code "+code))
+		result = strings.TrimSpace(trf("result_error_fmt", trf("exit_code_fmt", code)))
 		if output != "" {
 			result += "\n" + output
 		}

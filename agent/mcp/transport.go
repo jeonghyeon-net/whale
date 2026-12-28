@@ -27,17 +27,27 @@ var (
 
 func newTransport(lifetime context.Context, settings serverSettings, place place) (transport, error) {
 	switch settings.Type {
-	case "", "stdio", "http", "streamable-http":
+	case "http", "streamable-http":
+		if settings.URL == "" {
+			return nil, fmt.Errorf("transport type %q needs a url", settings.Type)
+		}
+		return newEndpoint(lifetime, settings), nil
+	case "stdio":
+		if settings.Command == "" {
+			return nil, errors.New(`transport type "stdio" needs a command`)
+		}
+		return startProcess(lifetime, settings, place)
+	case "":
+		if settings.URL != "" {
+			return newEndpoint(lifetime, settings), nil
+		}
+		if settings.Command != "" {
+			return startProcess(lifetime, settings, place)
+		}
+		return nil, errNoTarget
 	case "sse":
 		return nil, errOldTransport
 	default:
 		return nil, fmt.Errorf("unknown transport type %q", settings.Type)
 	}
-	if settings.URL != "" {
-		return newEndpoint(lifetime, settings), nil
-	}
-	if settings.Command != "" {
-		return startProcess(lifetime, settings, place)
-	}
-	return nil, errNoTarget
 }

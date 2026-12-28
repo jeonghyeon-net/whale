@@ -13,6 +13,8 @@ import (
 	"strings"
 )
 
+const maxImageBytes = 64 << 20
+
 func (t Tool) Run(context.Context, jsontext.Value) (string, error) {
 	return "", errors.New("read_image returns a file, not text")
 }
@@ -43,12 +45,23 @@ func readPicture(path string) (Picture, error) {
 	if !info.Mode().IsRegular() {
 		return {}, fmt.Errorf("%s is not a regular file", path)
 	}
+	if info.Size() > maxImageBytes {
+		return {}, fmt.Errorf("%s is too large to open (%d bytes; the limit is %d)", path, info.Size(), maxImageBytes)
+	}
 	if err := checkIsImage(path); err != nil {
 		return {}, err
 	}
-	content, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return {}, err
+	}
+	defer file.Close()
+	content, err := io.ReadAll(io.LimitReader(file, maxImageBytes+1))
+	if err != nil {
+		return {}, err
+	}
+	if len(content) > maxImageBytes {
+		return {}, fmt.Errorf("%s is too large to open (the limit is %d bytes)", path, maxImageBytes)
 	}
 	return Prepare(content)
 }

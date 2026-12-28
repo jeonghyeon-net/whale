@@ -13,7 +13,10 @@ func (c *chat) submit() (sentToLead bool) {
 		c.acceptSuggestion()
 	}
 	text := strings.TrimSpace(c.editor.String())
-	if text == "" || c.busy == startingUp {
+	if text == "" {
+		return false
+	}
+	if c.busy == startingUp && !strings.HasPrefix(text, "/") {
 		return false
 	}
 	if c.consumeSubmittedPath(text) {

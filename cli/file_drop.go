@@ -225,6 +225,7 @@ func (a *attachments) previewImage(name, label string, file session.File) {
 	if label != "" {
 		title = label + " · " + title
 	}
+	title = strings.Join(strings.Fields(clean(title)), " ")
 	if a.preview == nil {
 		a.preview = map[string][]string{}
 	}
@@ -270,7 +271,7 @@ func decodePreview(data []byte) image.Image {
 	return decoded
 }
 
-func (a *attachments) previewLines(text string, _ int) []string {
+func (a *attachments) previewLines(text string, columns int) []string {
 	if len(a.preview) == 0 {
 		return nil
 	}
@@ -281,7 +282,9 @@ func (a *attachments) previewLines(text string, _ int) []string {
 	var lines []string
 	for _, name := range a.order {
 		if shown[name] {
-			lines = append(lines, a.preview[name]...)
+			for _, line := range a.preview[name] {
+				lines = append(lines, cut(line, max(columns, 1)))
+			}
 		}
 	}
 	return lines

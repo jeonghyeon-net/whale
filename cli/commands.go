@@ -64,7 +64,7 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 		c.feed.fail(fmt.Errorf("there is no command or skill /%s; /help lists the commands", name))
 	case matching[0].needsSession && c.lead == nil:
 		c.feed.fail(errNoModel)
-	case c.busy != "" && name != "quit" && name != "forks":
+	case c.busy != "" && name != "quit" && name != "exit" && name != "forks":
 		c.feed.fail(fmt.Errorf("still %s; try again in a moment", c.busy))
 	case isSkill:
 		c.useSkill(name, content)
@@ -134,6 +134,25 @@ func commandChoices(commands []command) []choice {
 	return choices
 }
 
+func keyHelpPlainLines() []string {
+	var lines []string
+	for line := range strings.SplitSeq(tr("key_help"), "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if strings.TrimSpace(line) != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+func keyHelpLines(columns int) []string {
+	var lines []string
+	for _, line := range keyHelpPlainLines() {
+		lines = append(lines, wrapWords(line, max(columns, 1))...)
+	}
+	return lines
+}
+
 func commandDescription(one command) string {
 	if text := tr("cmd_" + one.name); text != "cmd_"+one.name {
 		return text
@@ -147,5 +166,5 @@ func (c *chat) showHelp(string) {
 		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, commandDescription(command)))
 	}
 	lines = append(lines, tr("help_skill"), "")
-	c.feed.note(strings.Join(append(lines, trLines("key_help")...), "\n"))
+	c.feed.note(strings.Join(append(lines, keyHelpPlainLines()...), "\n"))
 }

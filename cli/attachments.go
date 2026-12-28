@@ -86,6 +86,10 @@ func (c *chat) attachImage(read func() ([]byte, error), otherwise func()) {
 
 func (c *chat) attachImageNamed(name string, read func() ([]byte, error), otherwise func()) {
 	if c.lead != nil && !c.lead.ReadsImages() {
+		if otherwise != nil {
+			go otherwise()
+			return
+		}
 		c.feed.fail(fmt.Errorf("%s cannot read images; choose another model with /model", c.lead.Route().Path()))
 		return
 	}

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -158,7 +157,7 @@ func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	case loop.ToolStarted:
 		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:
-		f.subagents[from] = fmt.Sprintf("Giving it another go: %v", event.Cause)
+		f.subagents[from] = trf("subagent_retrying_fmt", event.Cause)
 	case loop.TurnFinished:
 		delete(f.subagents, from)
 	}

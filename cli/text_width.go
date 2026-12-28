@@ -23,6 +23,11 @@ var hangulTail = &unicode.RangeTable{R16: {{0x1160, 0x11ff, 1}}}
 
 func runeWidth(character rune) int {
 	switch {
+	case character >= 0x1F3FB && character <= 0x1F3FF,
+		character == 0xFE0E, character == 0xFE0F, character == 0x20E3:
+		return 0
+	case character >= 0x1F1E6 && character <= 0x1F1FF:
+		return 2
 	case character < 0x300:
 		return 1
 	case unicode.In(character, unicode.Mn, unicode.Me, unicode.Cf, hangulTail):
@@ -33,44 +38,144 @@ func runeWidth(character rune) int {
 	return 1
 }
 
-var styleSequence = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+func isEmojiExtender(character rune) bool {
+	return character == 0xFE0E || character == 0xFE0F || character == 0x20E3 ||
+		(character >= 0x1F3FB && character <= 0x1F3FF) ||
+		unicode.In(character, unicode.Mn, unicode.Me, unicode.Cf)
+}
 
-func textWidth(text string) int {
+func isRegionalIndicator(character rune) bool {
+	return character >= 0x1F1E6 && character <= 0x1F1FF
+}
+
+func clusterEnd(text string) int {
+	if text == "" {
+		return 0
+	}
+	first, size := utf8.DecodeRuneInString(text)
+	end := size
+	lastJoin := first == '\u200d'
+	firstRI := isRegionalIndicator(first)
+	pairedRI := false
+	for end < len(text) {
+		next, nextSize := utf8.DecodeRuneInString(text[end:])
+		if lastJoin || isEmojiExtender(next) {
+			lastJoin = next == '\u200d'
+			end += nextSize
+			continue
+		}
+		if firstRI && !pairedRI && isRegionalIndicator(next) {
+			pairedRI = true
+			end += nextSize
+			continue
+		}
+		break
+	}
+	return end
+}
+
+func clusterWidth(cluster string) int {
 	width := 0
-	for _, character := range styleSequence.ReplaceAllString(text, "") {
-		width += runeWidth(character)
+	extended := false
+	for _, character := range cluster {
+		if character == '\u200d' || character == 0xFE0F || character == 0x20E3 || (character >= 0x1F3FB && character <= 0x1F3FF) || isRegionalIndicator(character) {
+			extended = true
+		}
+		if w := runeWidth(character); w > width {
+			width = w
+		}
+	}
+	if extended && width < 2 {
+		return 2
 	}
 	return width
 }
 
-func wrap(text string, columns int) []string {
-	var lines []string
-	for size := fittingBytes(text, columns); size < len(text); size = fittingBytes(text, columns) {
-		lines = append(lines, text[:size])
-		text = text[size:]
+var styleSequence = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func textWidth(text string) int {
+	plain := styleSequence.ReplaceAllString(text, "")
+	width := 0
+	for len(plain) > 0 {
+		end := clusterEnd(plain)
+		width += clusterWidth(plain[:end])
+		plain = plain[end:]
 	}
-	return append(lines, text)
+	return width
 }
 
-func fittingBytes(text string, columns int) int {
+func nextWidthToken(text string) (token string, width int, style, newline bool) {
+	if text[0] == '\x1b' {
+		if location := styleSequence.FindStringIndex(text); location != nil && location[0] == 0 {
+			return text[:location[1]], 0, true, false
+		}
+	}
+	if text[0] == '\n' {
+		return "\n", 0, false, true
+	}
+	end := clusterEnd(text)
+	return text[:end], clusterWidth(text[:end]), false, false
+}
+
+func wrap(text string, columns int) []string {
+	columns = max(columns, 1)
+	var lines []string
+	var current strings.Builder
 	width := 0
-	isTooWide := func(character rune) bool {
-		width += runeWidth(character)
-		return width > columns
+	for len(text) > 0 {
+		token, tokenWidth, _, newline := nextWidthToken(text)
+		text = text[len(token):]
+		if newline {
+			lines = append(lines, current.String())
+			current.Reset()
+			width = 0
+			continue
+		}
+		if tokenWidth == 0 {
+			current.WriteString(token)
+			continue
+		}
+		if width > 0 && width+tokenWidth > columns {
+			lines = append(lines, current.String())
+			current.Reset()
+			width = 0
+		}
+		current.WriteString(token)
+		width += tokenWidth
 	}
-	size := strings.IndexFunc(text, isTooWide)
-	if size < 0 {
-		return len(text)
-	}
-	_, first := utf8.DecodeRuneInString(text)
-	return max(size, first)
+	return append(lines, current.String())
 }
 
 func cut(line string, columns int) string {
 	if textWidth(line) <= columns {
 		return line
 	}
-	return wrap(line, max(columns-1, 1))[0] + "…"
+	limit := max(columns-1, 0)
+	var out strings.Builder
+	width := 0
+	styled := false
+	for len(line) > 0 {
+		token, tokenWidth, isStyle, newline := nextWidthToken(line)
+		line = line[len(token):]
+		if newline {
+			break
+		}
+		if isStyle {
+			out.WriteString(token)
+			styled = true
+			continue
+		}
+		if width+tokenWidth > limit {
+			break
+		}
+		out.WriteString(token)
+		width += tokenWidth
+	}
+	out.WriteString("…")
+	if styled {
+		out.WriteString(resetStyle)
+	}
+	return out.String()
 }
 
 func shorten(text string, columns int) string {

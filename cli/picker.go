@@ -106,6 +106,8 @@ func (p *picker) finish(matching []int) (isDone bool) {
 }
 
 func (p *picker) view(columns, maxRows int) block {
+	maxRows = max(maxRows, 1)
+	columns = max(columns, 2)
 	var view block
 	view.add(bold.paintAll(wrapLines(p.title, columns))...)
 	matching := p.matching()
@@ -113,10 +115,10 @@ func (p *picker) view(columns, maxRows int) block {
 	for at := first; at < min(first+maxRows, len(matching)); at++ {
 		view.add(p.row(matching[at], at == p.current, columns))
 	}
-	typed := p.shownText().view(columns-2, maxRows)
+	typed := p.shownText().view(max(columns-2, 1), maxRows)
 	typed.lines[0], typed.column = "› "+typed.lines[0], typed.column+2
 	view.addWithCursor(typed)
-	view.add(dim.paint(shorten(p.hint(), columns)))
+	view.add(dim.paintAll(wrapWords(p.hint(), columns))...)
 	return view
 }
 

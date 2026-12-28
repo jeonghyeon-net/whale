@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"unicode"
 )
 
 func defaultTerminalTitle() string {
@@ -19,7 +20,7 @@ func terminalWindowTitle(sessionTitle string) string {
 
 func cleanTerminalTitle(text string) string {
 	cleaned := strings.Map(func(letter rune) rune {
-		if letter < 0x20 || letter == 0x7f {
+		if unicode.IsControl(letter) || unicode.Is(unicode.Cf, letter) {
 			return ' '
 		}
 		return letter

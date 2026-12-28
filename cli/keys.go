@@ -93,7 +93,7 @@ func decodePaste(input []byte) (key, int) {
 	text := bytes.ReplaceAll(input[len(pasteStart):end], []byte("\r\n"), []byte("\n"))
 	text = bytes.ReplaceAll(text, []byte("\r"), []byte("\n"))
 	if len(text) == 0 {
-		return {name: keyPasteImage}, end + len(pasteEnd)
+		return {}, end + len(pasteEnd)
 	}
 	return {name: keyPaste, text: string(text)}, end + len(pasteEnd)
 }

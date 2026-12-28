@@ -24,6 +24,6 @@ const description = "Wait for input at your next step, including agent messages,
 const parameters = `{
 	"type": "object",
 	"properties": {
-		"timeout_ms": {"type": "integer", "description": "Wait duration in milliseconds. Defaults to 30000."}
+		"timeout_ms": {"type": "integer", "minimum": 1, "maximum": 3600000, "description": "Wait duration in milliseconds. Defaults to 30000."}
 	}
 }`

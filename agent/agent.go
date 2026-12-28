@@ -3,9 +3,11 @@ package agent
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
+	"github.com/jeonghyeon-net/whale/agent/mcp"
 	"github.com/jeonghyeon-net/whale/agent/session"
 	"github.com/jeonghyeon-net/whale/agent/tool/bash"
 )
@@ -21,6 +23,7 @@ type Agent struct {
 	clock     clock
 	loop      *loop.Agent
 	jobs      *bash.Jobs
+	changes   sync.Mutex
 }
 
 func (a *Agent) Send(content ...session.Content) {
@@ -40,28 +43,42 @@ func (a *Agent) Problems() []error              { return a.team.servers.Problems
 // the provider tool definitions and runtime tool map without restarting the
 // session. Call it while the agent is idle.
 func (a *Agent) ReloadMCPServers() error {
+	a.changes.Lock()
+	defer a.changes.Unlock()
 	current := a.currentModel()
 	if current == nil {
 		return errors.New("no active model")
 	}
 	team := a.team
-	team.opening.Lock()
-	previous := team.servers
-	team.servers = team.loadServers(current.maxOutputBytes)
-	for _, known := range team.models {
-		known.setup = session.Setup{
-			System: team.systemPrompt(known),
-			Tools:  loop.Definitions(team.newAgent("", known).tools(known)),
+	// Load and handshake new servers outside the loop lock so keyboard input
+	// and rendering stay responsive while a slow server starts.
+	loaded := team.loadServers(current.maxOutputBytes)
+	var previous *mcp.Servers
+	err := a.loop.WithIdle(func() ([]loop.Tool, error) {
+		team.opening.Lock()
+		previous = team.servers
+		team.servers = loaded
+		for _, known := range team.models {
+			known.setup = session.Setup{
+				System: team.systemPrompt(known),
+				Tools:  loop.Definitions(team.newAgent("", known).tools(known)),
+			}
 		}
+		team.opening.Unlock()
+		if err := a.session.Configure(a.currentModel().setup); err != nil {
+			return nil, err
+		}
+		return a.tools(a.currentModel()), nil
+	})
+	if err != nil {
+		if previous == nil {
+			loaded.Close()
+		}
+		return err
 	}
-	team.opening.Unlock()
 	if previous != nil {
 		previous.Close()
 	}
-	if err := a.session.Configure(a.currentModel().setup); err != nil {
-		return err
-	}
-	a.loop.UpdateTools(a.tools(a.currentModel()))
 	return errors.Join(team.servers.Problems()...)
 }
 
@@ -94,6 +111,8 @@ func (a *Agent) DescribeJobs() string              { return a.jobs.List() }
 func (a *Agent) DescribeAgents() string            { return agents{a}.List() }
 
 func (a *Agent) ChangeModel(ctx context.Context, route Route) error {
+	a.changes.Lock()
+	defer a.changes.Unlock()
 	next, err := a.team.openModel(ctx, route)
 	if err != nil {
 		return err
