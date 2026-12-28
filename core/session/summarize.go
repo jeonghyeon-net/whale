@@ -1,0 +1,143 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	maxEarlyFailures   = 3
+	maxSummaryFailures = 6
+	summaryRetryDelay  = 2 * time.Second
+)
+
+type Summarize func(ctx context.Context, request SummaryRequest) (string, error)
+
+type SummaryRequest struct {
+	Context   Context
+	MaxTokens int
+}
+
+type summaryWork struct {
+	done    chan struct{}
+	split   int
+	isMerge bool
+	text    string
+	err     error
+}
+
+func (s *Session) startSummary() (started bool) {
+	if s.work != nil {
+		return true
+	}
+	split := s.conversation.splitForSummary(s.limits.recentMessages())
+	if split == 0 && len(s.conversation.summaries) < 2 {
+		return false
+	}
+	isMerge := split == 0 || s.conversation.summaryTokens() >= s.limits.mergeSummaries()
+	s.work = &summaryWork{done: make(chan struct{}), split: split, isMerge: isMerge}
+	if s.failures >= maxSummaryFailures {
+		s.work.text = s.conversation.excerpt(split, isMerge, s.limits.summary())
+		close(s.work.done)
+		return true
+	}
+	request := SummaryRequest{Context: s.contextUntil(split), MaxTokens: s.limits.summary()}
+	request.Context.Messages = append(request.Context.Messages, userText(summaryInstruction(isMerge)))
+	go s.work.run(s.background, s.options.Summarize, request, time.Duration(s.failures)*summaryRetryDelay)
+	return true
+}
+
+func (w *summaryWork) run(ctx context.Context, summarize Summarize, request SummaryRequest, delay time.Duration) {
+	defer close(w.done)
+	select {
+	case <-ctx.Done():
+		w.err = ctx.Err()
+	case <-time.After(delay):
+		w.text, w.err = summarize(ctx, request)
+	}
+	if w.err == nil && strings.TrimSpace(w.text) == "" {
+		w.err = errors.New("the model returned an empty summary")
+	}
+}
+
+func (s *Session) waitForSummary(ctx context.Context) error {
+	if !s.startSummary() {
+		return ErrContextFull
+	}
+	if err := s.waitUnlocked(ctx, s.work.done); err != nil {
+		return err
+	}
+	return s.applyFinishedSummary()
+}
+
+func (s *Session) waitUnlocked(ctx context.Context, done <-chan struct{}) error {
+	s.mutex.Unlock()
+	defer s.mutex.Lock()
+	select {
+	case <-done:
+		return s.background.Err()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *Session) applyFinishedSummary() error {
+	if s.work == nil || !s.work.isDone() {
+		return nil
+	}
+	work := s.work
+	s.work = nil
+	if work.err != nil {
+		s.failures++
+		return nil
+	}
+	written, err := s.write(record{Summary: s.newSummary(work)})
+	if err != nil {
+		return err
+	}
+	s.failures, s.isOverflowed = 0, false
+	s.conversation.applySummary(*written.Summary, work)
+	return nil
+}
+
+func (w *summaryWork) isDone() bool {
+	select {
+	case <-w.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Session) newSummary(work *summaryWork) *summary {
+	created := s.conversation.summaryPosition(work)
+	created.Text = cutMiddle(work.text, s.limits.summary())
+	created.UserMessages = s.conversation.userMessages(work, s.limits.userMessages())
+	return &created
+}
+
+func (c *conversation) summaryPosition(work *summaryWork) summary {
+	created := summary{Setup: c.setupAt}
+	if len(c.summaries) > 0 {
+		created.CoveredUntil = c.summaries[len(c.summaries)-1].summary.CoveredUntil
+	}
+	if work.split > 0 {
+		created.CoveredUntil = c.entries[work.split-1].end
+	}
+	if !work.isMerge && len(c.summaries) > 0 {
+		created.PreviousSummary = c.summaries[len(c.summaries)-1].at
+	}
+	return created
+}
+
+func (c *conversation) applySummary(written summary, work *summaryWork) {
+	if work.isMerge {
+		c.summaries = nil
+	}
+	c.summaries = append(c.summaries, placedSummary{summary: written, at: c.lastRecordAt})
+	c.entries = slices.Clone(c.entries[work.split:])
+	c.forgetReport()
+}

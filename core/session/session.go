@@ -1,0 +1,140 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"uuid"
+)
+
+const (
+	mainFile      fileName = "main" + fileExtension
+	fileExtension          = ".jsonl"
+)
+
+type Options struct {
+	ContextTokens int
+	OutputTokens  int
+	Summarize     Summarize
+}
+
+type Session struct {
+	folder       string
+	name         fileName
+	directory    string
+	options      Options
+	limits       limits
+	log          *log
+	mutex        sync.Mutex
+	conversation *conversation
+	work         *summaryWork
+	failures     int
+	isOverflowed bool
+	background   context.Context
+	stop         context.CancelFunc
+}
+
+func Create(root, directory string, setup Setup, options Options) (*Session, error) {
+	folder := filepath.Join(root, uuid.NewV7().String())
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return nil, err
+	}
+	if err := saveDirectory(root); err != nil {
+		return nil, err
+	}
+	return create(folder, mainFile, options, record{Start: &start{Directory: directory}}, record{Setup: &setup})
+}
+
+func Open(path string, options Options) (*Session, error) {
+	opened, err := openLog(path, os.O_RDWR)
+	if err != nil {
+		return nil, err
+	}
+	return loadSession(opened, options)
+}
+
+func (s *Session) Path() string {
+	return filepath.Join(s.folder, string(s.name))
+}
+
+func (s *Session) Directory() string {
+	return s.directory
+}
+
+func (s *Session) Close() error {
+	s.stop()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.work != nil {
+		<-s.work.done
+	}
+	return s.log.close()
+}
+
+func create(folder string, name fileName, options Options, records ...record) (*Session, error) {
+	created, err := createLogWith(folder, name, records...)
+	if err != nil {
+		return nil, err
+	}
+	return loadSession(created, options)
+}
+
+func createLogWith(folder string, name fileName, records ...record) (*log, error) {
+	created, err := createLog(filepath.Join(folder, string(name)))
+	if err != nil {
+		return nil, err
+	}
+	for _, one := range records {
+		line, encodeError := one.encode()
+		_, appendError := created.append(line)
+		err = errors.Join(err, encodeError, appendError)
+	}
+	if err := errors.Join(err, created.waitUntilSaved(), saveDirectory(folder)); err != nil {
+		created.close()
+		return nil, err
+	}
+	return created, nil
+}
+
+func loadSession(opened *log, options Options) (*Session, error) {
+	first, err := readStart(opened.file)
+	if err != nil {
+		opened.close()
+		return nil, err
+	}
+	loaded, err := load(filepath.Dir(opened.file.Name()), fileName(filepath.Base(opened.file.Name())), opened.size)
+	if err != nil {
+		opened.close()
+		return nil, err
+	}
+	return newSession(opened, first.Directory, loaded, options)
+}
+
+func newSession(opened *log, directory string, history *conversation, options Options) (*Session, error) {
+	limits, err := newLimits(options)
+	if err != nil {
+		opened.close()
+		return nil, err
+	}
+	created := &Session{
+		folder:       filepath.Dir(opened.file.Name()),
+		name:         fileName(filepath.Base(opened.file.Name())),
+		directory:    directory,
+		options:      options,
+		limits:       limits,
+		log:          opened,
+		conversation: history,
+	}
+	created.background, created.stop = context.WithCancel(context.Background())
+	return created, nil
+}
+
+func saveDirectory(path string) error {
+	directory, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(directory.Sync(), directory.Close())
+}
