@@ -181,3 +181,26 @@ func TestDurationFormattingNeverLeaksKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestKoreanToolSummaryGrammar(t *testing.T) {
+	preserveLocale(t)
+	if err := configureLocale("ko", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		key  string
+		args []any
+		want string
+	}{
+		{"result_read_fmt", []any{countLabel(43, "line")}, "43줄 읽었어요"},
+		{"result_found_files_fmt", []any{countLabel(3, "file")}, "3개 파일 찾았어요"},
+		{"result_fetched_fmt", []any{30.1, ""}, "30.1KB 받았어요"},
+		{"result_written_fmt", []any{countLabel(2, "line"), "a.go"}, "2줄을 a.go에 썼어요"},
+		{"change_both_fmt", []any{countLabel(2, "line"), countLabel(1, "line")}, "2줄 추가하고 1줄 삭제했어요"},
+	}
+	for _, one := range cases {
+		if got := trf(one.key, one.args...); got != one.want {
+			t.Errorf("%s = %q, want %q", one.key, got, one.want)
+		}
+	}
+}
