@@ -42,6 +42,7 @@ type chat struct {
 	forkRuns    map[string]*runningFork
 	isClosed    bool
 	notifies    []string
+	seed        uint64
 }
 
 func runChat(ctx context.Context, launch launch) error {
@@ -52,7 +53,7 @@ func runChat(ctx context.Context, launch launch) error {
 	defer stopKeyboard()
 	ctx, quit := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGHUP)
 	defer quit()
-	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), asking: make(chan struct{}, 1), quit: quit}
+	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), asking: make(chan struct{}, 1), quit: quit, seed: uint64(time.Now().UnixNano())}
 	created.display.output, created.size = os.Stdout, currentSize()
 	created.update(created.start)
 	go created.readKeyboard()

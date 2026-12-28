@@ -146,7 +146,7 @@ func (f *feed) finishTurn(err error) {
 	case err != nil:
 		f.fail(err)
 	case worked >= noticeableTurn:
-		line := dim.paint("✻ Whale-chan finished in " + worked.Round(time.Second).String())
+		line := dim.paint(finishLine(worked))
 		f.add(noteEntry, func(frame) []string { return []string{line} })
 	}
 }
@@ -154,7 +154,7 @@ func (f *feed) finishTurn(err error) {
 func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.subagents[from] = "Pondering…"
+		f.subagents[from] = pickOne(subagentThoughts)
 	case loop.ToolStarted:
 		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:

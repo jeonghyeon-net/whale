@@ -9,13 +9,13 @@ import (
 )
 
 func TestTurnNotificationMessages(t *testing.T) {
-	if got := turnNotificationMessage(1500*time.Millisecond, nil); got != "Finished in 2s" {
+	if got := turnNotificationMessage(1500*time.Millisecond, nil); !strings.HasPrefix(got, "Finished in 2s") || strings.Contains(got, "Whale-chan") {
 		t.Fatalf("got %q", got)
 	}
-	if got := turnNotificationMessage(time.Second, nil); got != "Finished in 1s" {
+	if got := turnNotificationMessage(time.Second, nil); !strings.HasPrefix(got, "Finished in 1s") {
 		t.Fatalf("got %q", got)
 	}
-	if got := turnNotificationMessage(0, nil); got != "Finished" {
+	if got := turnNotificationMessage(0, nil); !strings.HasPrefix(got, "Finished") {
 		t.Fatalf("got %q", got)
 	}
 	if got := turnNotificationMessage(2*time.Second, errors.New("network\tfailed")); !strings.Contains(got, "Needs help: network failed") {

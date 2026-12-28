@@ -26,6 +26,21 @@ var whaleMoments = []string{
 	"begging for rice",
 	"daydreaming of lunch",
 	"doing her best",
+	"rearranging her apron",
+	"practicing her maid bow",
+	"guarding the rice pot",
+	"pretending not to be sleepy",
+	"whispering to her tail",
+	"negotiating for extra rice",
+	"tidying her headband",
+	"slacking off professionally",
+	"swimming in circles",
+	"wondering about dinner",
+	"procrastinating cutely",
+	"tail-wagging on purpose",
+	"trying her sleepy best",
+	"checking the snack drawer",
+	"avoiding extra chores",
 }
 
 var startupMoments = []string{
@@ -35,6 +50,20 @@ var startupMoments = []string{
 	"is stretching her tail",
 	"is fixing her maid headband",
 	"is finally getting up",
+	"is hugging her pillow",
+	"is sniffing breakfast",
+	"is combing her messy hair",
+	"is practicing a curtsy",
+	"is hunting for her other sock",
+	"is dozing off again",
+	"is checking the rice cooker",
+	"is dusting her apron",
+	"is whispering good morning to her tail",
+	"is trying to remember her duties",
+	"is negotiating with the alarm clock",
+	"is pretending she woke up early",
+	"is putting on her maid face",
+	"is deciding what today's snack will be",
 }
 
 func (c *chat) view(columns, rows int) block {
@@ -131,7 +160,11 @@ func (c *chat) placeholder() string {
 	case len(c.feed.waiting) > 0:
 		return "↑ edit queue · ctrl+enter steer now · ? shortcuts"
 	}
-	return "Tell Whale-chan · ? shortcuts"
+	index := (time.Now().Unix()/45 + int64(c.seed%uint64(len(placeholderVariants)))) % int64(len(placeholderVariants))
+	if index < 0 {
+		index = -index
+	}
+	return placeholderVariants[index]
 }
 
 func (c *chat) status(columns int) []string {
@@ -145,7 +178,12 @@ func (c *chat) status(columns int) []string {
 	case c.feed.problem != "":
 		return hang(wrapWords(red.paint(clean(c.feed.problem)), columns-2), frame+" ", "  ")
 	case !started.IsZero():
-		moment := whaleMoments[started.Unix()%int64(len(whaleMoments))]
+		order := shuffled(whaleMoments, c.seed^uint64(started.UnixNano()))
+		phase := int(time.Since(started) / (2600 * time.Millisecond))
+		if phase < 0 {
+			phase = 0
+		}
+		moment := order[phase%len(order)]
 		return []string{frame + " " + accent.paint("Whale-chan is "+moment+"…") + dim.paint(" ("+c.progress()+")")}
 	case len(c.feed.subagents) > 0:
 		return []string{frame + " " + accent.paint("Whale-chan is waiting for her helpers…")}
@@ -180,19 +218,21 @@ func (c *chat) addStartup(view *block, columns int) {
 	frame := aqua.paint(string(spinner[time.Now().UnixMilli()/160%int64(len(spinner))]))
 	line := ""
 	if c.busy == startingUp {
-		moment := startupMoments[time.Now().UnixMilli()/1600%int64(len(startupMoments))]
+		order := shuffled(startupMoments, c.seed)
+		moment := order[int(time.Now().UnixMilli()/1500)%len(order)]
 		line = "Whale-chan " + moment + "…"
 	} else {
 		line = whaleBusy(c.busy) + "…"
 	}
 	status := frame + " " + accent.paint(line)
 	if columns < 20 {
-		view.add(status)
+		view.add(cut(status, columns))
 		return
 	}
+	body := cut("  "+status, columns-4)
 	card := block{row: 1, column: 4}
 	card.add(cardTop(columns, "whale"))
-	card.add(rule.paint("│ ") + padded("  "+status, columns-4) + rule.paint(" │"))
+	card.add(rule.paint("│ ") + padded(body, columns-4) + rule.paint(" │"))
 	card.add(cardBottom(columns, ""))
 	view.addWithCursor(card)
 }

@@ -27,9 +27,9 @@ func turnNotificationMessage(worked time.Duration, err error) string {
 	}
 	rounded := worked.Round(time.Second)
 	if rounded < time.Second {
-		return "Finished"
+		return "Finished" + pickOne(notificationFlavors)
 	}
-	return "Finished in " + rounded.String()
+	return "Finished in " + rounded.String() + pickOne(notificationFlavors)
 }
 
 func cleanNotificationText(text string) string {
