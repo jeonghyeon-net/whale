@@ -53,9 +53,13 @@ func TestPlaceholderRotatesNaturalChoices(t *testing.T) {
 		t.Fatalf("too few placeholders: %v", choices)
 	}
 	for _, text := range choices {
-		if strings.Contains(text, "단축키") || !strings.Contains(text, "딥식쟝") && text != "오늘은 뭘 도와드릴까요?" {
+		if text == "" || strings.Contains(text, "단축키") || strings.Contains(text, "야식") || strings.Contains(text, "안 잤") {
 			t.Fatalf("unexpected placeholder %q", text)
 		}
+	}
+	night := placeholdersAt(23)
+	if len(night) == 0 || !slices.Contains(night, "딥식쟝도 아직 안 자고 있어요") {
+		t.Fatalf("night placeholders = %v", night)
 	}
 	now := time.Unix(1_800_000_000, 0)
 	first := placeholderIndex(now, c.seed, len(choices))

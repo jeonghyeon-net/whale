@@ -91,5 +91,5 @@ func inTime(took time.Duration) string {
 	if took < time.Second {
 		return ""
 	}
-	return trf("in_time_fmt", took.Round(time.Second).String())
+	return trf("in_time_fmt", humanDuration(took))
 }

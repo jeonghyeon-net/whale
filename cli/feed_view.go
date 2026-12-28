@@ -85,7 +85,7 @@ func columnsOfText() int {
 	return columns - 1
 }
 
-func elapsed(since time.Time) string { return time.Since(since).Round(time.Second).String() }
+func elapsed(since time.Time) string { return humanDuration(time.Since(since)) }
 
 func inThousands(tokens int) string {
 	if tokens < 1000 {

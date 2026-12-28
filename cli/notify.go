@@ -28,7 +28,7 @@ func turnNotificationMessage(worked time.Duration, err error) string {
 	rounded := worked.Round(time.Second)
 	body := tr("notif_finished_quick")
 	if rounded >= time.Second {
-		body = trf("notif_finished_fmt", rounded.String())
+		body = trf("notif_finished_fmt", humanDuration(worked))
 	}
 	if flavor := pickOne(trLines("notif_flavors")); flavor != "" {
 		body += " · " + flavor

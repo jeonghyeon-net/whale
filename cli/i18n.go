@@ -123,6 +123,24 @@ func countLabel(count int, unit string) string {
 	return trf(key, count)
 }
 
+func humanDuration(duration time.Duration) string {
+	if activeLanguage == "en" {
+		return duration.Round(time.Second).String()
+	}
+	total := int(duration.Round(time.Second).Seconds())
+	if total < 0 {
+		total = 0
+	}
+	if total < 60 {
+		return trf("duration_seconds_fmt", total)
+	}
+	minutes, seconds := total/60, total%60
+	if seconds == 0 {
+		return trf("duration_minutes_fmt", minutes)
+	}
+	return trf("duration_min_sec_fmt", minutes, seconds)
+}
+
 func formatSessionTime(when time.Time) string {
 	return when.In(currentLocation()).Format("01-02 15:04")
 }

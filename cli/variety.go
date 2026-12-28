@@ -70,7 +70,7 @@ func runningToolText(worked time.Duration) string {
 }
 
 func finishLine(worked time.Duration) string {
-	line := trf("finish_fmt", worked.Round(time.Second).String())
+	line := trf("finish_fmt", humanDuration(worked))
 	if flavor := pickOne(trLines("finish_flavors")); flavor != "" {
 		line += " · " + flavor
 	}

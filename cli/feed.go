@@ -84,7 +84,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 		f.finishAnswer()
 		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = trf("feed_retry_fmt", event.After.Round(time.Second), event.Cause)
+		f.problem = trf("feed_retry_fmt", humanDuration(event.After), event.Cause)
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
