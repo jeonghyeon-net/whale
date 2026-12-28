@@ -64,6 +64,9 @@ func TestMascotNamesByLanguage(t *testing.T) {
 		if got := mascot(); got != want {
 			t.Errorf("%s mascot = %q, want %q", language, got, want)
 		}
+		if got := tr("app_name"); got != want {
+			t.Errorf("%s app_name = %q, want %q", language, got, want)
+		}
 		if !containsPlaceholder(tr("finish_fmt")) || !containsPlaceholder(tr("active_fmt")) {
 			t.Errorf("%s format strings lost their placeholder", language)
 		}

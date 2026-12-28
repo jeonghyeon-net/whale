@@ -6,7 +6,12 @@ import (
 	"strings"
 )
 
-const defaultTerminalTitle = "whale"
+func defaultTerminalTitle() string {
+	if name := cleanTerminalTitle(tr("app_name")); name != "" {
+		return name
+	}
+	return "whale"
+}
 
 func terminalWindowTitle(sessionTitle string) string {
 	return cleanTerminalTitle(sessionTitle)

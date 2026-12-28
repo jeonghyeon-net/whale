@@ -101,6 +101,6 @@ func describeAnswer(answer ask_user_question.Answer) string {
 func (f *feed) showAnswered(question, answer string) {
 	f.add(noteEntry, func(shown frame) []string {
 		line := "· " + clean(question) + " → " + clean(answer)
-		return append([]string{"● User answered whale's question:"}, replyLines(wrapWords(line, shown.columns-replyWidth))...)
+		return append([]string{"● " + tr("question_answered_fmt")}, replyLines(wrapWords(line, shown.columns-replyWidth))...)
 	})
 }

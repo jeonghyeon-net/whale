@@ -43,8 +43,8 @@ func init() {
 		{"init", "write an AGENTS.md for this project", true, (*chat).writeInstructions},
 		{"copy", "copy the last answer", true, (*chat).copyAnswer},
 		{"help", "show commands and keys", false, (*chat).showHelp},
-		{"exit", "leave whale", false, func(c *chat, _ string) { c.quit() }},
-		{"quit", "leave whale", false, func(c *chat, _ string) { c.quit() }},
+		{"exit", "leave Whale-chan", false, func(c *chat, _ string) { c.quit() }},
+		{"quit", "leave Whale-chan", false, func(c *chat, _ string) { c.quit() }},
 	}
 }
 

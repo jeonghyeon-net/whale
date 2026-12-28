@@ -250,7 +250,7 @@ func (c *chat) close() error {
 	finished := c.feed.takeNew(c.size.columns-1, false)
 	c.mutex.Unlock()
 	c.display.draw(finished, {lines: {""}}, false)
-	c.writeTerminalTitle(defaultTerminalTitle)
+	c.writeTerminalTitle(defaultTerminalTitle())
 	if lead == nil {
 		return nil
 	}

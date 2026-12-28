@@ -3,8 +3,9 @@ package main
 var localeExtras = map[string]map[string]string{
 	"en": {
 		"placeholder": "Say what you need",
-		"app_name":    "whale", "footer_ctx_fmt": "ctx %s/%s",
-		"duration_seconds_fmt": "%ds", "duration_minutes_fmt": "%dm", "duration_min_sec_fmt": "%dm %ds",
+		"app_name":    "Whale-chan", "footer_ctx_fmt": "ctx %s/%s",
+		"question_answered_fmt": "User answered Whale-chan's question:",
+		"duration_seconds_fmt":  "%ds", "duration_minutes_fmt": "%dm", "duration_min_sec_fmt": "%dm %ds",
 		"mcp_reloaded":   "MCP servers reloaded",
 		"picker_session": "Session", "picker_model": "Model", "picker_effort": "Reasoning effort",
 		"picker_search_prompts": "Search prompts", "picker_provider": "Provider", "picker_account_name": "Name for this account",
@@ -34,7 +35,8 @@ var localeExtras = map[string]map[string]string{
 	"ko": {
 		"placeholder": "뭐 도와줄까?",
 		"app_name":    "딥식쟝", "footer_ctx_fmt": "컨텍스트 %s/%s",
-		"duration_seconds_fmt": "%d초", "duration_minutes_fmt": "%d분", "duration_min_sec_fmt": "%d분 %d초",
+		"question_answered_fmt": "딥식쟝의 질문에 답했어요:",
+		"duration_seconds_fmt":  "%d초", "duration_minutes_fmt": "%d분", "duration_min_sec_fmt": "%d분 %d초",
 		"mcp_reloaded":   "MCP 설정을 다시 불러왔어요",
 		"picker_session": "세션", "picker_model": "모델", "picker_effort": "추론 강도",
 		"picker_search_prompts": "프롬프트 검색", "picker_provider": "제공자", "picker_account_name": "이 계정의 이름",
@@ -64,7 +66,8 @@ var localeExtras = map[string]map[string]string{
 	"ja": {
 		"placeholder": "何かお手伝いしようか？",
 		"app_name":    "ホエールチャン", "footer_ctx_fmt": "コンテキスト %s/%s",
-		"duration_seconds_fmt": "%d秒", "duration_minutes_fmt": "%d分", "duration_min_sec_fmt": "%d分%d秒",
+		"question_answered_fmt": "ホエールチャンの質問に答えたよ:",
+		"duration_seconds_fmt":  "%d秒", "duration_minutes_fmt": "%d分", "duration_min_sec_fmt": "%d分%d秒",
 		"mcp_reloaded":   "MCP 設定を再読み込みしたよ",
 		"picker_session": "セッション", "picker_model": "モデル", "picker_effort": "推論の強さ",
 		"picker_search_prompts": "プロンプトを検索", "picker_provider": "プロバイダー", "picker_account_name": "このアカウントの名前",
@@ -94,7 +97,8 @@ var localeExtras = map[string]map[string]string{
 	"zh-Hans": {
 		"placeholder": "有什么要我帮忙的吗？",
 		"app_name":    "鲸鱼娘", "footer_ctx_fmt": "上下文 %s/%s",
-		"duration_seconds_fmt": "%d 秒", "duration_minutes_fmt": "%d 分钟", "duration_min_sec_fmt": "%d 分 %d 秒",
+		"question_answered_fmt": "回答了鲸鱼娘的问题：",
+		"duration_seconds_fmt":  "%d 秒", "duration_minutes_fmt": "%d 分钟", "duration_min_sec_fmt": "%d 分 %d 秒",
 		"mcp_reloaded":   "已重新加载 MCP 配置",
 		"picker_session": "会话", "picker_model": "模型", "picker_effort": "推理强度",
 		"picker_search_prompts": "搜索历史输入", "picker_provider": "服务商", "picker_account_name": "这个账号的名称",
@@ -124,7 +128,8 @@ var localeExtras = map[string]map[string]string{
 	"zh-Hant": {
 		"placeholder": "有什麼要我幫忙的嗎？",
 		"app_name":    "鯨魚娘", "footer_ctx_fmt": "上下文 %s/%s",
-		"duration_seconds_fmt": "%d 秒", "duration_minutes_fmt": "%d 分鐘", "duration_min_sec_fmt": "%d 分 %d 秒",
+		"question_answered_fmt": "回答了鯨魚娘的問題：",
+		"duration_seconds_fmt":  "%d 秒", "duration_minutes_fmt": "%d 分鐘", "duration_min_sec_fmt": "%d 分 %d 秒",
 		"mcp_reloaded":   "已重新載入 MCP 設定",
 		"picker_session": "工作階段", "picker_model": "模型", "picker_effort": "推理強度",
 		"picker_search_prompts": "搜尋歷史輸入", "picker_provider": "服務商", "picker_account_name": "這個帳號的名稱",

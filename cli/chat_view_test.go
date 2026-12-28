@@ -11,7 +11,7 @@ func TestStartupShowsCharacterCardInsteadOfInput(t *testing.T) {
 	if strings.Contains(got, "❯") || strings.Contains(got, "Tell Whale-chan") {
 		t.Fatalf("input was shown during startup:\n%s", got)
 	}
-	if !strings.Contains(got, "╭─ whale") || !strings.Contains(got, "Whale-chan ") || !strings.Contains(got, "…") {
+	if !strings.Contains(got, "╭─ Whale-chan") || !strings.Contains(got, "Whale-chan ") || !strings.Contains(got, "…") {
 		t.Fatalf("missing startup card:\n%s", got)
 	}
 }

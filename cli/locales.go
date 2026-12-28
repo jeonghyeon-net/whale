@@ -198,8 +198,8 @@ standby mode unlocked
 	"cmd_init":    "write an AGENTS.md for this project",
 	"cmd_copy":    "copy the last answer",
 	"cmd_help":    "show commands and keys",
-	"cmd_exit":    "leave whale",
-	"cmd_quit":    "leave whale",
+	"cmd_exit":    "leave Whale-chan",
+	"cmd_quit":    "leave Whale-chan",
 }
 
 var koLocale = map[string]string{
@@ -571,8 +571,8 @@ var jaLocale = map[string]string{
 	"cmd_init":    "このプロジェクト用の AGENTS.md を書く",
 	"cmd_copy":    "最後の回答をコピー",
 	"cmd_help":    "コマンドとキーを表示",
-	"cmd_exit":    "whale を終了",
-	"cmd_quit":    "whale を終了",
+	"cmd_exit":    "ホエールチャンを終了",
+	"cmd_quit":    "ホエールチャンを終了",
 }
 
 var zhHansLocale = map[string]string{
@@ -761,8 +761,8 @@ var zhHansLocale = map[string]string{
 	"cmd_init":    "为这个项目写 AGENTS.md",
 	"cmd_copy":    "复制上一条回答",
 	"cmd_help":    "查看命令与快捷键",
-	"cmd_exit":    "退出 whale",
-	"cmd_quit":    "退出 whale",
+	"cmd_exit":    "退出鲸鱼娘",
+	"cmd_quit":    "退出鲸鱼娘",
 }
 
 var zhHantLocale = map[string]string{
@@ -951,6 +951,6 @@ var zhHantLocale = map[string]string{
 	"cmd_init":    "為這個專案寫 AGENTS.md",
 	"cmd_copy":    "複製上一則回答",
 	"cmd_help":    "查看指令與快捷鍵",
-	"cmd_exit":    "結束 whale",
-	"cmd_quit":    "結束 whale",
+	"cmd_exit":    "結束鯨魚娘",
+	"cmd_quit":    "結束鯨魚娘",
 }
