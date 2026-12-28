@@ -13,7 +13,7 @@ func terminalWindowTitle(sessionTitle string) string {
 	if sessionTitle == "" {
 		return "Whale-chan"
 	}
-	return sessionTitle + " — Whale-chan"
+	return sessionTitle
 }
 
 func cleanTerminalTitle(text string) string {
