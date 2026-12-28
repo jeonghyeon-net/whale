@@ -129,7 +129,7 @@ func (c *chat) addPlainInput(view *block, columns, rows int) {
 func (c *chat) placeholder() string {
 	switch {
 	case len(c.feed.waiting) > 0:
-		return "↑ edit queue · ctrl+enter / ctrl+x ctrl+s send · ?"
+		return "↑ edit queue · ctrl+enter steer now · ? shortcuts"
 	}
 	return "Tell Whale-chan · ? shortcuts"
 }
