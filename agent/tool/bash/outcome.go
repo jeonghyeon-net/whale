@@ -1,10 +1,8 @@
 package bash
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"syscall"
 )
 
@@ -24,9 +22,9 @@ type outcome struct {
 	marker string
 }
 
-const leftProcess = "exit code: 0; a process it left behind held its output open, which is no longer read"
+const leftProcess = "exit code: 0; a process it left behind is still running, and its later output is not shown"
 
-func newOutcome(state *os.ProcessState, err error, wasStopped bool) outcome {
+func newOutcome(state *os.ProcessState, err error, wasStopped, hasLeftProcess bool) outcome {
 	if state == nil {
 		return {status: failed, detail: err.Error(), marker: fmt.Sprintf("\n[failed: %s]", err)}
 	}
@@ -36,10 +34,11 @@ func newOutcome(state *os.ProcessState, err error, wasStopped bool) outcome {
 		return {status: killed, detail: "signal: " + exit.Signal().String(), marker: fmt.Sprintf("\n[killed by signal: %s]", exit.Signal())}
 	case wasStopped:
 		return {status: killed, detail: "killed before exit"}
-	case errors.Is(err, exec.ErrWaitDelay):
-		return {status: completed, detail: leftProcess}
 	case exit.ExitStatus() != 0:
 		return {status: completed, detail: fmt.Sprintf("exit code: %d", exit.ExitStatus()), marker: fmt.Sprintf("\n[exit code: %d]", exit.ExitStatus())}
+	}
+	if hasLeftProcess {
+		return {status: completed, detail: leftProcess}
 	}
 	return {status: completed, detail: "exit code: 0"}
 }

@@ -45,7 +45,7 @@ func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
 	if t.servers == nil {
 		t.openServers(opened.maxOutputBytes)
 	}
-	opened.setup = {System: t.systemPrompt(opened), Tools: loop.Definitions(t.newAgent("", opened).tools())}
+	opened.setup = {System: t.systemPrompt(opened), Tools: loop.Definitions(t.newAgent("", opened).tools(opened))}
 	t.models[route] = opened
 	return opened, nil
 }

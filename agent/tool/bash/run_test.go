@@ -3,6 +3,9 @@ package bash
 import (
 	"context"
 	"encoding/json/jsontext"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -77,4 +80,24 @@ func TestBashRunsInParallel(t *testing.T) {
 	if time.Since(started) > 10*time.Second {
 		t.Fatalf("took %s", time.Since(started))
 	}
+}
+
+func TestAServerLeftBehindKeepsRunning(t *testing.T) {
+	directory := t.TempDir()
+	started := time.Now()
+	mustRun(t, directory, `{"command": "(for i in 1 2 3 4 5 6 7 8 9; do sleep 0.5; echo tick || exit; done; echo alive > end) &"}`)
+	for _, err := os.Stat(filepath.Join(directory, "end")); err != nil && time.Since(started) < 10*time.Second; _, err = os.Stat(filepath.Join(directory, "end")) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	text, _ := os.ReadFile(filepath.Join(directory, "end"))
+	wantText(t, string(text), "alive\n")
+}
+
+func TestAMissingWorkdirIsNamed(t *testing.T) {
+	wantContains(t, mustFail(t, t.TempDir(), `{"command": "true", "workdir": "nowhere"}`), "workdir: stat")
+}
+
+func TestALongLineIsShownBeforeAShortOne(t *testing.T) {
+	text := string(lastLines([]byte(strings.Repeat("x", 1000)+"\nok"), 100))
+	wantText(t, text, strings.Repeat("x", 97)+"\nok")
 }

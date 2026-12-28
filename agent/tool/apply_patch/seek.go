@@ -23,15 +23,22 @@ var waysToCompare = []func(string) string{
 func seek(lines, wanted []string, from int) int {
 	found := -1
 	for way := 0; way < len(waysToCompare) && found < 0; way++ {
-		simplify := waysToCompare[way]
-		found = seekBy(func(line, wanted string) bool { return simplify(line) == simplify(wanted) }, lines, wanted, from)
+		found = seekSame(simplified(lines, waysToCompare[way]), simplified(wanted, waysToCompare[way]), from)
 	}
 	return found
 }
 
-func seekBy(isSame func(line, wanted string) bool, lines, wanted []string, from int) int {
+func simplified(lines []string, simplify func(string) string) []string {
+	simple := make([]string, len(lines))
+	for index, line := range lines {
+		simple[index] = simplify(line)
+	}
+	return simple
+}
+
+func seekSame(lines, wanted []string, from int) int {
 	last := len(lines) - len(wanted)
-	for from <= last && !slices.EqualFunc(lines[from:from+len(wanted)], wanted, isSame) {
+	for from <= last && !slices.Equal(lines[from:from+len(wanted)], wanted) {
 		from++
 	}
 	if from > last {

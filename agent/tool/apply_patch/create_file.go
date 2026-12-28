@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-func createFile(path, content string) error {
+func createFile(path, content string, like fs.FileInfo) error {
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o777); err != nil {
 		return err
@@ -18,6 +18,9 @@ func createFile(path, content string) error {
 		return err
 	}
 	defer temporary.discard()
+	if err := temporary.imitate(like); err != nil {
+		return err
+	}
 	if err := temporary.fill(content); err != nil {
 		return err
 	}

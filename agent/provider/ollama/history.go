@@ -1,6 +1,7 @@
 package ollama
 
 import (
+	"slices"
 	"strings"
 
 	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
@@ -44,8 +45,10 @@ func (h *history) addResult(result session.ToolResult) {
 		texts = append(texts, h.model.text(part))
 		h.files = append(h.files, h.model.images(part.File)...)
 	}
-	h.messages = append(h.messages, chat.ToolMessage{ToolCallID: chat.ToolCallID(result.CallID), Content: strings.Join(texts, "\n")})
+	h.messages = append(h.messages, chat.ToolMessage{ToolCallID: chat.ToolCallID(result.CallID), Content: strings.Join(slices.DeleteFunc(texts, isEmpty), "\n")})
 }
+
+func isEmpty(text string) bool { return text == "" }
 
 func (h *history) addWaitingFiles() {
 	if len(h.files) == 0 {

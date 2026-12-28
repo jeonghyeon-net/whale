@@ -21,6 +21,9 @@ type output struct {
 func (o *output) Write(data []byte) (int, error) {
 	o.lock.Lock()
 	defer o.lock.Unlock()
+	if o.isClosed {
+		return len(data), nil
+	}
 	o.recent = append(o.recent, data...)
 	o.total += len(data)
 	if o.total > o.maxShown {
@@ -97,7 +100,7 @@ func (o *output) unread() string {
 
 func lastLines(text []byte, size int) []byte {
 	end := text[max(len(text)-size, 0):]
-	if _, wholeLines, found := bytes.Cut(end, []byte("\n")); found && len(wholeLines) > 0 {
+	if _, wholeLines, found := bytes.Cut(end, []byte("\n")); found && len(wholeLines) > size/2 {
 		return wholeLines
 	}
 	return end

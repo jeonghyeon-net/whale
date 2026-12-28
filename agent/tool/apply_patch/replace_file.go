@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
 )
 
 func replaceFile(original *lockedFile, content string) error {
@@ -16,9 +15,7 @@ func replaceFile(original *lockedFile, content string) error {
 		return err
 	}
 	defer temporary.discard()
-	owner := original.info.Sys().(*syscall.Stat_t)
-	temporary.Chown(int(owner.Uid), int(owner.Gid))
-	if err := temporary.Chmod(original.info.Mode()); err != nil {
+	if err := temporary.imitate(original.info); err != nil {
 		return err
 	}
 	if err := temporary.fill(content); err != nil {

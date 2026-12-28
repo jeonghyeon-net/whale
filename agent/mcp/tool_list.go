@@ -7,8 +7,7 @@ import (
 
 type toolPage struct {
 	Tools      []toolDefinition `json:"tools"`
-	NextCursor *cursor          `json:"nextCursor"`
-	cursor     *cursor
+	NextCursor cursor           `json:"nextCursor"`
 }
 
 type toolDefinition struct {
@@ -25,20 +24,16 @@ func (c *connection) listTools(ctx context.Context) ([]toolDefinition, error) {
 		return nil, nil
 	}
 	page, err := c.toolPage(ctx, nil)
-	tools := page.Tools
-	for err == nil && page.hasNext() {
-		page, err = c.toolPage(ctx, page.NextCursor)
+	tools, seen := page.Tools, map[cursor]bool{"": true}
+	for err == nil && !seen[page.NextCursor] {
+		next := page.NextCursor
+		seen[next] = true
+		page, err = c.toolPage(ctx, &next)
 		tools = append(tools, page.Tools...)
 	}
 	return tools, err
 }
 
-func (c *connection) toolPage(ctx context.Context, cursor *cursor) (toolPage, error) {
-	page, err := c.ask[toolPage](ctx, {Method: methodListTools, Params: {Cursor: cursor}})
-	page.cursor = cursor
-	return page, err
-}
-
-func (p toolPage) hasNext() bool {
-	return p.NextCursor != nil && (p.cursor == nil || *p.cursor != *p.NextCursor)
+func (c *connection) toolPage(ctx context.Context, from *cursor) (toolPage, error) {
+	return c.ask[toolPage](ctx, {Method: methodListTools, Params: {Cursor: from}})
 }

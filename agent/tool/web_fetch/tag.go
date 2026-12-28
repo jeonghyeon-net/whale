@@ -2,6 +2,7 @@ package web_fetch
 
 import (
 	"html"
+	"strconv"
 	"strings"
 )
 
@@ -10,6 +11,8 @@ type tag struct {
 	isEnd        bool
 	isSelfClosed bool
 	isHidden     bool
+	isShownLater bool
+	start        int
 	address      string
 	source       string
 	alternative  string
@@ -101,6 +104,13 @@ func (t *tag) set(name, value string) {
 		t.alternative = html.UnescapeString(value)
 	case "hidden":
 		t.isHidden = true
+		t.isShownLater = t.isShownLater || strings.EqualFold(value, "until-found")
+	case "id":
+		t.isShownLater = t.isShownLater || strings.HasPrefix(value, "S:")
+	case "role":
+		t.isShownLater = t.isShownLater || strings.EqualFold(value, "tabpanel")
+	case "start":
+		t.start, _ = strconv.Atoi(value)
 	case "aria-hidden":
 		t.isHidden = t.isHidden || value == "true"
 	case "style":

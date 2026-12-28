@@ -23,7 +23,7 @@ func (s subagents) Start(ctx context.Context, task subagent.Task) (string, error
 		return "", err
 	}
 	open := func(created *Agent) (*session.Session, loop.SessionID, error) {
-		opened, err := s.parent.session.Spawn(model.setup, created.sessionOptions())
+		opened, err := s.parent.session.Spawn(model.setup, created.sessionOptions(model))
 		return opened, newSessionID(opened), err
 	}
 	return s.start({name: Name(task.Name), description: task.Description, model: model}, task.Prompt, open)
@@ -31,10 +31,10 @@ func (s subagents) Start(ctx context.Context, task subagent.Task) (string, error
 
 func (s subagents) Fork(_ context.Context, task subagent_fork.Task) (string, error) {
 	open := func(created *Agent) (*session.Session, loop.SessionID, error) {
-		opened, err := s.parent.session.Fork(created.sessionOptions())
+		opened, err := s.parent.session.Fork(created.sessionOptions(created.currentModel()))
 		return opened, s.parent.sessionID, err
 	}
-	return s.start({name: Name(task.Name), description: task.Description, model: s.parent.model}, task.Prompt, open)
+	return s.start({name: Name(task.Name), description: task.Description, model: s.parent.currentModel()}, task.Prompt, open)
 }
 
 func (s subagents) start(added member, prompt string, open func(*Agent) (*session.Session, loop.SessionID, error)) (string, error) {

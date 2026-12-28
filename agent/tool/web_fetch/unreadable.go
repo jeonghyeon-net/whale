@@ -11,7 +11,7 @@ func (p *page) unreadable() string {
 	if len(p.beginning) == 0 {
 		return "[The answer is empty.]"
 	}
-	if compression := p.response.Header.Get("Content-Encoding"); compression != "" {
+	if compression := p.response.Header.Get("Content-Encoding"); compression != "" && !strings.EqualFold(compression, "identity") {
 		return fmt.Sprintf("[The answer is compressed with %.40q, which web_fetch cannot read. Download it with curl --compressed.]", compression)
 	}
 	if kind := http.DetectContentType(p.beginning); !strings.HasPrefix(kind, "text/") {

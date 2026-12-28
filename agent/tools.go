@@ -36,8 +36,8 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/write"
 )
 
-func (a *Agent) tools() []loop.Tool {
-	directory, maxBytes := a.team.options.Directory, a.model.maxOutputBytes
+func (a *Agent) tools(model *model) []loop.Tool {
+	directory, maxBytes := a.team.options.Directory, model.maxOutputBytes
 	tools := []loop.Tool{
 		bash.Tool{Directory: directory, Jobs: a.jobs},
 		read.Tool{Directory: directory, MaxOutputBytes: maxBytes},
@@ -58,14 +58,14 @@ func (a *Agent) tools() []loop.Tool {
 		create_goal.Tool{Goals: goals{a}},
 		get_goal.Tool{Goals: goals{a}},
 		update_goal.Tool{Goals: goals{a}},
-		skill.Tool{Skills: a.model.skills},
+		skill.Tool{Skills: model.skills},
 		web_search.Tool{Services: a.team.options.SearchServices, MaxOutputBytes: maxBytes},
 		web_fetch.Tool{MaxOutputBytes: maxBytes},
 	}
 	if grep.IsAvailable() {
 		tools = append(tools, glob.Tool{Directory: directory, MaxOutputBytes: maxBytes}, grep.Tool{Directory: directory, MaxOutputBytes: maxBytes})
 	}
-	if a.model.ReadsImages() {
+	if model.ReadsImages() {
 		tools = append(tools, read_image.Tool{Directory: directory})
 	}
 	if user := a.team.options.User; user != nil {

@@ -13,6 +13,9 @@ func TestMarkdown(t *testing.T) {
 		{"10<sup>6</sup> <sup>x</sup>", "10^6 x"},
 		{"<hr hidden><br aria-hidden=true>text<div style='Display : none'>x<div>y</div></div>", "text"},
 		{"<blockquote>a<p>b</p></blockquote>c", "> a\n\n> b\n\nc"},
+		{"\ufeff<title>A</title>b", "Title: A\n\nb"},
+		{"<ol start=3><li>c<li>d</ol>", "3. c\n4. d"},
+		{`<div hidden id="S:0">a</div><div role=tabpanel hidden>b</div><p hidden=until-found>c</p><div hidden>d</div>`, "a\nb\n\nc"},
 	} {
 		wantMarkdown(t, page)
 	}

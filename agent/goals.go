@@ -84,7 +84,14 @@ func (t *team) continueGoal() {
 		t.lead.loop.Notify("The goal is paused because its next round could not be saved: " + err.Error())
 		return
 	}
-	t.lead.loop.Notify(started.prompt())
+	t.lead.loop.Notify(started.prompt() + t.runningJobs())
+}
+
+func (t *team) runningJobs() string {
+	if !t.lead.jobs.AreRunning() {
+		return ""
+	}
+	return "\n\nBackground jobs:\n" + t.lead.jobs.List() + "\nIf the next step depends on one that is still running, call job_output with wait: true instead of ending the turn."
 }
 
 func (g *goal) startRound() error {

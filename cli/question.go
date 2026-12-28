@@ -10,8 +10,12 @@ import (
 )
 
 func (c *chat) Ask(ctx context.Context, questions []ask_user_question.Question) ([]ask_user_question.Answer, error) {
-	c.asking.Lock()
-	defer c.asking.Unlock()
+	select {
+	case c.asking <- struct{}{}:
+		defer func() { <-c.asking }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	var answers []ask_user_question.Answer
 	var problems []error
 	for _, question := range questions {

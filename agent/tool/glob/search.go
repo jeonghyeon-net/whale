@@ -20,7 +20,7 @@ func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 	defer stop()
 	command := exec.CommandContext(ctx, "rg", options...)
 	command.Dir = t.Directory
-	var complaint bytes.Buffer
+	complaint := beginning{size: t.MaxOutputBytes}
 	command.Stderr = &complaint
 	output, err := command.StdoutPipe()
 	if err != nil {
@@ -36,7 +36,7 @@ func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 		return cut(found[:t.MaxOutputBytes]), nil
 	}
 	err = errors.Join(command.Wait(), ctx.Err())
-	return describe(found, complaint.String(), err)
+	return describe(found, string(complaint.text), err)
 }
 
 func cut(found []byte) string {

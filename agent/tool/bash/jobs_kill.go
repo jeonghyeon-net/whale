@@ -3,7 +3,17 @@ package bash
 import (
 	"cmp"
 	"fmt"
+	"slices"
 )
+
+func (j *Jobs) KillAll(reason string) {
+	j.lock.Lock()
+	active := slices.DeleteFunc(slices.Clone(j.kept), func(kept *job) bool { return !kept.isActive() })
+	j.lock.Unlock()
+	for _, one := range active {
+		j.Kill(one.id, reason)
+	}
+}
 
 func (j *Jobs) Kill(id, reason string) (string, error) {
 	j.lock.Lock()

@@ -46,8 +46,8 @@ func (t *team) wake(asleep *member) error {
 	if asleep.awake != nil {
 		return nil
 	}
-	woken := t.newAgent(asleep.name, asleep.model)
-	opened, err := session.Open(asleep.path, woken.sessionOptions())
+	woken := t.newAgentWith(asleep.jobs, asleep.name, asleep.model)
+	opened, err := session.Open(asleep.path, woken.sessionOptions(asleep.model))
 	if err != nil {
 		return err
 	}
@@ -66,6 +66,7 @@ func (a agents) Interrupt(name string) error {
 	}
 	if member.awake != nil {
 		member.awake.Interrupt()
+		member.awake.jobs.KillAll("the agent was interrupted")
 	}
 	return nil
 }
@@ -87,8 +88,12 @@ func (a agents) List() string {
 
 func describe(name Name, awake *Agent, description string) string {
 	status := "inactive"
-	if awake != nil && awake.loop.IsRunning() {
+	switch {
+	case awake == nil:
+	case awake.loop.IsRunning():
 		status = "running"
+	case awake.jobs.AreRunning():
+		status = "waiting for its background jobs"
 	}
 	return fmt.Sprintf("%s [%s] — %s", name, status, description)
 }

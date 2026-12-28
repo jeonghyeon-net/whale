@@ -175,7 +175,7 @@ func TestJobTellsAboutProcessLeftBehind(t *testing.T) {
 
 func TestListKeepsRunningJobsWhenItIsLong(t *testing.T) {
 	t.Parallel()
-	jobs := NewJobs(func(string) {}, 1000)
+	jobs := jobsFor(make(heard, 200), 1000)
 	defer jobs.Close()
 	tool := Tool{Directory: "/", Jobs: jobs}
 	running := tool.mustStart(t, "sleep 30")

@@ -23,10 +23,21 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+type heard chan string
+
+func (h heard) Hear(notice string) { h <- notice }
+func (heard) Rest()                {}
+
+func jobsFor(listener heard, maxOutputBytes int) *Jobs {
+	jobs := NewJobs()
+	jobs.Serve(listener, maxOutputBytes)
+	return jobs
+}
+
 func newTool(t *testing.T, directory string) (Tool, <-chan string) {
 	t.Helper()
 	notices := make(chan string, 200)
-	jobs := NewJobs(func(notice string) { notices <- notice }, maxOutputBytes)
+	jobs := jobsFor(heard(notices), maxOutputBytes)
 	t.Cleanup(jobs.Close)
 	return {Directory: directory, Jobs: jobs}, notices
 }

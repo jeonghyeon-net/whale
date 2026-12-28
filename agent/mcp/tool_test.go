@@ -1,7 +1,11 @@
 package mcp
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json/v2"
+	"image"
+	"image/png"
 	"os"
 	"strings"
 	"syscall"
@@ -41,10 +45,10 @@ func wantValidName(t *testing.T, name string) {
 func TestResultsBecomeText(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		`{"content":[{"type":"text","text":"a"},{"type":"image","data":"xx","mimeType":"image/png"},{"type":"text","text":"b"}],"structuredContent":{"x":1}}`: "a\n[image unavailable: image/png]\nb",
-		`{"content":[{"type":"audio","data":"xx"}],"structuredContent":{"x":1}}`:                                                                              "[audio result unsupported: unknown media type]\n{\"x\":1}",
-		`{"content":[{"type":"resource_link","name":"n","uri":"file:///n"},{"type":"new"}]}`:                                                                  "Resource link: n (file:///n)\n[unsupported MCP content type: new]",
-		`{"content":[{"type":"resource","resource":{"uri":"u","text":"inside"}},{"type":"resource","resource":{"uri":"u","blob":"xx"}}]}`:                     "inside\n[embedded resource unsupported: u (unknown media type)]",
+		`{"content":[{"type":"text","text":"a"},{"type":"image","data":"eHg=","mimeType":"image/png"},{"type":"text","text":"b"}],"structuredContent":{"x":1}}`: "a\n[image unavailable: this is not a readable PNG, JPEG, WebP or GIF image: image: unknown format]\nb",
+		`{"content":[{"type":"audio","data":"xx"}],"structuredContent":{"x":1}}`:                                                                                "[audio result unsupported: unknown media type]\n{\"x\":1}",
+		`{"content":[{"type":"resource_link","name":"n","uri":"file:///n"},{"type":"new"}]}`:                                                                    "Resource link: n (file:///n)\n[unsupported MCP content type: new]",
+		`{"content":[{"type":"resource","resource":{"uri":"u","text":"inside"}},{"type":"resource","resource":{"uri":"u","blob":"xx"}}]}`:                       "inside\n[embedded resource unsupported: u (unknown media type)]",
 		`{"content":[],"resultType":"complete"}`:                         "(tool returned no model-visible content)",
 		`{"content":[{"type":"text","text":"bad date"}],"isError":true}`: "bad date",
 		`{"resultType":"input_required"}`:                                `unsupported result type "input_required": the tool asks for something whale cannot answer`,
@@ -60,7 +64,8 @@ func readResult(t *testing.T, data string) string {
 	if err := json.Unmarshal([]byte(data), &result); err != nil {
 		t.Fatal(err)
 	}
-	text, err := result.read("tool")
+	result.prepareImages()
+	text, err := result.text("tool"), result.problem("tool")
 	if (err != nil) != (result.IsError || result.Type == "input_required") {
 		t.Fatalf("got error %v for %s", err, data)
 	}
@@ -125,4 +130,22 @@ func TestBadArgumentsAreRefused(t *testing.T) {
 	for _, arguments := range []string{"", `"text"`, `{"a":`, `null`} {
 		opened.mustFail(t, "text.echo", arguments, "invalid arguments")
 	}
+}
+
+func TestImagesComeWithTheResult(t *testing.T) {
+	var encoded bytes.Buffer
+	png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 3, 2)))
+	result := callResult{Content: {{Type: "image", Data: base64.StdEncoding.EncodeToString(encoded.Bytes())}, {Type: "text", Text: "a"}}}
+	result.prepareImages()
+	wantText(t, result.text("tool"), "[image: image/png, 3 x 2 pixels]\na")
+	for mediaType, content := range result.images() {
+		wantText(t, mediaType, "image/png")
+		wantText(t, string(content), encoded.String())
+	}
+}
+
+func TestSchemasAlwaysHaveProperties(t *testing.T) {
+	wantText(t, string(withProperties([]byte(`{"type":"object"}`))), `{"properties":{},"type":"object"}`)
+	wantText(t, string(withProperties([]byte(`null`))), `{"type":"object","properties":{}}`)
+	wantText(t, string(withProperties([]byte(`{"type":"object","properties":{"a":{}}}`))), `{"type":"object","properties":{"a":{}}}`)
 }

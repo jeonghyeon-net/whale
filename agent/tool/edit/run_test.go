@@ -24,6 +24,14 @@ func TestEditKeepsCRLF(t *testing.T) {
 	wantFile(t, path, "1\r\n2\r\nthree\r\n")
 }
 
+func TestEditFindsLinesWithEitherLineEnd(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "a\nb\nc\nd\ne\r\nf\r\n")
+	mustRun(t, directory, `{"file_path": "file", "old_string": "e\nf", "new_string": "e\ng"}`)
+	mustRun(t, directory, `{"file_path": "file", "old_string": "a\nb", "new_string": "a\nx"}`)
+	wantFile(t, path, "a\nx\nc\nd\ne\r\ng\r\n")
+}
+
 func TestEditRefusesUnclearRequests(t *testing.T) {
 	directory := t.TempDir()
 	path := save(t, directory, "same same")

@@ -25,12 +25,14 @@ type job struct {
 const labelShare = 512
 
 func (j *Jobs) newJob(script string) *job {
+	j.lock.Lock()
+	defer j.lock.Unlock()
 	created := &job{
 		id:       fmt.Sprintf("bash-%016x", rand.Uint64()),
 		label:    shortLabel(script, j.maxOutputBytes/labelShare),
 		output:   {maxShown: j.maxOutputBytes},
 		finished: make(chan struct{}),
-		steered:  j.currentSteering(),
+		steered:  j.steered,
 		outcome:  {status: running},
 	}
 	created.alive, created.kill = context.WithCancel(j.alive)

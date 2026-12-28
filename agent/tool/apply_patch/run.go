@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -43,11 +44,13 @@ func (t Tool) prepareAll(ctx context.Context, operations []*operation) ([]*chang
 }
 
 func (t Tool) prepareUnused(ctx context.Context, operation *operation, isUsed map[string]bool) (*change, error) {
-	path := t.resolve(operation.path)
-	if isUsed[path] {
-		return &change{}, fmt.Errorf("- %s appears twice; put all its hunks under one header", path)
+	paths := t.touchedBy(operation)
+	if at := slices.IndexFunc(paths, func(path string) bool { return isUsed[path] }); at >= 0 {
+		return &change{}, fmt.Errorf("- %s appears twice; name each file once and put all its hunks under one header", paths[at])
 	}
-	isUsed[path] = true
+	for _, path := range paths {
+		isUsed[path] = true
+	}
 	prepared, err := t.prepare(ctx, operation)
 	if err != nil {
 		return prepared, fmt.Errorf("- %s %s: %w", operation.action, operation.path, err)

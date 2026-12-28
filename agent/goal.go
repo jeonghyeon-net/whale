@@ -62,7 +62,10 @@ func (s *savedGoal) change(edit func(*goal) error) (goal, error) {
 		return next, err
 	}
 	temporary := s.path + ".new"
-	if err := errors.Join(os.WriteFile(temporary, content, 0o600), os.Rename(temporary, s.path)); err != nil {
+	if err := os.WriteFile(temporary, content, 0o600); err != nil {
+		return next, err
+	}
+	if err := os.Rename(temporary, s.path); err != nil {
 		return next, err
 	}
 	s.current = next

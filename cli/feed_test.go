@@ -98,7 +98,7 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 		session.AssistantMessage{Text: "sure", ToolCalls: {{ID: "1", Name: "read", Arguments: `{"file_path":"a"}`}}},
 		session.ToolResult{CallID: "1", Content: {{Text: "x\ny"}}},
 	})
-	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\n● The time is now 1.\n\n● sure\n\n● Read(a)\n  ⎿  Read 2 lines (ctrl+o to expand)")
+	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\n● sure\n\n● Read(a)\n  ⎿  Read 2 lines (ctrl+o to expand)")
 }
 
 func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {

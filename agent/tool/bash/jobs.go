@@ -11,7 +11,7 @@ import (
 var errClosed = errors.New("commands can no longer be started")
 
 type Jobs struct {
-	notify         func(string)
+	listener       Listener
 	maxOutputBytes int
 	lock           sync.Mutex
 	kept           []*job
@@ -22,10 +22,21 @@ type Jobs struct {
 	untold         int
 }
 
-func NewJobs(notify func(string), maxOutputBytes int) *Jobs {
-	created := &Jobs{notify: notify, maxOutputBytes: maxOutputBytes, steered: make(chan struct{})}
+type Listener interface {
+	Hear(notice string)
+	Rest()
+}
+
+func NewJobs() *Jobs {
+	created := &Jobs{steered: make(chan struct{})}
 	created.alive, created.killAll = context.WithCancel(context.Background())
 	return created
+}
+
+func (j *Jobs) Serve(listener Listener, maxOutputBytes int) {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	j.listener, j.maxOutputBytes = listener, maxOutputBytes
 }
 
 func (j *Jobs) Close() {

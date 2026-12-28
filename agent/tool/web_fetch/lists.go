@@ -15,10 +15,10 @@ type list struct {
 	items     int
 }
 
-func (w *writer) startList(isOrdered bool) {
+func (w *writer) startList(isOrdered bool, start int) {
 	w.breakLines(w.lists.linesAround())
 	w.lists.depth++
-	*w.lists.current() = {isOrdered: isOrdered}
+	*w.lists.current() = {isOrdered: isOrdered, items: max(start, 1) - 1}
 }
 
 func (w *writer) endList() {

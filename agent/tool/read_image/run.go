@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -17,30 +17,38 @@ func (t Tool) Run(context.Context, jsontext.Value) (string, error) {
 	return "", errors.New("read_image returns a file, not text")
 }
 
-func (t Tool) ReadFile(_ context.Context, data jsontext.Value) (mediaType string, content []byte, err error) {
+func (t Tool) RunWithFiles(_ context.Context, data jsontext.Value) (text string, files iter.Seq2[string, []byte], err error) {
 	var arguments struct {
 		FilePath string `json:"file_path"`
 	}
 	if err := json.Unmarshal(data, &arguments); err != nil {
 		return "", nil, fmt.Errorf("invalid arguments: %w", err)
 	}
-	path := arguments.FilePath
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(t.Directory, path)
+	if arguments.FilePath == "" {
+		return "", nil, errors.New("file_path is required")
 	}
+	path := t.resolve(arguments.FilePath)
+	picture, err := readPicture(path)
+	if err != nil {
+		return "", nil, err
+	}
+	return picture.describe(path), func(yield func(string, []byte) bool) { yield(picture.MediaType, picture.Content) }, nil
+}
+
+func readPicture(path string) (Picture, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", nil, err
+		return {}, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, fmt.Errorf("%s is not a regular file", path)
+		return {}, fmt.Errorf("%s is not a regular file", path)
 	}
 	if err := checkIsImage(path); err != nil {
-		return "", nil, err
+		return {}, err
 	}
-	content, err = os.ReadFile(path)
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil, err
+		return {}, err
 	}
 	return Prepare(content)
 }

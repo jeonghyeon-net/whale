@@ -28,7 +28,7 @@ whale was restarted. Background jobs and subagents that were still running have 
 
 func Start(ctx context.Context, options Options) (*Agent, error) {
 	return start(ctx, options, func(lead *Agent) (*session.Session, error) {
-		return session.Create(SessionsFolder(options.Home), options.Directory, lead.model.setup, lead.sessionOptions())
+		return session.Create(SessionsFolder(options.Home), options.Directory, lead.currentModel().setup, lead.sessionOptions(lead.currentModel()))
 	})
 }
 
@@ -59,12 +59,12 @@ func start(ctx context.Context, options Options, open func(lead *Agent) (*sessio
 }
 
 func (a *Agent) reopen(path string) (*session.Session, error) {
-	opened, err := session.Open(path, a.sessionOptions())
+	opened, err := session.Open(path, a.sessionOptions(a.currentModel()))
 	if err != nil {
 		return nil, err
 	}
 	notice := session.UserMessage{Content: {{Text: restartNotice}}}
-	if err := errors.Join(opened.Configure(a.model.setup), opened.Append(notice)); err != nil {
+	if err := errors.Join(opened.Configure(a.currentModel().setup), opened.Append(notice)); err != nil {
 		return nil, errors.Join(err, opened.Close())
 	}
 	return opened, nil

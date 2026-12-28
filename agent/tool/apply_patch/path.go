@@ -21,3 +21,23 @@ func expandHome(path string) string {
 	}
 	return path
 }
+
+func (t Tool) touchedBy(operation *operation) []string {
+	path := t.resolve(operation.path)
+	target, err := filepath.EvalSymlinks(path)
+	if operation.action != update || err != nil {
+		target = withRealDirectory(path)
+	}
+	if operation.moveTo == "" {
+		return []string{target}
+	}
+	return []string{target, withRealDirectory(t.resolve(operation.moveTo))}
+}
+
+func withRealDirectory(path string) string {
+	directory, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return path
+	}
+	return filepath.Join(directory, filepath.Base(path))
+}

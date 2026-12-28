@@ -52,7 +52,7 @@ func aboutTenMilliseconds() time.Duration {
 }
 
 func BenchmarkOneCommand(b *testing.B) {
-	jobs := NewJobs(func(string) {}, maxOutputBytes)
+	jobs := jobsFor(make(heard, 200), maxOutputBytes)
 	defer jobs.Close()
 	for b.Loop() {
 		Tool{Directory: "/", Jobs: jobs}.Run(b.Context(), jsontext.Value(`{"command": "true"}`))
@@ -60,7 +60,7 @@ func BenchmarkOneCommand(b *testing.B) {
 }
 
 func BenchmarkFiftyCommands(b *testing.B) {
-	jobs := NewJobs(func(string) {}, maxOutputBytes)
+	jobs := jobsFor(make(heard, 200), maxOutputBytes)
 	defer jobs.Close()
 	run := func() { Tool{Directory: "/", Jobs: jobs}.Run(b.Context(), jsontext.Value(`{"command": "true"}`)) }
 	for b.Loop() {

@@ -38,6 +38,15 @@ func TestWriteKeepsModeAndLink(t *testing.T) {
 	}
 }
 
+func TestWriteCreatesTheTargetOfALink(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.Symlink("real", filepath.Join(directory, "file")); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, directory, `{"file_path": "file", "content": "hello"}`)
+	wantFile(t, filepath.Join(directory, "real"), "hello")
+}
+
 func TestWriteRefusesBadTargets(t *testing.T) {
 	directory := t.TempDir()
 	mustFail(t, directory, `{"file_path": "file"}`)

@@ -34,6 +34,7 @@ type member struct {
 	sessionID   loop.SessionID
 	model       *model
 	awake       *Agent
+	jobs        *bash.Jobs
 }
 
 func newTeam(options Options) *team {
@@ -50,8 +51,12 @@ func (t *team) openServers(maxOutputBytes int) {
 }
 
 func (t *team) newAgent(name Name, model *model) *Agent {
-	created := &Agent{name: name, team: t, model: model}
-	created.jobs = bash.NewJobs(func(notice string) { created.loop.Notify(notice) }, model.maxOutputBytes)
+	return t.newAgentWith(bash.NewJobs(), name, model)
+}
+
+func (t *team) newAgentWith(jobs *bash.Jobs, name Name, model *model) *Agent {
+	created := &Agent{name: name, team: t, jobs: jobs}
+	created.use(model)
 	return created
 }
 
@@ -74,8 +79,9 @@ func (t *team) sleepIfIdle(finished *Agent) {
 	defer t.mutex.Unlock()
 	member := t.find(finished.name)
 	if member != nil && !t.isClosed && member.awake == finished && !finished.isBusy() {
-		member.awake = nil
-		finished.stop()
+		member.awake, member.jobs = nil, finished.jobs
+		finished.loop.Close()
+		finished.session.Close()
 	}
 }
 

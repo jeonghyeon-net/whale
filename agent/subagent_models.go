@@ -24,7 +24,7 @@ func (s SubagentModels) allows(route Route) bool {
 func (a *Agent) modelFor(ctx context.Context, task subagent.Task) (*model, error) {
 	rules := a.team.options.SubagentModels
 	if task.Model == "" && rules.Default == (Route{}) {
-		return a.model, nil
+		return a.currentModel(), nil
 	}
 	if task.Model == "" {
 		return a.team.openModel(ctx, rules.Default)

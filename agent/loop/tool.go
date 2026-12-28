@@ -3,6 +3,7 @@ package loop
 import (
 	"context"
 	"encoding/json/jsontext"
+	"iter"
 )
 
 type Tool interface {
@@ -15,5 +16,5 @@ type Tool interface {
 
 type FileTool interface {
 	Tool
-	ReadFile(context.Context, jsontext.Value) (mediaType string, data []byte, err error)
+	RunWithFiles(context.Context, jsontext.Value) (text string, files iter.Seq2[string, []byte], err error)
 }

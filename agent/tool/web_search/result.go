@@ -47,18 +47,34 @@ func readJSON(body io.Reader) (*result, error) {
 func readEvents(body io.Reader) (found *result, err error) {
 	lines := bufio.NewScanner(body)
 	lines.Buffer(nil, maxAnswerBytes)
-	for found == nil && err == nil && lines.Scan() {
-		found, err = decodeEvent(lines.Bytes())
+	for hasMore := true; hasMore && found == nil && err == nil; {
+		var event []byte
+		event, hasMore = nextEvent(lines)
+		found, err = decodeEvent(event)
 	}
-	return found, cmp.Or(err, lines.Err())
+	return found, cmp.Or(lines.Err(), err)
 }
 
-func decodeEvent(line []byte) (*result, error) {
+func nextEvent(lines *bufio.Scanner) (event []byte, hasMore bool) {
+	for hasMore = lines.Scan(); hasMore && len(lines.Bytes()) > 0; hasMore = lines.Scan() {
+		event = append(event, dataIn(lines.Bytes())...)
+	}
+	return event, hasMore
+}
+
+func dataIn(line []byte) []byte {
 	data, isData := bytes.CutPrefix(line, []byte("data:"))
 	if !isData {
+		return nil
+	}
+	return data
+}
+
+func decodeEvent(event []byte) (*result, error) {
+	if len(bytes.TrimSpace(event)) == 0 {
 		return nil, nil
 	}
-	return decodeMessage(data)
+	return decodeMessage(event)
 }
 
 type message struct {

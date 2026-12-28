@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+const byteOrderMark = "\ufeff"
+
 type converter struct {
 	scanner
 	writer
@@ -16,7 +18,7 @@ type converter struct {
 func writeMarkdown(target io.Writer, source io.Reader, base *url.URL) (hasText bool) {
 	c := &converter{scanner: {source: source}, writer: {target: target}, base: base}
 	for c.hasMore() && c.err == nil {
-		c.addText(html.UnescapeString(c.takeText()))
+		c.addText(html.UnescapeString(strings.ReplaceAll(c.takeText(), byteOrderMark, "")))
 		c.addTag(c.takeTag())
 	}
 	c.finish()
@@ -43,7 +45,7 @@ func isSkipped(tag tag) bool {
 		"img", "input", "br", "hr", "link", "meta", "source", "track", "wbr", "embed", "area", "base", "col":
 		return false
 	}
-	return tag.isHidden && !isRawText(tag.name)
+	return tag.isHidden && !tag.isShownLater && !isRawText(tag.name)
 }
 
 func (c *converter) openTag(tag tag) {
@@ -61,7 +63,7 @@ func (c *converter) openTag(tag tag) {
 	case "pre":
 		c.startPreformatted()
 	case "ul", "ol":
-		c.startList(tag.name == "ol")
+		c.startList(tag.name == "ol", tag.start)
 	case "li":
 		c.startItem()
 	case "blockquote":

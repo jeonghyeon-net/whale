@@ -141,9 +141,9 @@ func TestSystemPromptHoldsEverything(t *testing.T) {
 	mustWrite(t, filepath.Join(options.Home, ".whale/memory/MEMORY.md"), "- [Port](port.md): the port is 8123")
 	lead := mustStart(t, options)
 	for _, wanted := range []string{"powered by the fake model", options.Directory, "always answer in haiku", "`deploy`: ship it", "the port is 8123"} {
-		expectContains(t, lead.model.setup.System, wanted)
+		expectContains(t, lead.currentModel().setup.System, wanted)
 	}
-	if encoded, err := json.Marshal(lead.model.setup.Tools); err != nil {
+	if encoded, err := json.Marshal(lead.currentModel().setup.Tools); err != nil {
 		t.Errorf("tool definitions are not JSON: %v, %s", err, encoded)
 	}
 }
@@ -268,4 +268,47 @@ func (s *savedGoal) roundsStarted() int {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return s.current.RoundsStarted
+}
+
+func TestASubagentKeepsItsJobsWhileItSleeps(t *testing.T) {
+	var options Options
+	var seen *answers
+	options, seen = testOptions(t, {
+		{"start", use("subagent", `{"description":"d","name":"helper","prompt":"list the job"}`)},
+		{"list the job", use("bash", `{"description":"d","command":"echo kept-output","run_in_background":true}`)},
+		{"again", use("send_message", `{"agent":"helper","message":"show the jobs"}`)},
+		{"show the jobs", use("job_list", `{}`)},
+		{"", sayAbout(lastText)},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "start"})
+	eventually(t, func() bool { return seen.has("helper finished") && countAwake(lead.team) == 0 })
+	lead.Send({Text: "again"})
+	eventually(t, func() bool { return seen.has("[bash] completed") })
+}
+
+func TestInterruptingASubagentStopsItsJobs(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"start", use("subagent", `{"description":"d","name":"helper","prompt":"run the server"}`)},
+		{"run the server", use("bash", `{"description":"d","command":"sleep 100","run_in_background":true}`)},
+		{"stop it", use("interrupt_agent", `{"agent":"helper"}`)},
+		{"", sayAbout(lastText)},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "start"})
+	eventually(t, func() bool { return seen.has("its background jobs still run") })
+	expectContains(t, lead.DescribeAgents(), "helper [waiting for its background jobs]")
+	lead.Send({Text: "stop it"})
+	eventually(t, func() bool { return countAwake(lead.team) == 0 })
+}
+
+func TestAnUnsavedGoalKeepsTheOldFile(t *testing.T) {
+	saved := savedGoal{path: filepath.Join(t.TempDir(), "goal.json")}
+	saved.change(func(one *goal) error { return one.start("first", 0) })
+	os.Mkdir(saved.path+".new", 0o700)
+	if _, err := saved.change(func(one *goal) error { one.Objective = "second"; return nil }); err == nil {
+		t.Fatal("the goal was saved")
+	}
+	content, _ := os.ReadFile(saved.path)
+	expectContains(t, string(content), "first")
 }

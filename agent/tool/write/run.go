@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 )
 
@@ -16,12 +17,23 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 	path := t.resolve(arguments.FilePath)
 	target, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return create(path, *arguments.Content)
+		return create(linkTarget(path), *arguments.Content)
 	}
 	if err != nil {
 		return "", err
 	}
 	return replace(ctx, target, *arguments.Content)
+}
+
+func linkTarget(path string) string {
+	link, err := os.Readlink(path)
+	if err != nil {
+		return path
+	}
+	if filepath.IsAbs(link) {
+		return linkTarget(link)
+	}
+	return linkTarget(filepath.Join(filepath.Dir(path), link))
 }
 
 func create(path, content string) (string, error) {

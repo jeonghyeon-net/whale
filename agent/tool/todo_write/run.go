@@ -39,6 +39,9 @@ func Parse(arguments jsontext.Value) ([]Todo, error) {
 		Todos []Todo `json:"todos"`
 	}
 	err := json.Unmarshal(arguments, &parsed)
+	if err == nil && parsed.Todos == nil {
+		err = errors.New("todos is required")
+	}
 	seen := map[string]bool{}
 	for index, todo := range parsed.Todos {
 		err = errors.Join(err, todo.problem(index, seen[todo.Content]))

@@ -8,8 +8,11 @@ import (
 
 func (a arguments) replaceIn(content string) (edited string, count int, err error) {
 	before, after := a.OldString, *a.NewString
-	if usesCRLF(content) {
+	if usesCRLF(content) || !strings.Contains(content, before) && strings.Contains(content, toCRLF(before)) {
 		before, after = toCRLF(before), toCRLF(after)
+	}
+	if !strings.Contains(content, before) {
+		before, after = a.OldString, *a.NewString
 	}
 	count = strings.Count(content, before)
 	if count == 0 {

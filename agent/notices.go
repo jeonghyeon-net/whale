@@ -33,6 +33,9 @@ func firstMessage(name Name, prompt string) string {
 
 func (a *Agent) finishedNotice(finished loop.TurnFinished) string {
 	notice := fmt.Sprintf("Background subagent %s %s\n", a.name, ending(finished.Err))
+	if a.jobs.AreRunning() {
+		notice = fmt.Sprintf("Background subagent %s ended its turn, but its background jobs still run and wake it when they end; it will report again.\n", a.name)
+	}
 	if finished.Answer == "" {
 		return notice + "It left no closing message."
 	}
@@ -52,7 +55,7 @@ func ending(err error) string {
 }
 
 func (a *Agent) shortened(answer string) string {
-	maxBytes := a.model.maxOutputBytes
+	maxBytes := min(a.currentModel().maxOutputBytes, a.team.lead.currentModel().maxOutputBytes)
 	if len(answer) <= maxBytes {
 		return answer
 	}

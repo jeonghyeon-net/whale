@@ -25,7 +25,7 @@ type chat struct {
 	pickers     []*picker
 	busy        string
 	isLeaving   bool
-	asking      sync.Mutex
+	asking      chan struct{}
 	changed     chan struct{}
 	stopBusy    context.CancelFunc
 	pressed     keyName
@@ -45,7 +45,7 @@ func runChat(ctx context.Context, launch launch) error {
 	defer stopKeyboard()
 	ctx, quit := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGHUP)
 	defer quit()
-	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), quit: quit}
+	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), asking: make(chan struct{}, 1), quit: quit}
 	created.display.output, created.size = os.Stdout, currentSize()
 	created.update(created.start)
 	go created.readKeyboard()

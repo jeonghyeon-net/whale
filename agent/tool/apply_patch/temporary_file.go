@@ -2,8 +2,10 @@ package apply_patch
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 type temporaryFile struct {
@@ -19,6 +21,15 @@ func newTemporaryFile(path string) (*temporaryFile, error) {
 	}
 	named, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
 	return {File: named, path: path, hasName: true}, err
+}
+
+func (t *temporaryFile) imitate(info fs.FileInfo) error {
+	if info == nil {
+		return nil
+	}
+	owner := info.Sys().(*syscall.Stat_t)
+	t.Chown(int(owner.Uid), int(owner.Gid))
+	return t.Chmod(info.Mode())
 }
 
 func (t *temporaryFile) fill(content string) error {

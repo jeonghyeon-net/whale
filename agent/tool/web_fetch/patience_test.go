@@ -32,9 +32,9 @@ func (s *slowServer) Read(space []byte) (int, error) {
 }
 
 func useServer(t *testing.T, server http.RoundTripper) {
-	previous := http.DefaultClient.Transport
-	http.DefaultClient.Transport = server
-	t.Cleanup(func() { http.DefaultClient.Transport = previous })
+	previous := client.Transport
+	client.Transport = server
+	t.Cleanup(func() { client.Transport = previous })
 }
 
 func TestFetchWaitsWhileDataArrives(t *testing.T) {

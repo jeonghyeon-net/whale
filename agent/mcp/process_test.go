@@ -23,7 +23,7 @@ func TestToolListIsSortedAndClean(t *testing.T) {
 	}
 	wantText(t, names, "mcp__fake__cancelled mcp__fake__die mcp__fake__die-after-hang mcp__fake__gather mcp__fake__hang mcp__fake__meta mcp__fake__noise mcp__fake__orphan mcp__fake__progress mcp__fake__text_echo_d90ee6ee57e7 ")
 	wantContains(t, opened.Instructions(1000), "### MCP server: fake\n\nEcho things.\n\n## MCP resource servers")
-	wantText(t, string(opened.find(t, "die").Parameters()), `{"type":"object"}`)
+	wantText(t, string(opened.find(t, "die").Parameters()), `{"type":"object","properties":{}}`)
 	if !opened.find(t, "gather").Parallel() || opened.find(t, "die").Parallel() {
 		t.Fatal("only tools with readOnlyHint may run in parallel")
 	}

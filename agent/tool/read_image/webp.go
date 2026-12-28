@@ -2,17 +2,22 @@ package read_image
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"image"
 )
 
 const webP = "image/webp"
 
-func checkWebP(content []byte) error {
+func checkWebP(content []byte) (image.Point, error) {
 	width, height := webPSize(content)
-	if max(width, height) > longestAcceptedSide {
-		return fmt.Errorf("this WebP image has %d x %d pixels; convert it to a PNG or JPEG of at most %d pixels a side", width, height, longestAcceptedSide)
+	if min(width, height) == 0 || int(binary.LittleEndian.Uint32(content[4:]))+8 > len(content) {
+		return {}, errors.New("this WebP image is damaged or incomplete")
 	}
-	return nil
+	if max(width, height) > longestAcceptedSide {
+		return {}, fmt.Errorf("this WebP image has %d x %d pixels; convert it to a PNG or JPEG of at most %d pixels a side", width, height, longestAcceptedSide)
+	}
+	return image.Pt(width, height), nil
 }
 
 func webPSize(content []byte) (width, height int) {

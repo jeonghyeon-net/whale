@@ -100,8 +100,8 @@ func (c *chat) readImage(read func() ([]byte, error), otherwise func()) {
 		otherwise()
 		return
 	}
-	mediaType, prepared, prepareErr := read_image.Prepare(data)
-	image := session.File{MediaType: session.MediaType(mediaType), Data: prepared}
+	picture, prepareErr := read_image.Prepare(data)
+	image := session.File{MediaType: session.MediaType(picture.MediaType), Data: picture.Content}
 	c.update(func() { c.insertImage(image, errors.Join(err, prepareErr)) })
 }
 

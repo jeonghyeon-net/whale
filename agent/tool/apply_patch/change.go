@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 type change struct {
@@ -34,11 +35,13 @@ func (t Tool) prepare(ctx context.Context, operation *operation) (*change, error
 		prepared.target = t.resolve(operation.moveTo)
 		err = errors.Join(requireMissing(prepared.target), requireFile(prepared.path, !isLink))
 	}
-	if err != nil {
+	if err != nil || prepared.isOnlyMoved() {
 		return prepared, err
 	}
 	return prepared, prepared.open(ctx)
 }
+
+func (c *change) isOnlyMoved() bool { return c.target != "" && len(c.hunks) == 0 }
 
 func requireMissing(path string) error {
 	_, err := os.Lstat(path)
@@ -84,17 +87,37 @@ func (c *change) close() {
 func (c *change) apply() error {
 	switch c.action {
 	case add:
-		return createFile(c.path, c.content.String())
+		return createFile(c.path, c.content.String(), nil)
 	case remove:
 		return os.Remove(c.path)
 	}
-	if err := replaceFile(c.original, c.edited); err != nil || c.target == "" {
+	if c.isOnlyMoved() {
+		return move(c.path, c.target)
+	}
+	if c.target == "" {
+		return replaceFile(c.original, c.edited)
+	}
+	if err := requireUnchanged(c.original.Name(), c.original.info); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(c.target), 0o777); err != nil {
+	if err := createFile(c.target, c.edited, c.original.info); err != nil {
 		return err
 	}
-	return os.Rename(c.original.Name(), c.target)
+	return os.Remove(c.path)
+}
+
+func move(path, target string) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {
+		return err
+	}
+	if err := requireMissing(target); err != nil {
+		return err
+	}
+	err := os.Rename(path, target)
+	if errors.Is(err, syscall.EXDEV) {
+		return fmt.Errorf("%s is on another file system; nothing was moved, use mv in bash", target)
+	}
+	return err
 }
 
 func (c *change) describe() string {

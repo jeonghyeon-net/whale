@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/jeonghyeon-net/whale/agent/tool/read_image"
 )
 
 type callResult struct {
@@ -18,6 +20,7 @@ type callResult struct {
 type contentPart struct {
 	Type      string `json:"type"`
 	Text      string `json:"text"`
+	Data      string `json:"data"`
 	Name      string `json:"name"`
 	URI       string `json:"uri"`
 	MediaType string `json:"mimeType"`
@@ -26,16 +29,18 @@ type contentPart struct {
 		Text      string `json:"text"`
 		MediaType string `json:"mimeType"`
 	} `json:"resource"`
+	picture        read_image.Picture
+	pictureProblem error
 }
 
-func (r callResult) read(toolName string) (string, error) {
+func (r callResult) problem(toolName string) error {
 	if r.Type != "" && r.Type != "complete" {
-		return "", fmt.Errorf("unsupported result type %q: the tool asks for something whale cannot answer", r.Type)
+		return fmt.Errorf("unsupported result type %q: the tool asks for something whale cannot answer", r.Type)
 	}
 	if r.IsError {
-		return "", errors.New(r.text(toolName))
+		return errors.New(r.text(toolName))
 	}
-	return r.text(toolName), nil
+	return nil
 }
 
 func (r callResult) text(toolName string) string {
@@ -56,7 +61,7 @@ func (p contentPart) describe() string {
 	case "text":
 		return p.Text
 	case "image":
-		return "[image unavailable: " + cmp.Or(p.MediaType, "unknown media type") + "]"
+		return p.describeImage()
 	case "audio":
 		return "[audio result unsupported: " + cmp.Or(p.MediaType, "unknown media type") + "]"
 	case "resource_link":

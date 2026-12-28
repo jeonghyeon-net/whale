@@ -47,28 +47,38 @@ func (a *Agent) runTogether(ctx context.Context, calls []session.ToolCall) error
 
 func (a *Agent) runTool(ctx context.Context, call session.ToolCall, warning string) error {
 	a.show(ToolStarted{call})
-	content, err := a.use(ctx, call)
-	a.show(ToolFinished{CallID: call.ID, Result: ToolText(content.Text), Err: err})
+	text, files, err := a.use(ctx, call)
+	a.show(ToolFinished{CallID: call.ID, Result: ToolText(text), Err: err})
 	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {
-		content = {Text: "Error: " + err.Error()}
+		text = "Error: " + err.Error()
 	}
-	content.Text = cmp.Or(content.Text, "(no output)") + warning
-	return a.options.Session.Append(session.ToolResult{CallID: call.ID, Content: {content}})
+	content := append([]session.Content{{Text: cmp.Or(text, "(no output)") + warning}}, files...)
+	return a.options.Session.Append(session.ToolResult{CallID: call.ID, Content: content})
 }
 
-func (a *Agent) use(ctx context.Context, call session.ToolCall) (session.Content, error) {
+func (a *Agent) use(ctx context.Context, call session.ToolCall) (text string, files []session.Content, err error) {
 	tool, found := a.tools[call.Name]
 	if !found {
-		return {}, fmt.Errorf("there is no tool named %q", call.Name)
+		return "", nil, fmt.Errorf("there is no tool named %q", call.Name)
 	}
-	arguments := jsontext.Value(call.Arguments)
-	if reader, readsFiles := tool.(FileTool); readsFiles {
-		mediaType, data, err := reader.ReadFile(ctx, arguments)
-		return {Text: "Read " + mediaType, File: {MediaType: session.MediaType(mediaType), Data: data}}, err
+	arguments := fitArguments(jsontext.Value(call.Arguments), tool.Parameters())
+	withFiles, hasFiles := tool.(FileTool)
+	if !hasFiles {
+		text, err = tool.Run(ctx, arguments)
+		return text, nil, err
 	}
-	text, err := tool.Run(ctx, arguments)
-	return {Text: text}, err
+	text, attached, err := withFiles.RunWithFiles(ctx, arguments)
+	if err != nil {
+		return text, nil, err
+	}
+	for mediaType, data := range attached {
+		files = append(files, {File: {MediaType: session.MediaType(mediaType), Data: data}})
+	}
+	if len(files) > 0 && !a.options.Model.ReadsImages() {
+		return text + "\n[this model cannot read the image]", nil, nil
+	}
+	return text, files, nil
 }

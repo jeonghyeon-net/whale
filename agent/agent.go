@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -15,7 +16,7 @@ type Agent struct {
 	team      *team
 	session   *session.Session
 	sessionID loop.SessionID
-	model     *model
+	model     atomic.Pointer[model]
 	clock     clock
 	loop      *loop.Agent
 	jobs      *bash.Jobs
@@ -27,7 +28,7 @@ func (a *Agent) Send(content ...session.Content) {
 }
 
 func (a *Agent) TakeBack() bool                 { return a.loop.TakeBack() }
-func (a *Agent) ReadsImages() bool              { return a.model.ReadsImages() }
+func (a *Agent) ReadsImages() bool              { return a.currentModel().ReadsImages() }
 func (a *Agent) Interrupt()                     { a.loop.Interrupt() }
 func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
@@ -45,9 +46,9 @@ func (a *Agent) stop() error {
 	return a.session.Close()
 }
 
-func (a *Agent) Route() Route                      { return a.model.route }
-func (a *Agent) ContextTokens() int                { return a.model.ContextTokens() }
-func (a *Agent) Efforts() []loop.Effort            { return a.model.Efforts() }
+func (a *Agent) Route() Route                      { return a.currentModel().route }
+func (a *Agent) ContextTokens() int                { return a.currentModel().ContextTokens() }
+func (a *Agent) Efforts() []loop.Effort            { return a.currentModel().Efforts() }
 func (a *Agent) Compact(ctx context.Context) error { return a.session.Compact(ctx) }
 func (a *Agent) DescribeJobs() string              { return a.jobs.List() }
 func (a *Agent) DescribeAgents() string            { return agents{a}.List() }
@@ -57,11 +58,27 @@ func (a *Agent) ChangeModel(ctx context.Context, route Route) error {
 	if err != nil {
 		return err
 	}
-	return a.loop.ChangeModel(func() (loop.Model, []loop.Tool, error) {
-		a.model = next
-		return next, a.tools(), a.session.ChangeModel(a.sessionOptions(), next.setup)
+	err = a.loop.ChangeModel(func() (loop.Model, []loop.Tool, error) {
+		return next, a.tools(next), a.session.ChangeModel(a.sessionOptions(next), next.setup)
 	})
+	if err != nil {
+		return err
+	}
+	a.use(next)
+	return nil
 }
+
+func (a *Agent) use(next *model) {
+	a.model.Store(next)
+	a.jobs.Serve(listener{a}, next.maxOutputBytes)
+}
+
+func (a *Agent) currentModel() *model { return a.model.Load() }
+
+type listener struct{ agent *Agent }
+
+func (l listener) Hear(notice string) { l.agent.loop.Notify(notice) }
+func (l listener) Rest()              { l.agent.team.sleepIfIdle(l.agent) }
 
 func (a *Agent) Messages() []session.Message { return a.session.Messages() }
 func (a *Agent) AreJobsRunning() bool        { return a.jobs.AreRunning() }
@@ -81,17 +98,16 @@ func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 	a.loop = loop.New({
 		Session:   opened,
 		SessionID: id,
-		Model:     a.model,
-		Tools:     a.tools(),
+		Model:     a.currentModel(),
+		Tools:     a.tools(a.currentModel()),
 		Reminder:  a.clock.remind,
 		Show:      func(event loop.Event) { a.team.show(a, event) },
 	})
 }
 
-func (a *Agent) sessionOptions() session.Options {
-	return {ContextTokens: a.model.ContextTokens(), OutputTokens: a.model.OutputTokens(), Summarize: a.summarize}
-}
-
-func (a *Agent) summarize(ctx context.Context, request session.SummaryRequest) (string, error) {
-	return loop.Summarize(ctx, a.model, a.sessionID, request)
+func (a *Agent) sessionOptions(model *model) session.Options {
+	summarize := func(ctx context.Context, request session.SummaryRequest) (string, error) {
+		return loop.Summarize(ctx, model, a.sessionID, request)
+	}
+	return {ContextTokens: model.ContextTokens(), OutputTokens: model.OutputTokens(), Summarize: summarize}
 }

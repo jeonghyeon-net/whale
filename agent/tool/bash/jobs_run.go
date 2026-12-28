@@ -39,20 +39,24 @@ func (j *Jobs) report(ended *job) {
 	if ended.isActive() || ended.readers > 0 || j.alive.Err() != nil {
 		return
 	}
+	notice := ""
 	if !ended.isKnown {
-		notice := ended.notice(j.maxOutputBytes / noticeShare)
-		j.untold++
-		j.tasks.Go(func() { j.tell(notice) })
+		notice = ended.notice(j.maxOutputBytes / noticeShare)
 	}
+	j.untold++
+	j.tasks.Go(func() { j.tell(j.listener, notice) })
 	ended.isKnown = true
 	ended.output.park()
 }
 
-func (j *Jobs) tell(notice string) {
-	j.notify(notice)
+func (j *Jobs) tell(listener Listener, notice string) {
+	if notice != "" {
+		listener.Hear(notice)
+	}
 	j.lock.Lock()
-	defer j.lock.Unlock()
 	j.untold--
+	j.lock.Unlock()
+	go listener.Rest()
 }
 
 func (j *Jobs) moveToBackground(moved *job) (output string) {

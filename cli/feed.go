@@ -121,6 +121,9 @@ func userLines(text string, columns int) []string {
 }
 
 func (f *feed) showNotice(text string) {
+	if strings.HasPrefix(text, "<system-reminder>") {
+		return
+	}
 	lines := strings.Split(clean(text), "\n")
 	index := slices.IndexFunc(lines, func(line string) bool { return line != "" && !strings.HasPrefix(line, "<") })
 	if index >= 0 {

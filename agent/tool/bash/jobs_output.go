@@ -64,9 +64,3 @@ func (j *Jobs) StopWaiting() {
 	close(j.steered)
 	j.steered = make(chan struct{})
 }
-
-func (j *Jobs) currentSteering() <-chan struct{} {
-	j.lock.Lock()
-	defer j.lock.Unlock()
-	return j.steered
-}
