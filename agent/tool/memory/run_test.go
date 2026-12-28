@@ -107,3 +107,46 @@ func TestMemoryConcurrentSavesKeepEveryIndexLine(t *testing.T) {
 		t.Fatalf("got %d index lines: %q", len(lines), index)
 	}
 }
+
+func TestMemorySameNameWritesStayConsistent(t *testing.T) {
+	tool := Tool{Home: t.TempDir()}
+	var group sync.WaitGroup
+	for i := range 20 {
+		group.Go(func() {
+			data, _ := json.Marshal(map[string]any{
+				"action": "save", "name": "shared", "description": fmt.Sprintf("version %d", i),
+				"type": "project", "content": fmt.Sprintf("content %d", i),
+			})
+			if _, err := tool.Run(t.Context(), jsontext.Value(data)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	group.Wait()
+	file, err := os.ReadFile(filepath.Join(tool.Home, ".whale/memory/shared.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := os.ReadFile(filepath.Join(tool.Home, ".whale/memory/MEMORY.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, _ := json.Marshal(map[string]any{"action": "read", "name": "shared"})
+	read, err := tool.Run(t.Context(), jsontext.Value(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var description string
+	for line := range strings.SplitSeq(string(file), "\n") {
+		if after, ok := strings.CutPrefix(line, "description: "); ok {
+			description = after
+			break
+		}
+	}
+	if description == "" || !strings.Contains(string(index), ": "+description) || !strings.Contains(read, description) {
+		t.Fatalf("inconsistent memory: file=%q index=%q read=%q", file, index, read)
+	}
+	if strings.Count(string(index), "]("+"shared.md)") != 1 {
+		t.Fatalf("index has duplicate entries: %q", index)
+	}
+}

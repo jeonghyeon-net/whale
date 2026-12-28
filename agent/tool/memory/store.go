@@ -156,23 +156,22 @@ func (t Tool) saveEntry(input entry) error {
 	default:
 		return errors.New("type must be user, feedback, project, or reference")
 	}
-	if err := t.prepare(); err != nil {
-		return err
-	}
 	var body strings.Builder
 	fmt.Fprintf(&body, "---\nname: %s\ndescription: %s\ntype: %s\n---\n\n%s\n", input.name, input.description, input.kind, input.content)
-	if err := writeAtomic(path, []byte(body.String())); err != nil {
-		return err
-	}
-	return t.updateIndex(func(lines []string) []string {
-		line := fmt.Sprintf("- [%s](%s.md): %s", input.name, input.name, input.description)
-		for i, existing := range lines {
-			if strings.Contains(existing, "]("+input.name+".md)") {
-				lines[i] = line
-				return lines
-			}
+	return t.withLock(func() error {
+		if err := writeAtomic(path, []byte(body.String())); err != nil {
+			return err
 		}
-		return append(lines, line)
+		return t.updateIndexLocked(func(lines []string) []string {
+			line := fmt.Sprintf("- [%s](%s.md): %s", input.name, input.name, input.description)
+			for i, existing := range lines {
+				if strings.Contains(existing, "]("+input.name+".md)") {
+					lines[i] = line
+					return lines
+				}
+			}
+			return append(lines, line)
+		})
 	})
 }
 
@@ -181,15 +180,20 @@ func (t Tool) deleteEntry(raw string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return t.updateIndex(func(lines []string) []string {
-		return slices.DeleteFunc(lines, func(line string) bool { return strings.Contains(line, "]("+name+".md)") })
+	return t.withLock(func() error {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return t.updateIndexLocked(func(lines []string) []string {
+			return slices.DeleteFunc(lines, func(line string) bool { return strings.Contains(line, "]("+name+".md)") })
+		})
 	})
 }
 
-func (t Tool) updateIndex(edit func([]string) []string) error {
+func (t Tool) withLock(change func() error) error {
+	if err := t.prepare(); err != nil {
+		return err
+	}
 	lock, err := os.OpenFile(filepath.Join(t.folder(), ".lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
@@ -199,6 +203,10 @@ func (t Tool) updateIndex(edit func([]string) []string) error {
 		return err
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	return change()
+}
+
+func (t Tool) updateIndexLocked(edit func([]string) []string) error {
 	indexPath := filepath.Join(t.folder(), "MEMORY.md")
 	data, err := os.ReadFile(indexPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
