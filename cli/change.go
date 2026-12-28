@@ -76,11 +76,11 @@ func (c change) summary() string {
 	added, removed := c.count(addedLine), c.count(removedLine)
 	switch {
 	case removed == 0:
-		return "Added " + countOf(added, "line")
+		return trf("change_added_fmt", countLabel(added, "line"))
 	case added == 0:
-		return "Removed " + countOf(removed, "line")
+		return trf("change_removed_fmt", countLabel(removed, "line"))
 	}
-	return fmt.Sprintf("Added %s, removed %s", countOf(added, "line"), countOf(removed, "line"))
+	return trf("change_both_fmt", countLabel(added, "line"), countLabel(removed, "line"))
 }
 
 func (c change) count(mark mark) int {

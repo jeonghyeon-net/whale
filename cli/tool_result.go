@@ -18,20 +18,20 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 	case "write":
 		r.describeWritten(call)
 	case "read":
-		r.summarize("Read "+countOf(len(numberedLine.FindAllString(result, -1)), "line"), result)
+		r.summarize(trf("result_read_fmt", countLabel(len(numberedLine.FindAllString(result, -1)), "line")), result)
 	case "read_image":
 	case "glob":
-		r.summarize("Found "+countOf(foundLines(result), "file"), result)
+		r.summarize(trf("result_found_files_fmt", countLabel(foundLines(result), "file")), result)
 	case "grep":
-		r.summarize("Found "+countOf(len(matchedLine.FindAllString(result, -1)), "line"), result)
+		r.summarize(trf("result_found_lines_fmt", countLabel(len(matchedLine.FindAllString(result, -1)), "line")), result)
 	case "web_search":
-		r.summarize("Did 1 search"+inTime(took), result)
+		r.summarize(trf("result_search_fmt", inTime(took)), result)
 	case "web_fetch":
-		r.summarize(fmt.Sprintf("Received %.1fKB", float64(len(result))/1000)+inTime(took), result)
+		r.summarize(trf("result_fetched_fmt", float64(len(result))/1000, inTime(took)), result)
 	case "skill":
-		r.summary = []string{"Successfully loaded skill"}
+		r.summary = []string{tr("result_skill")}
 	case "wait_agent":
-		r.title, r.summary = "", []string{"Waited" + inTime(took)}
+		r.title, r.summary = "", []string{trf("result_waited_fmt", inTime(took))}
 	default:
 		r.describeOutput(result)
 	}
@@ -39,12 +39,15 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 
 func (r *toolReport) describeOutput(result string) {
 	if strings.HasPrefix(result, "started ") {
-		r.summary = []string{"Swimming in the background"}
+		r.summary = []string{tr("result_background")}
 		return
 	}
 	if output, code, hasFailed := cutExitCode(result); hasFailed {
 		r.mark, r.painted = red, red
-		result = strings.TrimSpace("Error: Exit code " + code + "\n" + output)
+		result = strings.TrimSpace(trf("result_error_fmt", "Exit code "+code))
+		if output != "" {
+			result += "\n" + output
+		}
 	}
 	r.preview(result)
 }
@@ -69,7 +72,7 @@ const previewedWrittenLines = 10
 
 func (r *toolReport) describeWritten(call session.ToolCall) {
 	lines := splitLines(argumentsOf(call)["content"])
-	r.summary = []string{fmt.Sprintf("Wrote %s to %s", countOf(len(lines), "line"), r.title)}
+	r.summary = []string{trf("result_written_fmt", countLabel(len(lines), "line"), r.title)}
 	for index, line := range lines[:min(len(lines), previewedWrittenLines)] {
 		r.summary = append(r.summary, dim.paint(fmt.Sprintf("%*d ", len(fmt.Sprint(len(lines))), index+1))+" "+strings.Clone(line))
 	}
@@ -88,5 +91,5 @@ func inTime(took time.Duration) string {
 	if took < time.Second {
 		return ""
 	}
-	return " in " + took.Round(time.Second).String()
+	return trf("in_time_fmt", took.Round(time.Second).String())
 }

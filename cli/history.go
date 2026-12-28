@@ -70,6 +70,6 @@ func (c *chat) searchHistory() {
 		return wasKnown
 	})
 	if len(newestFirst) > 0 {
-		c.pick(choosing("Search prompts", newestFirst, c.editor.set))
+		c.pick(choosing(tr("picker_search_prompts"), newestFirst, c.editor.set))
 	}
 }

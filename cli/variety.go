@@ -16,6 +16,19 @@ func placeholdersAt(hour int) []string {
 	}
 }
 
+const placeholderRotate = 15 * time.Second
+
+func placeholderIndex(now time.Time, seed uint64, count int) int {
+	if count <= 0 {
+		return 0
+	}
+	index := (now.UnixNano()/int64(placeholderRotate) + int64(seed%uint64(count))) % int64(count)
+	if index < 0 {
+		index = -index
+	}
+	return int(index)
+}
+
 func randomIntn(n int) int {
 	if n <= 0 {
 		return 0

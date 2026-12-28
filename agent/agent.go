@@ -117,6 +117,9 @@ func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 
 func (a *Agent) sessionOptions(model *model) session.Options {
 	summarize := func(ctx context.Context, request session.SummaryRequest) (string, error) {
+		if request.MaxTokens > maxSummaryMaxTokens {
+			request.MaxTokens = maxSummaryMaxTokens
+		}
 		return loop.Summarize(ctx, model, a.sessionID, request)
 	}
 	return {ContextTokens: model.ContextTokens(), OutputTokens: model.OutputTokens(), Summarize: summarize}

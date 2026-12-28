@@ -22,6 +22,27 @@ type settings struct {
 	Notifications  notificationSettings  `json:"notifications"`
 	Language       string                `json:"language"`
 	Timezone       string                `json:"timezone"`
+	Limits         tokenBudgetSettings   `json:"limits"`
+}
+
+type tokenBudgetSettings struct {
+	ContextTokens int `json:"context_tokens"`
+	OutputTokens  int `json:"output_tokens"`
+}
+
+func (s tokenBudgetSettings) apply() (contextTokens, outputTokens int, err error) {
+	contextTokens = s.ContextTokens
+	if contextTokens <= 0 {
+		contextTokens = agent.DefaultContextTokens
+	}
+	outputTokens = s.OutputTokens
+	if outputTokens <= 0 {
+		outputTokens = agent.DefaultOutputTokens
+	}
+	if outputTokens >= contextTokens {
+		return 0, 0, errors.New("limits.output_tokens must be smaller than limits.context_tokens")
+	}
+	return contextTokens, outputTokens, nil
 }
 
 type notificationSettings struct {
@@ -73,7 +94,14 @@ func (s settings) options(home, directory string) (agent.Options, error) {
 		return {}, err
 	}
 	models, err := s.Subagents.models()
-	return {Home: home, Directory: directory, Providers: providers, SubagentModels: models, SearchServices: s.SearchServices}, err
+	if err != nil {
+		return {}, err
+	}
+	contextTokens, outputTokens, err := s.Limits.apply()
+	if err != nil {
+		return {}, err
+	}
+	return {Home: home, Directory: directory, Providers: providers, SubagentModels: models, SearchServices: s.SearchServices, ContextTokens: contextTokens, OutputTokens: outputTokens}, nil
 }
 
 func (s subagentSettings) models() (models agent.SubagentModels, err error) {

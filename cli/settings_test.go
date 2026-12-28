@@ -47,3 +47,33 @@ func TestTheLastModelIsUsedAgain(t *testing.T) {
 	read, err = readLaunch(home, "/work", []string{"-m", "ollama/b"})
 	want(t, read.options.Route.String(), "ollama/b")
 }
+
+func TestTokenBudgetsDefaultAndOverride(t *testing.T) {
+	home := homeWith(t, `{}`)
+	read, err := readLaunch(home, "/work", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.options.ContextTokens != 200_000 || read.options.OutputTokens != 32_768 {
+		t.Fatalf("default budgets = %d/%d", read.options.ContextTokens, read.options.OutputTokens)
+	}
+	custom := homeWith(t, `{"limits":{"context_tokens":100000,"output_tokens":8192}}`)
+	read, err = readLaunch(custom, "/work", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.options.ContextTokens != 100_000 || read.options.OutputTokens != 8192 {
+		t.Fatalf("configured budgets = %d/%d", read.options.ContextTokens, read.options.OutputTokens)
+	}
+	read, err = readLaunch(home, "/work", []string{"--context-tokens", "300000", "--output-tokens", "16000"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.options.ContextTokens != 300_000 || read.options.OutputTokens != 16_000 {
+		t.Fatalf("flagged budgets = %d/%d", read.options.ContextTokens, read.options.OutputTokens)
+	}
+	bad := homeWith(t, `{"limits":{"context_tokens":8000,"output_tokens":8192}}`)
+	if _, err := readLaunch(bad, "/work", nil); err == nil {
+		t.Fatal("output budget >= context budget was accepted")
+	}
+}

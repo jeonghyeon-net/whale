@@ -23,6 +23,8 @@ type Options struct {
 	User           ask_user_question.User
 	Show           func(Name, loop.Event)
 	Location       *time.Location
+	ContextTokens  int
+	OutputTokens   int
 }
 
 const restartNotice = `<system-reminder>

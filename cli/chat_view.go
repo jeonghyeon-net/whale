@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,7 +58,7 @@ func (c *chat) addInput(view *block, columns, rows int) {
 		typed.lines[0] = dim.paint(cut(c.placeholder(), inner))
 	}
 	card := block{row: 1 + typed.row, column: 4 + typed.column}
-	card.add(cardTop(columns, "whale"))
+	card.add(cardTop(columns, tr("app_name")))
 	for index, line := range typed.lines {
 		lead := "  "
 		if index == 0 {
@@ -107,13 +106,9 @@ func (c *chat) placeholder() string {
 	now := nowLocal()
 	choices := placeholdersAt(now.Hour())
 	if len(choices) == 0 {
-		return "? shortcuts"
+		return tr("placeholder")
 	}
-	index := (now.Unix()/45 + int64(c.seed%uint64(len(choices)))) % int64(len(choices))
-	if index < 0 {
-		index = -index
-	}
-	return choices[index]
+	return choices[placeholderIndex(now, c.seed, len(choices))]
 }
 
 func (c *chat) status(columns int) []string {
@@ -196,7 +191,7 @@ func (c *chat) addStartup(view *block, columns int) {
 	}
 	body := cut("  "+status, columns-4)
 	card := block{row: 1, column: 4}
-	card.add(cardTop(columns, "whale"))
+	card.add(cardTop(columns, tr("app_name")))
 	card.add(rule.paint("│ ") + padded(body, columns-4) + rule.paint(" │"))
 	card.add(cardBottom(columns, ""))
 	view.addWithCursor(card)
@@ -217,7 +212,7 @@ func (c *chat) footer() string {
 		return directory
 	}
 	used := c.feed.tokens
-	parts := []string{c.lead.Route().String(), fmt.Sprintf("ctx %s/%s", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
+	parts := []string{c.lead.Route().String(), trf("footer_ctx_fmt", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
 	if c.lead.AreJobsRunning() {
 		parts = append(parts, tr("footer_jobs"))
 	}

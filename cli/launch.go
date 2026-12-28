@@ -34,13 +34,21 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 	isContinued := flags.Bool("c", false, "continue the last session of this directory")
 	language := flags.String("lang", "", "language: en, ko, ja, zh-Hans, zh-Hant")
 	timezone := flags.String("tz", "", "timezone name, for example Asia/Seoul")
+	contextTokens := flags.Int("context-tokens", 0, "context token budget (capped by model support)")
+	outputTokens := flags.Int("output-tokens", 0, "maximum output tokens per reply (capped by model support)")
 	flags.Usage = func() {
-		os.Stderr.WriteString("whale [-m provider/model] [-e effort] [-c] [-lang code] [-tz zone] [message]\nwhale models | usage | login <provider> <account>\n\n")
+		os.Stderr.WriteString("whale [-m provider/model] [-e effort] [-c] [-lang code] [-tz zone] [--context-tokens N] [--output-tokens N] [message]\nwhale models | usage | login <provider> <account>\n\n")
 		flags.PrintDefaults()
 	}
 	flags.Parse(arguments)
 	if err := configureLocale(cmp.Or(*language, os.Getenv("WHALE_LANG"), saved.Language), cmp.Or(*timezone, os.Getenv("WHALE_TZ"), saved.Timezone)); err != nil {
 		return {}, err
+	}
+	if *contextTokens > 0 {
+		saved.Limits.ContextTokens = *contextTokens
+	}
+	if *outputTokens > 0 {
+		saved.Limits.OutputTokens = *outputTokens
 	}
 	options, err := saved.options(home, directory)
 	options.Location = currentLocation()

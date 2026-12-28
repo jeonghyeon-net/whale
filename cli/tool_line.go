@@ -59,9 +59,9 @@ func shownRange(offset, limit string) string {
 	count, _ := strconv.Atoi(limit)
 	switch {
 	case count > 0:
-		return fmt.Sprintf(" · lines %d-%d", max(first, 1), max(first, 1)+count-1)
+		return trf("range_lines_fmt", max(first, 1), max(first, 1)+count-1)
 	case first > 1:
-		return fmt.Sprintf(" · from line %d", first)
+		return trf("range_from_fmt", first)
 	}
 	return ""
 }
@@ -94,6 +94,9 @@ var toolTitles = map[session.ToolName]string{
 }
 
 func toolTitle(name session.ToolName) string {
+	if title := tr("tool_" + string(name)); title != "tool_"+string(name) {
+		return title
+	}
 	if title := toolTitles[name]; title != "" {
 		return title
 	}

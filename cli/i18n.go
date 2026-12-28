@@ -110,6 +110,19 @@ func trLines(key string) []string {
 
 func mascot() string { return tr("mascot") }
 
+func countLabel(count int, unit string) string {
+	if activeLanguage == "en" {
+		return countOf(count, unit)
+	}
+	key := "count_" + unit
+	if count == 1 {
+		key += "_one"
+	} else {
+		key += "_many"
+	}
+	return trf(key, count)
+}
+
 func formatSessionTime(when time.Time) string {
 	return when.In(currentLocation()).Format("01-02 15:04")
 }

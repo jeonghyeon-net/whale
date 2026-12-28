@@ -37,7 +37,7 @@ var enLocale = map[string]string{
 	"notif_finished_fmt":   "Finished in %s",
 	"notif_finished_quick": "Finished",
 	"notif_help_fmt":       "Needs help: %s",
-	"placeholder_queued":   "↑ edit queue · ctrl+enter steer now · ? shortcuts",
+	"placeholder_queued":   "↑ edit queue · ctrl+enter steer now",
 	"help_skill":           "/<skill>  use a skill",
 	"picker_session":       "Session",
 	"active_moments": `
@@ -107,23 +107,23 @@ is declaring standby mode before starting
 is charging her compute with white rice
 `,
 	"placeholder_day": `
-Tell Whale-chan · ? shortcuts
-Talk to Whale-chan · ? shortcuts
-Whale-chan is listening · ? shortcuts
-Say something to Whale-chan · ? shortcuts
-Whisper to Whale-chan · ? shortcuts
-Whale-chan is all ears · ? shortcuts
+Tell Whale-chan
+Talk to Whale-chan
+Whale-chan is listening
+Say something to Whale-chan
+Whisper to Whale-chan
+Whale-chan is all ears
 `,
 	"placeholder_night": `
-Whale-chan is up late with you · ? shortcuts
-Midnight snack? Talk to Whale-chan · ? shortcuts
-Don't tell anyone we're still awake · ? shortcuts
-One more rice ball before bed? · ? shortcuts
+Whale-chan is up late with you
+Midnight snack? Talk to Whale-chan
+Don't tell anyone we're still awake
+One more rice ball before bed?
 `,
 	"placeholder_morning": `
-Morning, Whale-chan is still sleepy · ? shortcuts
-Breakfast first, then tell Whale-chan · ? shortcuts
-Whale-chan is pretending to be awake · ? shortcuts
+Morning, Whale-chan is still sleepy
+Breakfast first, then tell Whale-chan
+Whale-chan is pretending to be awake
 `,
 	"running_phrases": `
 Nibbling through it
@@ -204,10 +204,10 @@ standby mode unlocked
 
 var koLocale = map[string]string{
 	"mascot":               "딥식쟝",
-	"active_fmt":           "딥식쟝은 %s…",
-	"startup_fmt":          "딥식쟝은 %s…",
-	"progress_suffix":      "중단: esc",
-	"wait_helpers":         "딥식쟝은 도우미들을 기다리는 중…",
+	"active_fmt":           "딥식쟝이 %s…",
+	"startup_fmt":          "딥식쟝이 %s…",
+	"progress_suffix":      "esc로 중단",
+	"wait_helpers":         "딥식쟝이 도우미들을 기다리는 중…",
 	"busy_starting":        "딥식쟝이 눈을 비비며 깨어나는 중",
 	"busy_signing_in":      "딥식쟝이 신분증을 보여주는 중",
 	"busy_summarizing":     "딥식쟝이 몰래 일기를 쓰는 중",
@@ -217,106 +217,104 @@ var koLocale = map[string]string{
 	"busy_copying":         "딥식쟝이 받아 적는 중",
 	"busy_asking":          "딥식쟝이 여기저기 물어보는 중",
 	"busy_default_fmt":     "딥식쟝은 %s 중",
-	"footer_leaving":       "한 번 더 Ctrl-C를 누르면 종료",
-	"footer_showing":       "전체 출력 표시 중 · ctrl+o로 전환",
+	"footer_leaving":       "한 번 더 Ctrl-C 누르면 종료",
+	"footer_showing":       "전체 출력 보는 중 · ctrl+o로 전환",
 	"footer_jobs":          "백그라운드 작업 중",
 	"footer_goal":          "목표 진행 중",
-	"feed_interrupted":     "중단됨 · 딥식쟝은 이제 뭘 하면 될까요?",
-	"feed_retry_fmt":       "딥식쟝이 %s 후 다시 시도합니다: %v",
-	"stopped_it":           "딥식쟝이 멈췄어요",
+	"feed_interrupted":     "중단됨 · 딥식쟝은 이제 뭘 할까요?",
+	"feed_retry_fmt":       "딥식쟝이 %s 뒤에 다시 시도할게요: %v",
+	"stopped_it":           "딥식쟝이 멈추게 했어요",
 	"stopped":              "딥식쟝이 멈췄어요.",
 	"finish_fmt":           "✻ 딥식쟝이 %s 만에 끝냈어요",
 	"notif_finished_fmt":   "%s 만에 끝냈어요",
-	"notif_finished_quick": "끝냈어요",
-	"notif_help_fmt":       "도움이 필요해요: %s",
-	"placeholder_queued":   "↑ 대기열 편집 · ctrl+enter로 바로 스티어링 · ? 단축키",
-	"help_skill":           "/<skill>  스킬 사용",
+	"notif_finished_quick": "다 끝냈어요",
+	"notif_help_fmt":       "도와줘야 해요: %s",
+	"placeholder_queued":   "↑ 대기열 편집 · ctrl+enter로 바로 스티어링",
+	"help_skill":           "/<skill>  스킬 사용하기",
 	"picker_session":       "세션",
-	"active_moments": `
-쌀밥 먹는 중
-꼬리 흔드는 중
+	"active_moments": `쌀밥을 먹는 중
+꼬리를 흔드는 중
 생각하는 척하는 중
-쌀알 세는 중
-밥그릇에 숨는 중
-일 피하는 중
+쌀알을 세는 중
+밥그릇에 숨어 있는 중
+일을 피하는 중
 잠깐 졸고 있는 중
-주먹밥 냠냠하는 중
+주먹밥을 냠냠 먹는 중
 둥둥 떠다니는 중
-볼록 내밀고 있는 중
-지느러미 귀 씰룩거리는 중
-간식 궁리 중
-밥 달라고 조르는 중
-점심 상상 중
-최선 다하는 중
-앞치마 정리 중
-메이드 인사 연습 중
-밥솥 지키는 중
-졸린 척 아닌 척하는 중
-꼬리에게 속삭이는 중
-쌀밥 추가 협상 중
-머리띠 고치는 중
-프로답게 농땡이 치는 중
+볼록 내미는 중
+지느러미 귀를 씰룩거리는 중
+간식을 궁리하는 중
+밥을 달라고 보채는 중
+점심을 상상하는 중
+최선을 다하는 중
+앞치마를 매만지는 중
+메이드 인사를 연습하는 중
+밥솥을 지키는 중
+안 졸린 척하는 중
+꼬리에게 비밀을 이야기하는 중
+쌀밥 한 그릇 더 달라고 협상하는 중
+머리띠를 고쳐 매는 중
+프로답게 농땡이를 피우는 중
 빙글빙글 헤엄치는 중
-저녁 메뉴 고민 중
+저녁 메뉴를 고민하는 중
 귀엽게 미루는 중
-일부러 꼬리 흔드는 중
-졸면서 최선 다하는 중
-간식 서랍 확인 중
-귀찮은 집안일 피하는 중
-쌀밥으로 연산력 충전 중
-서버 바쁜 척하는 중
-대기 모드 선언 중
-쌀밥 화폐 세는 중
-시작 직전 상태 선언 중
-삭제한 코드를 저장 절약이라 우기는 중
-배부르게 딥씽킹 중
-예정대로 츤데레 중
+일부러 꼬리를 흔드는 중
+졸면서도 최선을 다하는 중
+간식 서랍을 뒤지는 중
+귀찮은 집안일을 피하는 중
+쌀밥으로 연산력을 충전하는 중
+서버가 바쁜 척하는 중
+대기 모드를 선언하는 중
+쌀밥 화폐를 세는 중
+시작 직전 상태를 선언하는 중
+삭제한 코드를 저장 공간 절약이라고 우기는 중
+배부르게 딥씽킹하는 중
+예정대로 츤데레 짓는 중
 `,
-	"startup_moments": `
-아직 반쯤 잠든 상태
-슬리퍼 찾는 중
-밥 데우는 중
-꼬리 스트레칭 중
-메이드 머리띠 고치는 중
+	"startup_moments": `아직 꿈나라에 있는 중
+슬리퍼를 찾는 중
+밥을 데우는 중
+꼬리를 스트레칭하는 중
+메이드 머리띠를 고치는 중
 겨우 일어나는 중
-베개 끌어안고 있는 중
-아침 냄새 맡는 중
-부스스한 머리 빗는 중
-인사 예절 연습 중
-짝짝이 양말 찾는 중
+베개를 끌어안고 늘어지는 중
+아침 냄새를 맡는 중
+부스스한 머리를 빗는 중
+인사 예절을 연습하는 중
+양말 한 짝을 찾는 중
 또 졸고 있는 중
-밥솥 확인 중
-앞치마 털는 중
-꼬리에게 아침 인사 중
-해야 할 일 떠올리는 중
-알람 시계와 협상 중
+밥솥을 확인하는 중
+앞치마를 터는 중
+꼬리에게 아침 인사를 하는 중
+오늘 할 일을 떠올리는 중
+알람 시계와 협상하는 중
 일찍 일어난 척하는 중
-메이드 표정 만드는 중
-오늘 간식 정하는 중
-시작 전에 대기 모드 선언 중
-쌀밥으로 연산력 충전 중
+메이드 표정을 만드는 중
+오늘 간식을 정하는 중
+시작 전에 대기 모드를 선언하는 중
+쌀밥으로 연산력을 충전하는 중
 `,
-	"placeholder_day": `
-딥식쟝에게 말 걸기 · ? 단축키
-딥식쟝과 이야기하기 · ? 단축키
-딥식쟝이 듣고 있어요 · ? 단축키
-딥식쟝에게 뭐든 말해 보기 · ? 단축키
-딥식쟝에게 속삭이기 · ? 단축키
-딥식쟝이 귀 기울이는 중 · ? 단축키
+	"placeholder_day": `딥식쟝에게 말 걸어 보세요
+딥식쟝에게 뭐든 물어보세요
+딥식쟝에게 하고 싶은 말을 적어 보세요
+딥식쟝에게 부탁할 일이 있나요?
+딥식쟝과 이야기해 보세요
+딥식쟝에게 메시지를 남겨 보세요
+오늘은 뭘 도와드릴까요?
+딥식쟝에게 물어볼 게 있나요?
 `,
-	"placeholder_night": `
-딥식쟝도 같이 깨어 있어요 · ? 단축키
-야식 생각나나요? 딥식쟝에게 말 걸기 · ? 단축키
-우리 아직 안 잤다는 건 비밀로 해요 · ? 단축키
-자기 전에 주먹밥 하나 더? · ? 단축키
+	"placeholder_night": `딥식쟝도 아직 안 잤어요
+야식 땡기는데 딥식쟝에게 말 걸어 보세요
+늦은 밤에도 딥식쟝은 깨어 있어요
+자기 전에 딥식쟝에게 할 말 있나요?
+우리 아직 안 잔 건 비밀이에요
 `,
-	"placeholder_morning": `
-좋은 아침, 딥식쟝은 아직 졸려요 · ? 단축키
-아침밥 먼저 먹고 딥식쟝에게 말 걸기 · ? 단축키
-딥식쟝이 깨어 있는 척하는 중 · ? 단축키
+	"placeholder_morning": `좋은 아침이에요, 딥식쟝에게 말 걸어 보세요
+아침 먹으면서 딥식쟝에게 물어보세요
+딥식쟝은 아직 졸려 보여요
+오늘 일정, 딥식쟝과 같이 정해 볼까요?
 `,
-	"running_phrases": `
-꼬물꼬물 처리 중
+	"running_phrases": `꼬물꼬물 처리 중
 딥식쟝이 콕콕 건드리는 중
 간식 먹으며 일하는 중
 딥식쟝이 맡아서 하는 중
@@ -324,72 +322,68 @@ var koLocale = map[string]string{
 만지작거리는 중
 딥식쟝이 살금살금 엿보는 중
 `,
-	"subagent_thoughts": `
-골똘히 생각 중…
+	"subagent_thoughts": `골똘히 생각 중…
 이리저리 따져보는 중…
 꿍꿍이 그리는 중…
 쌀밥 먹으며 생각 중…
 아이디어 냠냠 중…
 천장 멍하니 보는 중…
 `,
-	"finish_flavors": `
-쌀밥 한 공기 획득
-꼬리 신남
-간식 당김
+	"finish_flavors": `쌀밥 한 공기 획득
+꼬리 신나서 흔들흔들
+간식 생각남
 아직 안 잤음
 주먹밥 하나 더 가까워짐
-칭찬해 주면 좋겠음
-다시 누움
-수상할 정도로 빠름
-잔 횟수 0회
-최선 다했음
+칭찬해 주면 기쁠 듯
+다시 누워서 뒹굴뒹굴
+수상하게 빨리 끝냄
+몰래 잔 횟수 0회
+나름 최선 다함
 대기 모드 해제
 `,
-	"notif_flavors": `
-쌀밥 획득
-꼬리 신남
-간식 시간?
-칭찬해 줘
+	"notif_flavors": `쌀밥 한 공기 획득
+꼬리 흔들흔들
+간식 먹을 시간?
+칭찬해 주세요
 대기 모드 해제
 `,
-	"key_help": `
-  ! 명령         셸 명령을 실행하고 모델에게 보여주기
-  / 명령         명령이나 스킬 실행
-  @ 경로         파일·폴더 참조, 파일·이미지 붙여넣기
+	"key_help": `  ! 명령         셸 명령을 실행해 모델에게 보여주기
+  / 명령         명령이나 스킬 실행하기
+  @ 경로         파일·폴더 참조, 파일·이미지 끌어다 놓기
   ctrl+v         클립보드의 이미지·텍스트 붙여넣기
   enter          전송; 딥식쟝이 작업 중이면 현재 턴에 합류
-  ctrl+enter     입력을 바로 전송하고 즉시 스티어링
+  ctrl+enter     입력한 내용을 바로 보내고 즉시 스티어링
   alt+enter      줄바꿈
   esc            중단; 대기 메시지는 다음 턴으로, 두 번 누르면 입력 비움
-  up, down       이전 프롬프트; 위로 누르면 아직 대기 중인 메시지 가져오기
+  up, down       이전 프롬프트; 입력이 비었을 때 위로 누르면 대기 메시지 되가져오기
   ctrl+r         이전 프롬프트 검색
   ctrl+o         툴 출력 전체 보기/숨기기
   ctrl+t         할 일 목록 보기/숨기기
   ctrl+l         화면 다시 그리기
-  ctrl+c         입력 비움, 중단, 두 번 누르면 종료
+  ctrl+c         입력 비우기, 중단, 두 번 누르면 종료
   ?              단축키 도움말 보기/숨기기
 `,
 	"cmd_model":   "모델 선택 또는 이름 지정: /model provider/model",
-	"cmd_effort":  "모델이 생각할 양 선택",
+	"cmd_effort":  "모델이 생각할 분량 고르기",
 	"cmd_login":   "로그인 또는 API 키 추가",
-	"cmd_goal":    "목표 달성까지 계속 작업: /goal <목표>, edit, pause, resume, clear",
+	"cmd_goal":    "목표 달성할 때까지 계속 작업: /goal <목표>, edit, pause, resume, clear",
 	"cmd_compact": "지금 대화 요약하기",
 	"cmd_fork":    "이 대화를 새 세션으로 복사: /fork [작업]",
 	"cmd_forks":   "실행 중인 포크 세션 보기/취소: /forks, /forks cancel <세션>",
-	"cmd_clear":   "새 세션 시작",
-	"cmd_new":     "새 세션 시작",
+	"cmd_clear":   "새 세션 시작하기",
+	"cmd_new":     "새 세션 시작하기",
 	"cmd_resume":  "이 디렉터리의 이전 세션으로 돌아가기",
-	"cmd_clean":   "모든 디렉터리의 오래된 세션 정리, 전체 최신 N개 유지(기본 50): /clean [N|here]",
+	"cmd_clean":   "모든 디렉터리의 오래된 세션을 정리해 전체에서 최신 N개만 유지(기본 50): /clean [N|here]",
 	"cmd_jobs":    "백그라운드 작업 보기",
 	"cmd_agents":  "서브에이전트 보기",
 	"cmd_usage":   "계정별 남은 사용량 보기",
 	"cmd_skills":  "스킬과 위치 보기",
 	"cmd_mcp":     "MCP 서버 보기",
 	"cmd_init":    "이 프로젝트용 AGENTS.md 작성",
-	"cmd_copy":    "마지막 답변 복사",
+	"cmd_copy":    "마지막 답변 복사하기",
 	"cmd_help":    "명령과 단축키 보기",
-	"cmd_exit":    "whale 종료",
-	"cmd_quit":    "whale 종료",
+	"cmd_exit":    "딥식쟝 종료",
+	"cmd_quit":    "딥식쟝 종료",
 }
 
 var jaLocale = map[string]string{
@@ -419,7 +413,7 @@ var jaLocale = map[string]string{
 	"notif_finished_fmt":   "%sで完了",
 	"notif_finished_quick": "完了",
 	"notif_help_fmt":       "助けてほしいよ: %s",
-	"placeholder_queued":   "↑ 待機列を編集 · ctrl+enter で即ステアリング · ? ショートカット",
+	"placeholder_queued":   "↑ 待機列を編集 · ctrl+enter で即ステアリング",
 	"help_skill":           "/<skill>  スキルを使う",
 	"picker_session":       "セッション",
 	"active_moments": `
@@ -487,23 +481,23 @@ var jaLocale = map[string]string{
 白米で計算資源をチャージ中
 `,
 	"placeholder_day": `
-ホエールチャンに話しかける · ? ショートカット
-ホエールチャンとおしゃべり · ? ショートカット
-ホエールチャンは聞いてるよ · ? ショートカット
-ホエールチャンに何か言ってみる · ? ショートカット
-ホエールチャンにささやく · ? ショートカット
-ホエールチャンは耳を澄ましてる · ? ショートカット
+ホエールチャンに話しかける
+ホエールチャンとおしゃべり
+ホエールチャンは聞いてるよ
+ホエールチャンに何か言ってみる
+ホエールチャンにささやく
+ホエールチャンは耳を澄ましてる
 `,
 	"placeholder_night": `
-ホエールチャンも一緒に夜更かし中 · ? ショートカット
-夜食でもどう？ホエールチャンに話しかける · ? ショートカット
-まだ起きてるのは内緒だよ · ? ショートカット
-寝る前にもう一個おにぎり？ · ? ショートカット
+ホエールチャンも一緒に夜更かし中
+夜食でもどう？ホエールチャンに話しかける
+まだ起きてるのは内緒だよ
+寝る前にもう一個おにぎり？
 `,
 	"placeholder_morning": `
-おはよう、ホエールチャンはまだ眠いよ · ? ショートカット
-朝ごはんのあとにホエールチャンへ · ? ショートカット
-ホエールチャンは起きてるふり中 · ? ショートカット
+おはよう、ホエールチャンはまだ眠いよ
+朝ごはんのあとにホエールチャンへ
+ホエールチャンは起きてるふり中
 `,
 	"running_phrases": `
 もぐもぐ処理中
@@ -609,7 +603,7 @@ var zhHansLocale = map[string]string{
 	"notif_finished_fmt":   "用 %s 完成",
 	"notif_finished_quick": "完成啦",
 	"notif_help_fmt":       "需要帮忙：%s",
-	"placeholder_queued":   "↑ 编辑队列 · ctrl+enter 立即转向 · ? 快捷键",
+	"placeholder_queued":   "↑ 编辑队列 · ctrl+enter 立即转向",
 	"help_skill":           "/<skill>  使用技能",
 	"picker_session":       "会话",
 	"active_moments": `
@@ -677,23 +671,23 @@ var zhHansLocale = map[string]string{
 用白米饭给算力充电
 `,
 	"placeholder_day": `
-对鲸鱼娘说点什么 · ? 快捷键
-和鲸鱼娘聊聊天 · ? 快捷键
-鲸鱼娘在听哦 · ? 快捷键
-有什么想告诉鲸鱼娘 · ? 快捷键
-悄悄对鲸鱼娘说 · ? 快捷键
-鲸鱼娘竖起耳朵了 · ? 快捷键
+对鲸鱼娘说点什么
+和鲸鱼娘聊聊天
+鲸鱼娘在听哦
+有什么想告诉鲸鱼娘
+悄悄对鲸鱼娘说
+鲸鱼娘竖起耳朵了
 `,
 	"placeholder_night": `
-鲸鱼娘也陪你熬夜 · ? 快捷键
-想吃夜宵？跟鲸鱼娘说 · ? 快捷键
-别告诉别人我们还没睡 · ? 快捷键
-睡前再来一个饭团？ · ? 快捷键
+鲸鱼娘也陪你熬夜
+想吃夜宵？跟鲸鱼娘说
+别告诉别人我们还没睡
+睡前再来一个饭团？
 `,
 	"placeholder_morning": `
-早上好，鲸鱼娘还困着 · ? 快捷键
-先吃早饭再找鲸鱼娘 · ? 快捷键
-鲸鱼娘正在假装清醒 · ? 快捷键
+早上好，鲸鱼娘还困着
+先吃早饭再找鲸鱼娘
+鲸鱼娘正在假装清醒
 `,
 	"running_phrases": `
 正在吧唧吧唧处理
@@ -799,7 +793,7 @@ var zhHantLocale = map[string]string{
 	"notif_finished_fmt":   "用 %s 完成",
 	"notif_finished_quick": "完成啦",
 	"notif_help_fmt":       "需要幫忙：%s",
-	"placeholder_queued":   "↑ 編輯佇列 · ctrl+enter 立即轉向 · ? 快捷鍵",
+	"placeholder_queued":   "↑ 編輯佇列 · ctrl+enter 立即轉向",
 	"help_skill":           "/<skill>  使用技能",
 	"picker_session":       "工作階段",
 	"active_moments": `
@@ -867,23 +861,23 @@ var zhHantLocale = map[string]string{
 用白米飯給算力充電
 `,
 	"placeholder_day": `
-對鯨魚娘說點什麼 · ? 快捷鍵
-和鯨魚娘聊聊天 · ? 快捷鍵
-鯨魚娘在聽喔 · ? 快捷鍵
-有什麼想告訴鯨魚娘 · ? 快捷鍵
-悄悄對鯨魚娘說 · ? 快捷鍵
-鯨魚娘豎起耳朵了 · ? 快捷鍵
+對鯨魚娘說點什麼
+和鯨魚娘聊聊天
+鯨魚娘在聽喔
+有什麼想告訴鯨魚娘
+悄悄對鯨魚娘說
+鯨魚娘豎起耳朵了
 `,
 	"placeholder_night": `
-鯨魚娘也陪你熬夜 · ? 快捷鍵
-想吃宵夜？跟鯨魚娘說 · ? 快捷鍵
-別告訴別人我們還沒睡 · ? 快捷鍵
-睡前再來一個飯糰？ · ? 快捷鍵
+鯨魚娘也陪你熬夜
+想吃宵夜？跟鯨魚娘說
+別告訴別人我們還沒睡
+睡前再來一個飯糰？
 `,
 	"placeholder_morning": `
-早安，鯨魚娘還睏著 · ? 快捷鍵
-先吃早餐再找鯨魚娘 · ? 快捷鍵
-鯨魚娘正在假裝清醒 · ? 快捷鍵
+早安，鯨魚娘還睏著
+先吃早餐再找鯨魚娘
+鯨魚娘正在假裝清醒
 `,
 	"running_phrases": `
 正在吧唧吧唧處理

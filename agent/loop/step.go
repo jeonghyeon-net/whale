@@ -46,7 +46,7 @@ func (a *Agent) askOnce(ctx context.Context) (Reply, error) {
 	if err != nil {
 		return {}, err
 	}
-	request := Request{SessionID: a.options.SessionID, Context: conversation, Show: a.showDelta}
+	request := Request{SessionID: a.options.SessionID, Context: conversation, MaxTokens: a.options.Model.OutputTokens(), Show: a.showDelta}
 	return replyWithRetries(ctx, a.options.Model, request, func(retry Retrying) { a.show(retry) })
 }
 

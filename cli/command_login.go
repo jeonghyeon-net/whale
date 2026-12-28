@@ -37,7 +37,7 @@ func (c *chat) completeLogin(ctx context.Context, asked login) (login, error) {
 		return asked, err
 	}
 	if asked.account == "" {
-		answer, problem := c.wait(ctx, &picker{title: "Name for this account", choices: {{label: "main"}}, takesText: true})
+		answer, problem := c.wait(ctx, &picker{title: tr("picker_account_name"), choices: {{label: "main"}}, takesText: true})
 		asked.account, err = loop.AccountName(cmp.Or(answer.text, "main")), problem
 	}
 	return asked, err
@@ -49,7 +49,7 @@ func (c *chat) askProvider(ctx context.Context) (loop.ProviderName, error) {
 	for _, name := range names {
 		choices = append(choices, {label: string(name)})
 	}
-	answer, err := c.wait(ctx, &picker{title: "Provider", choices: choices})
+	answer, err := c.wait(ctx, &picker{title: tr("picker_provider"), choices: choices})
 	if err != nil {
 		return "", err
 	}
@@ -57,7 +57,7 @@ func (c *chat) askProvider(ctx context.Context) (loop.ProviderName, error) {
 }
 
 func (c *chat) askKey(ctx context.Context, provider loop.ProviderName) (string, error) {
-	answer, err := c.wait(ctx, &picker{title: "API key of " + string(provider), takesText: true, isSecret: true})
+	answer, err := c.wait(ctx, &picker{title: trf("picker_api_key_fmt", provider), takesText: true, isSecret: true})
 	return answer.text, err
 }
 
@@ -78,7 +78,7 @@ func (c *chat) waitForPaste(ctx context.Context, stop context.CancelFunc, pasted
 		return
 	}
 	defer isWaiting.Store(false)
-	answer, err := c.wait(ctx, &picker{title: "Sign in on the page in your browser.\nIf it cannot come back here, paste the address it ends on.", takesText: true})
+	answer, err := c.wait(ctx, &picker{title: tr("sign_in_page_title"), takesText: true})
 	if err != nil {
 		stop()
 		return

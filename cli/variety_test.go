@@ -42,39 +42,43 @@ func TestFinishLineKeepsDurationAndFlavor(t *testing.T) {
 	}
 }
 
-func TestPlaceholderAlwaysKeepsShortcutHint(t *testing.T) {
-	c := &chat{feed: newFeed(".")}
-	if got := c.placeholder(); !strings.Contains(got, "? shortcuts") {
-		t.Fatalf("got %q", got)
+func TestPlaceholderRotatesNaturalChoices(t *testing.T) {
+	preserveLocale(t)
+	if err := configureLocale("ko", "Asia/Seoul"); err != nil {
+		t.Fatal(err)
 	}
-	c.feed.waiting = []string{"queued"}
-	if got := c.placeholder(); !strings.Contains(got, "ctrl+enter steer now") {
-		t.Fatalf("got %q", got)
+	c := &chat{feed: newFeed("."), seed: 42}
+	choices := placeholdersAt(12)
+	if len(choices) < 5 {
+		t.Fatalf("too few placeholders: %v", choices)
 	}
-}
-
-func TestPlaceholdersChangeWithTimeOfDay(t *testing.T) {
-	if got := placeholdersAt(23); len(got) == 0 || got[0] != trLines("placeholder_night")[0] {
-		t.Fatalf("night got %v", got)
-	}
-	if got := placeholdersAt(3); len(got) == 0 || got[0] != trLines("placeholder_night")[0] {
-		t.Fatalf("early morning got %v", got)
-	}
-	if got := placeholdersAt(7); len(got) == 0 || got[0] != trLines("placeholder_morning")[0] {
-		t.Fatalf("morning got %v", got)
-	}
-	if got := placeholdersAt(14); len(got) == 0 || got[0] != trLines("placeholder_day")[0] {
-		t.Fatalf("day got %v", got)
-	}
-	for _, set := range [][]string{trLines("placeholder_day"), trLines("placeholder_night"), trLines("placeholder_morning")} {
-		for _, text := range set {
-			if !strings.Contains(text, "? shortcuts") {
-				t.Fatalf("placeholder missing shortcut hint: %q", text)
-			}
+	for _, text := range choices {
+		if strings.Contains(text, "단축키") || !strings.Contains(text, "딥식쟝") && text != "오늘은 뭘 도와드릴까요?" {
+			t.Fatalf("unexpected placeholder %q", text)
 		}
 	}
+	now := time.Unix(1_800_000_000, 0)
+	first := placeholderIndex(now, c.seed, len(choices))
+	second := placeholderIndex(now.Add(15*time.Second), c.seed, len(choices))
+	if first == second {
+		t.Fatal("placeholder did not rotate after 15 seconds")
+	}
+	c.feed.waiting = []string{"queued"}
+	if got := c.placeholder(); !strings.Contains(got, "ctrl+enter") || strings.Contains(got, "단축키") {
+		t.Fatalf("queued placeholder got %q", got)
+	}
 }
 
+func TestPlaceholderIsLocalizedWithoutShortcutSuffix(t *testing.T) {
+	preserveLocale(t)
+	if err := configureLocale("en", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	c := &chat{feed: newFeed(".")}
+	if got := c.placeholder(); !strings.Contains(got, "Whale-chan") || strings.Contains(got, "shortcuts") {
+		t.Fatalf("got %q", got)
+	}
+}
 func TestStatusLineFitsNarrowTerminal(t *testing.T) {
 	line := statusLine("•", accent.paint("Whale-chan is pretending not to be sleepy…")+dim.paint(" (12s · esc to interrupt)"), 24)
 	if len(line) != 1 || textWidth(line[0]) > 24 {

@@ -33,7 +33,7 @@ func (c *chat) offerModels(paths []string, problem error) {
 	case len(paths) == 1 && c.lead == nil:
 		c.changeModel(paths[0], "")
 	default:
-		c.pick(choosing("Model", paths, func(path string) { c.changeModel(path, "") }))
+		c.pick(choosing(tr("picker_model"), paths, func(path string) { c.changeModel(path, "") }))
 	}
 }
 
@@ -80,7 +80,7 @@ func (c *chat) chooseEffort(effort string) {
 		c.feed.note("this model has no reasoning efforts to choose")
 		return
 	}
-	c.pick(choosing("Reasoning effort", labels, func(label string) { c.changeModel(path, loop.Effort(label)) }))
+	c.pick(choosing(tr("picker_effort"), labels, func(label string) { c.changeModel(path, loop.Effort(label)) }))
 }
 
 func (l launch) modelPaths(ctx context.Context) ([]string, error) {
