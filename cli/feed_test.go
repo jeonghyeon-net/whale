@@ -166,3 +166,22 @@ func TestToolHeadersAndMetadataUseSemanticColors(t *testing.T) {
 		t.Fatalf("output style = %q", report.painted)
 	}
 }
+
+func TestWriteSummaryIsMutedButPreviewStaysReadable(t *testing.T) {
+	previous := colorEnabled
+	colorEnabled = true
+	defer func() { colorEnabled = previous }()
+	report := toolReport{title: "a.go", mark: accent}
+	report.describeWritten(session.ToolCall{Arguments: `{"file_path":"a.go","content":"package main\n"}`})
+	lines := report.short(80)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(lines[1], string(dim)) {
+		t.Fatalf("write summary was not muted: %q", lines)
+	}
+	if report.painted != plain {
+		t.Fatalf("preview style = %q", report.painted)
+	}
+	if !strings.Contains(joined, "package main") {
+		t.Fatalf("preview missing: %q", joined)
+	}
+}

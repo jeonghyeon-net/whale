@@ -78,7 +78,8 @@ const previewedWrittenLines = 10
 
 func (r *toolReport) describeWritten(call session.ToolCall) {
 	lines := splitLines(argumentsOf(call)["content"])
-	r.summary = []string{trf("result_written_fmt", countLabel(len(lines), "line"), r.title)}
+	r.painted = plain
+	r.summary = []string{dim.paint(trf("result_written_fmt", countLabel(len(lines), "line"), r.title))}
 	for index, line := range lines[:min(len(lines), previewedWrittenLines)] {
 		r.summary = append(r.summary, dim.paint(fmt.Sprintf("%*d ", len(fmt.Sprint(len(lines))), index+1))+" "+strings.Clone(line))
 	}
