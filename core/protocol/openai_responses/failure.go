@@ -15,12 +15,13 @@ type failedResponse struct {
 	Error Error `json:"error"`
 }
 
-func decodeFailure(data []byte) error {
+func decodeFailure(data []byte) *Error {
 	var payload failurePayload
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return err
+		return newError(ErrorKindServer, err)
 	}
 	failure := cmp.Or(payload.Response.Error, payload.Nested, payload.Error)
 	failure.Message = cmp.Or(failure.Message, string(data))
+	failure.Kind = failure.classify()
 	return &failure
 }

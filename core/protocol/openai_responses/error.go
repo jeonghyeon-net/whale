@@ -1,46 +1,40 @@
 package openai_responses
 
 import (
+	"context"
 	"encoding/json/jsontext"
-	"fmt"
-	"net/http"
+	"errors"
 	"time"
 )
 
 type Error struct {
-	StatusCode int           `json:"-"`
+	Kind       ErrorKind     `json:"-"`
 	RetryAfter time.Duration `json:"-"`
+	StatusCode int           `json:"-"`
 	Type       string        `json:"type"`
 	Code       ErrorCode     `json:"code"`
 	Message    string        `json:"message"`
+	Cause      error         `json:"-"`
 }
 
-func (e *Error) Error() string {
-	return fmt.Sprintf("%d %s %s: %s", e.StatusCode, e.Type, e.Code, e.Message)
-}
+func (e *Error) Error() string { return string(e.Kind) + ": " + e.Message }
+func (e *Error) Unwrap() error { return e.Cause }
 
-func (e *Error) Retryable() bool {
-	switch e.Code {
-	case ErrorCodeInsufficientQuota, ErrorCodeContextLengthExceeded, ErrorCodeSubscriptionLimitExceeded:
-		return false
+func newError(kind ErrorKind, cause error) *Error {
+	if failure, ok := errors.AsType[*Error](cause); ok {
+		return failure
 	}
-	return e.failedMidStream() ||
-		e.StatusCode == http.StatusRequestTimeout ||
-		e.StatusCode == http.StatusTooManyRequests ||
-		e.StatusCode >= http.StatusInternalServerError
+	return &Error{Kind: kind, Message: cause.Error(), Cause: cause}
 }
 
-func (e *Error) failedMidStream() bool {
-	return e.StatusCode == 0
+func (e *Error) orCanceled(ctx context.Context) *Error {
+	if ctx.Err() == nil {
+		return e
+	}
+	return &Error{Kind: ErrorKindCanceled, Message: ctx.Err().Error(), Cause: ctx.Err()}
 }
 
 type ErrorCode string
-
-const (
-	ErrorCodeInsufficientQuota         ErrorCode = "insufficient_quota"
-	ErrorCodeContextLengthExceeded     ErrorCode = "context_length_exceeded"
-	ErrorCodeSubscriptionLimitExceeded ErrorCode = "subscription_sharing_usage_limit_exceeded"
-)
 
 func (c *ErrorCode) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 	token, err := decoder.ReadToken()

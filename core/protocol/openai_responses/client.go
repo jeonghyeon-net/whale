@@ -6,5 +6,5 @@ import (
 )
 
 type Client interface {
-	Stream(context.Context, Request) iter.Seq2[Event, error]
+	Stream(context.Context, Request) iter.Seq2[Event, *Error]
 }

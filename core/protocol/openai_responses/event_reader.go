@@ -14,7 +14,7 @@ type eventReader struct {
 	name     []byte
 	event    Event
 	finished bool
-	err      error
+	err      *Error
 }
 
 func newEventReader(body io.Reader) *eventReader {
@@ -62,9 +62,9 @@ func (r *eventReader) readData(data []byte) {
 	r.finished = r.finished || isDone
 }
 
-func (r *eventReader) endError() error {
-	if r.finished {
-		return r.lines.Err()
+func (r *eventReader) endError() *Error {
+	if r.finished && r.lines.Err() == nil {
+		return nil
 	}
-	return cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF)
+	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))
 }

@@ -14,7 +14,7 @@ type chunkReader struct {
 	lines    *bufio.Scanner
 	received chunkOrError
 	finished bool
-	err      error
+	err      *Error
 }
 
 type chunkOrError struct {
@@ -35,12 +35,19 @@ func (r *chunkReader) next() bool {
 		return false
 	}
 	r.received = {}
-	r.err = json.Unmarshal(data, &r.received)
-	if r.err == nil && r.received.Error != nil {
-		r.err = r.received.Error
-	}
+	r.err = r.received.decode(data)
 	r.finished = r.finished || r.received.hasFinishReason()
 	return r.err == nil
+}
+
+func (c *chunkOrError) decode(data []byte) *Error {
+	if err := json.Unmarshal(data, c); err != nil {
+		return newError(ErrorKindServer, err)
+	}
+	if c.Error != nil {
+		c.Error.Kind = c.Error.classify()
+	}
+	return c.Error
 }
 
 func (r *chunkReader) nextData() []byte {
@@ -60,9 +67,9 @@ func dataInLine(line []byte) []byte {
 	return data
 }
 
-func (r *chunkReader) endError() error {
-	if r.finished {
-		return r.lines.Err()
+func (r *chunkReader) endError() *Error {
+	if r.finished && r.lines.Err() == nil {
+		return nil
 	}
-	return cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF)
+	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))
 }

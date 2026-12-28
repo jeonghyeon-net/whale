@@ -6,47 +6,51 @@ import (
 	"iter"
 	"maps"
 	"net/http"
+	"time"
 )
 
 type Endpoint struct {
 	URL        string
 	Header     http.Header
 	HTTPClient *http.Client
+	MaxSilence time.Duration
 }
 
 var _ Client = Endpoint{}
 
-func (e Endpoint) Stream(ctx context.Context, request Request) iter.Seq2[Event, error] {
-	return func(yield func(Event, error) bool) {
+func (e Endpoint) Stream(ctx context.Context, request Request) iter.Seq2[Event, *Error] {
+	return func(yield func(Event, *Error) bool) {
 		e.sendAndRead(ctx, request, yield)
 	}
 }
 
-func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(Event, error) bool) {
-	response, err := e.send(ctx, request)
+func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(Event, *Error) bool) {
+	limited, silence := e.limitSilence(ctx)
+	defer silence.end()
+	response, err := e.send(limited, request)
 	if err != nil {
-		yield(nil, err)
+		yield(nil, err.orCanceled(ctx))
 		return
 	}
 	defer response.Body.Close()
-	events := newEventReader(response.Body)
+	events := newEventReader(silence.watch(response.Body))
 	wantsMore := true
 	for wantsMore && events.next() {
 		wantsMore = yield(events.event, nil)
 	}
 	if wantsMore && events.err != nil {
-		yield(nil, events.err)
+		yield(nil, events.err.orCanceled(ctx))
 	}
 }
 
-func (e Endpoint) send(ctx context.Context, request Request) (*http.Response, error) {
+func (e Endpoint) send(ctx context.Context, request Request) (*http.Response, *Error) {
 	httpRequest, err := e.newHTTPRequest(ctx, request)
 	if err != nil {
-		return nil, err
+		return nil, newError(ErrorKindInvalidRequest, err)
 	}
 	response, err := cmp.Or(e.HTTPClient, defaultHTTPClient).Do(httpRequest)
 	if err != nil {
-		return nil, err
+		return nil, newError(ErrorKindConnection, err)
 	}
 	if response.StatusCode != http.StatusOK {
 		return nil, readError(response)

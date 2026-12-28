@@ -20,9 +20,9 @@ func replyWith(body string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) }
 }
 
-func collect(t *testing.T, endpoint Endpoint) (AssistantMessage, error) {
+func collect(t *testing.T, endpoint Endpoint) (AssistantMessage, *Error) {
 	var builder AssistantMessageBuilder
-	var failure error
+	var failure *Error
 	for chunk, err := range endpoint.Stream(t.Context(), {Model: "m"}) {
 		addChoices(&builder, chunk.Choices)
 		failure = err
@@ -65,16 +65,15 @@ data: [DONE]
 
 func TestStreamReportsTruncation(t *testing.T) {
 	message, err := collect(t, serve(t, replyWith("data: {\"choices\":[{\"delta\":{\"content\":\"반\"}}]}\n\n")))
-	if err != io.ErrUnexpectedEOF || message.Content != "반" {
+	if !errors.Is(err, io.ErrUnexpectedEOF) || message.Content != "반" {
 		t.Fatalf("%v %+v", err, message)
 	}
 }
 
 func TestStreamReportsMidStreamError(t *testing.T) {
-	_, err := collect(t, serve(t, replyWith(`data: {"error":{"message":"과부하","code":502}}`)))
-	failure, ok := errors.AsType[*Error](err)
-	if !ok || failure.Code != "502" || !failure.Retryable() {
-		t.Fatalf("%v", err)
+	_, failure := collect(t, serve(t, replyWith(`data: {"error":{"message":"과부하","code":502}}`)))
+	if failure == nil || failure.Kind != ErrorKindServer || failure.Message != "과부하" {
+		t.Fatal(failure)
 	}
 }
 
@@ -83,10 +82,9 @@ func TestStreamReportsRateLimit(t *testing.T) {
 		w.Header().Set("Retry-After", "2")
 		http.Error(w, `{"error":{"message":"천천히","code":null}}`, http.StatusTooManyRequests)
 	})
-	_, err := collect(t, endpoint)
-	failure, ok := errors.AsType[*Error](err)
-	if !ok || failure.RetryAfter != 2*time.Second || !failure.Retryable() || failure.Message != "천천히" {
-		t.Fatalf("%v", err)
+	_, failure := collect(t, endpoint)
+	if failure == nil || failure.RetryAfter != 2*time.Second || failure.Kind != ErrorKindRateLimited || failure.Message != "천천히" {
+		t.Fatal(failure)
 	}
 }
 

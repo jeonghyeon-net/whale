@@ -2,7 +2,7 @@ package openai_responses
 
 import "encoding/json/v2"
 
-func decodeEvent(name, data []byte) (Event, error) {
+func decodeEvent(name, data []byte) (Event, *Error) {
 	switch string(name) {
 	case "response.output_text.delta":
 		return decodeAs[TextDelta](data)
@@ -22,18 +22,20 @@ func decodeEvent(name, data []byte) (Event, error) {
 	return nil, nil
 }
 
-func typeInData(data []byte) ([]byte, error) {
+func typeInData(data []byte) ([]byte, *Error) {
 	var payload struct {
 		Type string `json:"type"`
 	}
-	err := json.Unmarshal(data, &payload)
-	return []byte(payload.Type), err
+	if err := json.Unmarshal(data, &payload); err != nil {
+		return nil, newError(ErrorKindServer, err)
+	}
+	return []byte(payload.Type), nil
 }
 
-func decodeAs[E Event](data []byte) (Event, error) {
+func decodeAs[E Event](data []byte) (Event, *Error) {
 	var event E
 	if err := json.Unmarshal(data, &event); err != nil {
-		return nil, err
+		return nil, newError(ErrorKindServer, err)
 	}
 	return event, nil
 }

@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-func collect(t *testing.T, body string) ([]Event, error) {
+func collect(t *testing.T, body string) ([]Event, *Error) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, body)
 	}))
 	t.Cleanup(server.Close)
 	var events []Event
-	var failure error
+	var failure *Error
 	for event, err := range (Endpoint{URL: server.URL}).Stream(t.Context(), {Model: "m"}) {
 		events = append(events, event)
 		failure = err
@@ -51,7 +51,7 @@ data: {"type":"response.completed","response":{"status":"completed","usage":null
 
 func TestStreamReportsTruncation(t *testing.T) {
 	events, err := collect(t, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"반\"}\n\n")
-	if err != io.ErrUnexpectedEOF || events[0] != (TextDelta{Text: "반"}) {
+	if !errors.Is(err, io.ErrUnexpectedEOF) || events[0] != (TextDelta{Text: "반"}) {
 		t.Fatalf("%v %+v", err, events)
 	}
 }
@@ -68,10 +68,9 @@ func TestStreamReportsEveryFailureShape(t *testing.T) {
 }
 
 func requireServerError(t *testing.T, body string) {
-	_, err := collect(t, body)
-	failure, ok := errors.AsType[*Error](err)
-	if !ok || failure.Code != "server_error" || failure.Message != "실패" {
-		t.Fatalf("%s: %v", body, err)
+	_, failure := collect(t, body)
+	if failure == nil || failure.Kind != ErrorKindServer || failure.Code != "server_error" || failure.Message != "실패" {
+		t.Fatalf("%s: %v", body, failure)
 	}
 }
 

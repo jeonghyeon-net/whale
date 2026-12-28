@@ -11,12 +11,9 @@ import (
 
 const maxErrorBytes = 64 << 10
 
-func readError(response *http.Response) error {
+func readError(response *http.Response) *Error {
 	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
-	if err != nil {
-		return err
-	}
+	body, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
 	var payload struct {
 		Error Error `json:"error"`
 	}
@@ -27,6 +24,7 @@ func readError(response *http.Response) error {
 	failure.StatusCode = response.StatusCode
 	failure.RetryAfter = retryAfter(response.Header.Get("Retry-After"))
 	failure.Message = cmp.Or(failure.Message, string(body), response.Status)
+	failure.Kind = failure.classify()
 	return &failure
 }
 
