@@ -92,6 +92,13 @@ func (c *chat) escape(isSecond bool) {
 
 func (c *chat) interrupt(isSecond bool) {
 	c.suggested = {}
+	if c.busy == startingUp {
+		c.stopWork()
+		if isSecond {
+			c.quit()
+		}
+		return
+	}
 	switch {
 	case c.editor.String() != "":
 		c.editor.set("")

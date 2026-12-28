@@ -1,11 +1,8 @@
 package main
 
 import (
-	"regexp"
 	"strings"
 )
-
-var visiblePart = regexp.MustCompile(`(?s)\x1b\[[0-9;]*m|.`)
 
 type wrapper struct {
 	columns   int
@@ -20,26 +17,24 @@ type wrapper struct {
 
 func wrapWords(text string, columns int) []string {
 	w := wrapper{columns: max(columns, 1)}
-	for _, part := range visiblePart.FindAllString(text, -1) {
-		w.add(part)
+	for len(text) > 0 {
+		token, width, isStyle, isNewline := nextWidthToken(text)
+		text = text[len(token):]
+		switch {
+		case isNewline:
+			w.endWord()
+			w.breakLine(w.style)
+		case isStyle:
+			w.addStyle(token)
+		case token == " ":
+			w.addText(token, width)
+			w.endWord()
+		default:
+			w.addText(token, width)
+		}
 	}
 	w.endWord()
 	return append(w.lines, w.line.String())
-}
-
-func (w *wrapper) add(part string) {
-	switch {
-	case part == "\n":
-		w.endWord()
-		w.breakLine(w.style)
-	case len(part) > 1 && part[0] == '\x1b':
-		w.addStyle(part)
-	case part == " ":
-		w.addText(part, 1)
-		w.endWord()
-	default:
-		w.addText(part, textWidth(part))
-	}
 }
 
 func (w *wrapper) addStyle(sequence string) {

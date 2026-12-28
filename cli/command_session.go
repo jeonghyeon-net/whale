@@ -132,5 +132,17 @@ func (c *chat) cleanSessions(argument string) {
 	for _, one := range removed {
 		dirs[one.Directory] = true
 	}
+	if activeLanguage == "en" {
+		sessionWord, directoryWord := pluralWord(len(removed), "session", "sessions"), pluralWord(len(dirs), "directory", "directories")
+		c.feed.note(trf("clean_done_en_fmt", len(removed), sessionWord, len(dirs), directoryWord, keep, scope))
+		return
+	}
 	c.feed.note(trf("clean_done_fmt", len(removed), len(dirs), keep, scope))
+}
+
+func pluralWord(count int, singular, plural string) string {
+	if count == 1 {
+		return singular
+	}
+	return plural
 }

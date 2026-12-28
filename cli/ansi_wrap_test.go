@@ -79,3 +79,36 @@ func TestEmojiClusterWidths(t *testing.T) {
 		}
 	}
 }
+
+func TestWrapWordsKeepsEmojiClustersTogether(t *testing.T) {
+	for _, input := range []string{"👍🏽👍🏽", "👨‍👩‍👧‍👦👨‍👩‍👧‍👦", "1️⃣1️⃣"} {
+		lines := wrapWords(input, 4)
+		if len(lines) != 1 || lines[0] != input {
+			t.Fatalf("wrapWords(%q, 4) = %q", input, lines)
+		}
+	}
+	lines := wrapWords("👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦", 4)
+	for _, line := range lines {
+		if textWidth(line) > 4 || strings.Contains(line, "\u200d\n") {
+			t.Fatalf("bad wrapped line %q width=%d", line, textWidth(line))
+		}
+	}
+}
+
+func TestWrapCarriesStyleAcrossLines(t *testing.T) {
+	previous := colorEnabled
+	colorEnabled = true
+	defer func() { colorEnabled = previous }()
+	lines := wrap(bold.paint("aaaa bbbb"), 4)
+	if len(lines) < 2 {
+		t.Fatalf("expected wrapped lines, got %q", lines)
+	}
+	for _, line := range lines {
+		if textWidth(line) > 4 {
+			t.Fatalf("line too wide: %q", line)
+		}
+	}
+	if !strings.HasPrefix(lines[1], string(bold)) {
+		t.Fatalf("style was not carried: %q", lines)
+	}
+}

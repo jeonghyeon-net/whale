@@ -122,13 +122,33 @@ func wrap(text string, columns int) []string {
 	var lines []string
 	var current strings.Builder
 	width := 0
+	activeStyle := ""
+	nextLine := func() {
+		line := current.String()
+		if activeStyle != "" {
+			line += resetStyle
+		}
+		lines = append(lines, line)
+		current.Reset()
+		if activeStyle != "" {
+			current.WriteString(activeStyle)
+		}
+		width = 0
+	}
 	for len(text) > 0 {
-		token, tokenWidth, _, newline := nextWidthToken(text)
+		token, tokenWidth, isStyle, newline := nextWidthToken(text)
 		text = text[len(token):]
 		if newline {
-			lines = append(lines, current.String())
-			current.Reset()
-			width = 0
+			nextLine()
+			continue
+		}
+		if isStyle {
+			if token == resetStyle {
+				activeStyle = ""
+			} else {
+				activeStyle += token
+			}
+			current.WriteString(token)
 			continue
 		}
 		if tokenWidth == 0 {
@@ -136,9 +156,7 @@ func wrap(text string, columns int) []string {
 			continue
 		}
 		if width > 0 && width+tokenWidth > columns {
-			lines = append(lines, current.String())
-			current.Reset()
-			width = 0
+			nextLine()
 		}
 		current.WriteString(token)
 		width += tokenWidth

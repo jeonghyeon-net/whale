@@ -66,6 +66,22 @@ func imagePath(home, text string) (path string, isImage bool) {
 }
 
 func (c *chat) pasteFromClipboard() {
+	if c.lead != nil && !c.lead.ReadsImages() {
+		route := c.lead.Route().Path()
+		go func() {
+			text, err := readClipboardText()
+			if err == nil && text != "" {
+				c.update(func() { c.paste(text) })
+				return
+			}
+			if _, imageErr := readClipboardImage(); imageErr == nil {
+				c.update(func() { c.feed.fail(errors.New(trf("clipboard_no_image_model_fmt", route))) })
+				return
+			}
+			c.update(func() { c.feed.fail(errors.New(tr("clipboard_empty"))) })
+		}()
+		return
+	}
 	c.attachImage(readClipboardImage, func() {
 		text, err := readClipboardText()
 		c.update(func() { c.pasteText(text, err) })

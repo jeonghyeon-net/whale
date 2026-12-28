@@ -54,9 +54,15 @@ func (a *Agent) ReloadMCPServers() error {
 	// and rendering stay responsive while a slow server starts.
 	loaded := team.loadServers(current.maxOutputBytes)
 	var previous *mcp.Servers
+	var savedSetups map[Route]session.Setup
+	installed := false
 	err := a.loop.WithIdle(func() ([]loop.Tool, error) {
 		team.opening.Lock()
 		previous = team.servers
+		savedSetups = make(map[Route]session.Setup, len(team.models))
+		for route, known := range team.models {
+			savedSetups[route] = known.setup
+		}
 		team.servers = loaded
 		for _, known := range team.models {
 			known.setup = session.Setup{
@@ -66,12 +72,21 @@ func (a *Agent) ReloadMCPServers() error {
 		}
 		team.opening.Unlock()
 		if err := a.session.Configure(a.currentModel().setup); err != nil {
+			team.opening.Lock()
+			team.servers = previous
+			for route, saved := range savedSetups {
+				if known := team.models[route]; known != nil {
+					known.setup = saved
+				}
+			}
+			team.opening.Unlock()
 			return nil, err
 		}
+		installed = true
 		return a.tools(a.currentModel()), nil
 	})
 	if err != nil {
-		if previous == nil {
+		if !installed {
 			loaded.Close()
 		}
 		return err

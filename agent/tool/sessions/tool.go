@@ -233,7 +233,7 @@ func (t Tool) search(args arguments) (string, error) {
 				continue
 			}
 			role := entry.Role
-			matches = append(matches, fmt.Sprintf("- %s · %s · [%d %s]\n  %s", session.SessionID(one.Path), title, index, role, snippet(haystack, strings.ToLower(args.Query))))
+			matches = append(matches, fmt.Sprintf("- %s · %s · [%d %s]\n  %s", session.SessionID(one.Path), title, index, role, snippet(haystack, query)))
 			if len(matches) == limit {
 				return strings.Join(matches, "\n"), nil
 			}
