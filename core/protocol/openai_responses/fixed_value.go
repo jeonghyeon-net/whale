@@ -6,6 +6,8 @@ type (
 	functionCallOutputType struct{}
 	inputTextType          struct{}
 	inputImageType         struct{}
+	inputFileType          struct{}
+	inputAudioType         struct{}
 	alwaysTrue             struct{}
 	alwaysFalse            struct{}
 )
@@ -17,5 +19,7 @@ func (functionCallOutputType) MarshalText() ([]byte, error) {
 }
 func (inputTextType) MarshalText() ([]byte, error)  { return []byte("input_text"), nil }
 func (inputImageType) MarshalText() ([]byte, error) { return []byte("input_image"), nil }
+func (inputFileType) MarshalText() ([]byte, error)  { return []byte("input_file"), nil }
+func (inputAudioType) MarshalText() ([]byte, error) { return []byte("input_audio"), nil }
 func (alwaysTrue) MarshalJSON() ([]byte, error)     { return []byte("true"), nil }
 func (alwaysFalse) MarshalJSON() ([]byte, error)    { return []byte("false"), nil }

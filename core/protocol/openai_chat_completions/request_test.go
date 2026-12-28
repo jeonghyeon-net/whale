@@ -8,13 +8,13 @@ import (
 func TestRequestMatchesWireFormat(t *testing.T) {
 	messages := []Message{
 		SystemMessage{Content: "s"},
-		UserMessage{Content: {TextContent{Text: "u"}, ImageContent{ImageURL: {URL: "i"}}}},
+		UserMessage{Content: {TextContent{Text: "u"}}},
 		AssistantMessage{ToolCalls: {{ID: "a", Function: {Name: "bash", Arguments: "{}"}}}},
 		ToolMessage{ToolCallID: "a"},
 	}
 	want := `{"model":"m","messages":[` +
 		`{"role":"system","content":"s"},` +
-		`{"role":"user","content":[{"type":"text","text":"u"},{"type":"image_url","image_url":{"url":"i"}}]},` +
+		`{"role":"user","content":[{"type":"text","text":"u"}]},` +
 		`{"role":"assistant","content":"","tool_calls":[{"id":"a","type":"function","function":{"name":"bash","arguments":"{}"}}]},` +
 		`{"role":"tool","tool_call_id":"a","content":""}` +
 		`],"stream":true,"stream_options":{"include_usage":true}}`

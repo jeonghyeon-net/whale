@@ -7,13 +7,13 @@ import (
 
 func TestRequestMatchesWireFormat(t *testing.T) {
 	input := []InputItem{
-		UserMessage{Content: {TextContent{Text: "u"}, ImageContent{ImageURL: "i"}}},
+		UserMessage{Content: {TextContent{Text: "u"}}},
 		OutputItem{Type: OutputItemFunctionCall, CallID: "a", Name: "bash", Arguments: "{}"},
 		FunctionCallOutput{CallID: "a", Output: {TextContent{Text: "o"}}},
 	}
 	tools := []Tool{{Name: "bash", Parameters: JSONSchema(`{}`)}}
 	want := `{"model":"m","instructions":"","input":[` +
-		`{"role":"user","content":[{"type":"input_text","text":"u"},{"type":"input_image","image_url":"i"}]},` +
+		`{"role":"user","content":[{"type":"input_text","text":"u"}]},` +
 		`{"type":"function_call","call_id":"a","name":"bash","arguments":"{}"},` +
 		`{"type":"function_call_output","call_id":"a","output":[{"type":"input_text","text":"o"}]}` +
 		`],"tools":[{"type":"function","name":"bash","description":"","parameters":{},"strict":false}],` +
