@@ -29,7 +29,11 @@ func (c *chat) chooseSession(string) {
 	}
 	var choices []choice
 	for _, one := range sessions {
-		choices = append(choices, {label: one.LastUsed.Format("01-02 15:04"), description: clean(one.FirstMessage)})
+		description := clean(one.Title)
+		if description == "" {
+			description = clean(one.FirstMessage)
+		}
+		choices = append(choices, {label: one.LastUsed.Format("01-02 15:04"), description: description})
 	}
 	resume := func(index int) { c.open(resuming(sessions[index].Path), "") }
 	c.pick(&picker{title: "Session", choices: choices, done: func(answer picked) { answer.first(resume) }})

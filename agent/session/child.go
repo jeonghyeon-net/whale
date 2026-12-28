@@ -27,11 +27,18 @@ func (s *Session) fork(options Options, kind string) (*Session, error) {
 		return nil, err
 	}
 	first := start{Directory: s.directory, Parent: s.name, InheritedUntil: end, Kind: kind}
-	child, err := createLogWith(s.folder, newChildName(), record{Start: &first})
+	childLog, err := createLogWith(s.folder, newChildName(), record{Start: &first})
 	if err != nil {
 		return nil, err
 	}
-	return newSession(child, s.directory, history, options)
+	child, err := newSession(childLog, s.directory, history, options)
+	if err != nil {
+		return nil, err
+	}
+	if title := s.Title(); title != "" {
+		_ = child.SetTitle(title)
+	}
+	return child, nil
 }
 
 func newChildName() fileName {

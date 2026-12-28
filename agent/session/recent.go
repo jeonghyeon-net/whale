@@ -18,6 +18,7 @@ type Overview struct {
 	Path         string
 	Directory    string
 	FirstMessage string
+	Title        string
 	LastUsed     time.Time
 }
 
@@ -66,7 +67,13 @@ func appendUsed(found []Overview, path string) []Overview {
 	if err != nil {
 		return found
 	}
-	return append(found, Overview{Path: path, LastUsed: info.ModTime()})
+	one := Overview{Path: path, LastUsed: info.ModTime()}
+	if titlePath := titleSidecar(path); titlePath != "" {
+		if data, err := os.ReadFile(titlePath); err == nil {
+			one.Title = normalizeTitle(string(data))
+		}
+	}
+	return append(found, one)
 }
 
 func describeFirst(found []Overview, limit int) []Overview {

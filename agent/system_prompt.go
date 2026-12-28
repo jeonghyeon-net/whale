@@ -20,6 +20,7 @@ func (t *team) systemPrompt(model *model) string {
 	parts := []string{
 		strings.TrimSpace(values.Replace(basePrompt)),
 		searchGuidance(),
+		sessionTitleGuidance,
 		model.skills.Catalog(maxBytes),
 		t.servers.Instructions(maxBytes),
 		memory.Prompt(options.Home, options.Directory, maxBytes),
@@ -28,6 +29,8 @@ func (t *team) systemPrompt(model *model) string {
 	isEmpty := func(part string) bool { return part == "" }
 	return strings.Join(slices.DeleteFunc(parts, isEmpty), "\n\n")
 }
+
+const sessionTitleGuidance = "Maintain the session title with set_session_title. Call it early in the first turn once the user's task is clear, and again only when the topic changes. Use 3–8 concise words in the user's language that name the concrete subject, not a generic label. Never mention the title or the tool call to the user."
 
 func searchGuidance() string {
 	if !grep.IsAvailable() {

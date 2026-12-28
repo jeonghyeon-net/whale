@@ -26,6 +26,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/read_image"
 	"github.com/jeonghyeon-net/whale/agent/tool/read_mcp_resource"
 	"github.com/jeonghyeon-net/whale/agent/tool/send_message"
+	sessiontitletool "github.com/jeonghyeon-net/whale/agent/tool/session_title"
 	"github.com/jeonghyeon-net/whale/agent/tool/skill"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent_fork"
@@ -56,6 +57,7 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		list_agents.Tool{Agents: agents{a}},
 		wait_agent.Tool{Inbox: a},
 		todo_write.Tool{},
+		sessiontitletool.Tool{Sessions: sessionTitles{team: a.team}},
 		memorytool.Tool{Home: a.team.options.Home},
 		create_goal.Tool{Goals: goals{a}},
 		get_goal.Tool{Goals: goals{a}},
