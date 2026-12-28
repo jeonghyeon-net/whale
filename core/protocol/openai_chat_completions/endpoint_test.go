@@ -101,3 +101,15 @@ func TestStreamSendsExactContentLength(t *testing.T) {
 		t.Fatalf("%d != %d", announced, received)
 	}
 }
+
+func TestStreamStopsWhenCallerStops(t *testing.T) {
+	endpoint := serve(t, replyWith("data: {\"choices\":[]}\n\ndata: {\"choices\":[]}\n\n"))
+	received := 0
+	for range endpoint.Stream(t.Context(), {Model: "m"}) {
+		received++
+		break
+	}
+	if received != 1 {
+		t.Fatal(received)
+	}
+}

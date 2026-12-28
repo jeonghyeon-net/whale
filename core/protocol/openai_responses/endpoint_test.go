@@ -74,3 +74,18 @@ func requireServerError(t *testing.T, body string) {
 		t.Fatalf("%s: %v", body, err)
 	}
 }
+
+func TestStreamStopsWhenCallerStops(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"a\"}\n\n")
+	}))
+	t.Cleanup(server.Close)
+	received := 0
+	for range (Endpoint{URL: server.URL}).Stream(t.Context(), {Model: "m"}) {
+		received++
+		break
+	}
+	if received != 1 {
+		t.Fatal(received)
+	}
+}

@@ -34,7 +34,7 @@ func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(C
 	for wantsMore && chunks.next() {
 		wantsMore = yield(chunks.received.Chunk, nil)
 	}
-	if chunks.err != nil {
+	if wantsMore && chunks.err != nil {
 		yield({}, chunks.err)
 	}
 }

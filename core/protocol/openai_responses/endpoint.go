@@ -34,7 +34,7 @@ func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(E
 	for wantsMore && events.next() {
 		wantsMore = yield(events.event, nil)
 	}
-	if events.err != nil {
+	if wantsMore && events.err != nil {
 		yield(nil, events.err)
 	}
 }
