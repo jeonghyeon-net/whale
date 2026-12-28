@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 type fakeSignIn struct {
@@ -56,12 +58,12 @@ func (f *fakeSignIn) callbackAddress(state string) string {
 	return f.address.Get("redirect_uri") + "?" + url.Values{"code": {"code"}, "client_id": {f.client}, "state": {state}}.Encode()
 }
 
-func (f *fakeSignIn) login(t *testing.T, name AccountName, browse func()) error {
+func (f *fakeSignIn) login(t *testing.T, name loop.AccountName, browse func()) error {
 	t.Helper()
-	return f.provider.Login(t.Context(), name, {Show: func(address string) {
+	return f.provider.Login(t.Context(), name, func(address string) {
 		f.browseTo(t, address)
 		browse()
-	}})
+	}, nil)
 }
 
 func (f *fakeSignIn) browseTo(t *testing.T, address string) {
@@ -140,10 +142,10 @@ func TestPastedAddress(t *testing.T) {
 		signIn.browseTo(t, address)
 		pasted <- " " + signIn.callbackAddress(signIn.address.Get("state")) + "\n"
 	}
-	mustNot(t, signIn.provider.Login(t.Context(), "plus", {Show: show, Pasted: pasted}))
+	mustNot(t, signIn.provider.Login(t.Context(), "plus", show, pasted))
 
 	pasted <- "http://127.0.0.1:1455/auth/callback?code=code&state=wrong"
-	err := signIn.provider.Login(t.Context(), "second", {Show: func(string) {}, Pasted: pasted})
+	err := signIn.provider.Login(t.Context(), "second", func(string) {}, pasted)
 	wantError(t, err, "another sign-in attempt")
 }
 
@@ -191,10 +193,10 @@ func TestRefusedLoginsChangeNothing(t *testing.T) {
 func TestCanceledLoginClosesTheListener(t *testing.T) {
 	signIn := startSignIn(t)
 	ctx, cancel := context.WithCancel(t.Context())
-	err := signIn.provider.Login(ctx, "plus", {Show: func(address string) {
+	err := signIn.provider.Login(ctx, "plus", func(address string) {
 		signIn.browseTo(t, address)
 		cancel()
-	}})
+	}, nil)
 	wantError(t, err, "canceled")
 	wantNoListener(t, signIn.address.Get("redirect_uri"))
 }

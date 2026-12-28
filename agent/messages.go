@@ -18,7 +18,7 @@ func (a agents) Message(_ context.Context, name, text string) error {
 	if Name(name) == a.self.name {
 		return fmt.Errorf("you are agent %q", name)
 	}
-	if Name(name) == leadName {
+	if Name(name) == LeadName {
 		team.lead.loop.Notify(text)
 		return nil
 	}
@@ -78,7 +78,7 @@ func (a agents) List() string {
 	team := a.self.team
 	team.mutex.Lock()
 	defer team.mutex.Unlock()
-	lines := []string{describe(leadName, team.lead, "root agent")}
+	lines := []string{describe(LeadName, team.lead, "root agent")}
 	for _, member := range team.members {
 		lines = append(lines, describe(member.name, member.awake, member.description))
 	}

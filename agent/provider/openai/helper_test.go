@@ -173,14 +173,14 @@ func (f *fakeOpenAI) openModel(t *testing.T, accounts ...accountSettings) *Model
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	f.requests = nil
-	return model
+	return model.(*Model)
 }
 
-func keyAccount(name AccountName) accountSettings {
+func keyAccount(name loop.AccountName) accountSettings {
 	return {Name: name, APIKey: bearerToken("sk-" + name)}
 }
 
-func planAccount(name AccountName, validFor time.Duration) accountSettings {
+func planAccount(name loop.AccountName, validFor time.Duration) accountSettings {
 	return {Name: name, ChatGPT: {
 		ClientID:     "oaiapp_1",
 		Subject:      "user_1",

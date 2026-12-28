@@ -5,14 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
-
-type ModelChoice struct {
-	ID     session.ModelID
-	Effort openai_responses.ReasoningEffort
-}
 
 func (p *Provider) Models(ctx context.Context) ([]session.ModelID, error) {
 	accounts, failure := p.inOrder()
@@ -30,7 +25,7 @@ func (p *Provider) Models(ctx context.Context) ([]session.ModelID, error) {
 	return ids, nil
 }
 
-func (p *Provider) Model(ctx context.Context, choice ModelChoice) (*Model, error) {
+func (p *Provider) Model(ctx context.Context, choice loop.ModelChoice) (loop.Model, error) {
 	accounts, failure := p.inOrder()
 	if failure != nil {
 		return nil, failure

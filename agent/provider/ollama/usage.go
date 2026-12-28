@@ -5,24 +5,12 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"sync"
-	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-type AccountUsage struct {
-	Account AccountName
-	Windows []UsageWindow
-	Problem error
-}
-
-type UsageWindow struct {
-	Name         string
-	UsedPercent  float64
-	RemainingUSD float64
-	ResetsAt     time.Time
-}
-
-func (p *Provider) Usage(ctx context.Context) []AccountUsage {
-	usages := make([]AccountUsage, len(p.accounts))
+func (p *Provider) Usage(ctx context.Context) []loop.AccountUsage {
+	usages := make([]loop.AccountUsage, len(p.accounts))
 	var group sync.WaitGroup
 	for i, account := range p.accounts {
 		group.Go(func() { usages[i] = account.usage(ctx) })
@@ -31,7 +19,7 @@ func (p *Provider) Usage(ctx context.Context) []AccountUsage {
 	return usages
 }
 
-func (a account) usage(ctx context.Context) AccountUsage {
+func (a account) usage(ctx context.Context) loop.AccountUsage {
 	question := question{method: http.MethodGet, path: "/api/balance"}
 	answer, err := a.ask(ctx, question)
 	if err != nil {

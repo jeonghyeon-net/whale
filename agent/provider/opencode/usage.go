@@ -4,25 +4,14 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 var errNoBalanceAPI = errors.New("OpenCode has no API for the balance: see Billing on https://opencode.ai/console")
 
-type AccountUsage struct {
-	Account AccountName
-	Windows []UsageWindow
-	Problem error
-}
-
-type UsageWindow struct {
-	Name        string
-	UsedPercent float64
-	ResetsAt    time.Time
-}
-
-func (p *Provider) Usage(ctx context.Context) []AccountUsage {
-	usages := make([]AccountUsage, len(p.accounts))
+func (p *Provider) Usage(ctx context.Context) []loop.AccountUsage {
+	usages := make([]loop.AccountUsage, len(p.accounts))
 	var waiting sync.WaitGroup
 	for i, one := range p.accounts {
 		waiting.Go(func() { usages[i] = p.usage(ctx, one) })
@@ -31,7 +20,7 @@ func (p *Provider) Usage(ctx context.Context) []AccountUsage {
 	return usages
 }
 
-func (p *Provider) usage(ctx context.Context, account account) AccountUsage {
+func (p *Provider) usage(ctx context.Context, account account) loop.AccountUsage {
 	answer, err := p.fetchUsage(ctx, account)
 	if err != nil {
 		return {Account: account.Name, Problem: err}

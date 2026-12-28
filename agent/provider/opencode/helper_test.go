@@ -72,7 +72,7 @@ func mustModel(t *testing.T, provider *Provider, id session.ModelID) *Model {
 	t.Helper()
 	model, err := provider.Model(t.Context(), {ID: id})
 	mustNot(t, err)
-	return model
+	return model.(*Model)
 }
 
 func mustNot(t *testing.T, err error) {

@@ -40,7 +40,7 @@ func openModel(t *testing.T, first, second http.HandlerFunc) *Model {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return model
+	return model.(*Model)
 }
 
 func writeSettings(t *testing.T, content string) string {

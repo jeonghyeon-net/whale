@@ -14,10 +14,10 @@ import (
 )
 
 type account struct {
-	Name   AccountName `json:"name"`
-	APIKey apiKey      `json:"api_key"`
-	Plan   plan        `json:"plan"`
-	URL    string      `json:"url"`
+	Name   loop.AccountName `json:"name"`
+	APIKey apiKey           `json:"api_key"`
+	Plan   plan             `json:"plan"`
+	URL    string           `json:"url"`
 }
 
 type (

@@ -6,17 +6,10 @@ import (
 	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
-	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-type ModelChoice struct {
-	ID     session.ModelID
-	Effort chat.ReasoningEffort
-}
-
 type Model struct {
-	choice   ModelChoice
+	choice   loop.ModelChoice
 	provider *Provider
 	offers   []offer
 	limit    tokenLimit
@@ -29,7 +22,7 @@ type offer struct {
 
 var _ loop.Model = (*Model)(nil)
 
-func (p *Provider) Model(ctx context.Context, choice ModelChoice) (*Model, error) {
+func (p *Provider) Model(ctx context.Context, choice loop.ModelChoice) (loop.Model, error) {
 	catalogs, err := p.catalogs(ctx)
 	if err != nil {
 		return nil, err

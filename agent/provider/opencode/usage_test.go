@@ -8,6 +8,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 func TestOneBrokenAccountDoesNotHideTheOthers(t *testing.T) {
@@ -31,11 +33,11 @@ func TestOneBrokenAccountDoesNotHideTheOthers(t *testing.T) {
 	last := usages[5]
 	mustNot(t, last.Problem)
 	mustEqual(t, last.Account, "works")
-	want := UsageWindow{Name: "weekly", UsedPercent: 100, ResetsAt: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)}
+	want := loop.UsageWindow{Name: "weekly", UsedPercent: 100, ResetsAt: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)}
 	mustEqual(t, last.Windows[1], want)
 }
 
-func requireUsageProblem(t *testing.T, usage AccountUsage, want string) {
+func requireUsageProblem(t *testing.T, usage loop.AccountUsage, want string) {
 	t.Helper()
 	if usage.Problem == nil || !strings.Contains(usage.Problem.Error(), want) {
 		t.Errorf("%s: got %v, want %s", usage.Account, usage.Problem, want)

@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 func TestModelLimits(t *testing.T) {
@@ -37,7 +39,7 @@ func TestUsageOfNewAndOldPlans(t *testing.T) {
 		"Bearer 2 /api/balance": respond(200, `{"included":{"session":{"remaining_percent":90,"resets_at":"2027-01-02T00:00:00Z"},"weekly":{"remaining_percent":30,"resets_at":"2027-01-02T00:00:00Z"}}}`),
 	})
 	at := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
-	want := [][]UsageWindow{
+	want := [][]loop.UsageWindow{
 		{{Name: "included", UsedPercent: 25, RemainingUSD: 45, ResetsAt: at}, {Name: "purchased", RemainingUSD: 5}},
 		{{Name: "session", UsedPercent: 10, ResetsAt: at}, {Name: "weekly", UsedPercent: 70, ResetsAt: at}},
 	}
@@ -46,7 +48,7 @@ func TestUsageOfNewAndOldPlans(t *testing.T) {
 	}
 }
 
-func requireWindows(t *testing.T, usage AccountUsage, want []UsageWindow) {
+func requireWindows(t *testing.T, usage loop.AccountUsage, want []loop.UsageWindow) {
 	if usage.Problem != nil || !reflect.DeepEqual(usage.Windows, want) {
 		t.Errorf("\n got %+v\nwant %+v", usage, want)
 	}

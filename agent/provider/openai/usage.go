@@ -3,7 +3,8 @@ package openai
 import (
 	"context"
 	"errors"
-	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 var (
@@ -11,23 +12,11 @@ var (
 	errKeyUsageHidden  = errors.New("the key works, but OpenAI shows its usage only at https://platform.openai.com/usage")
 )
 
-type AccountUsage struct {
-	Account AccountName
-	Windows []UsageWindow
-	Problem error
-}
-
-type UsageWindow struct {
-	Name        string
-	UsedPercent float64
-	ResetsAt    time.Time
-}
-
-func (p *Provider) Usage(ctx context.Context) []AccountUsage {
+func (p *Provider) Usage(ctx context.Context) []loop.AccountUsage {
 	p.mutex.Lock()
 	accounts := p.accounts[:len(p.accounts):len(p.accounts)]
 	p.mutex.Unlock()
-	var usage []AccountUsage
+	var usage []loop.AccountUsage
 	for _, offer := range p.offers(ctx, accounts) {
 		usage = append(usage, {Account: offer.account.name, Problem: offer.usageProblem()})
 	}

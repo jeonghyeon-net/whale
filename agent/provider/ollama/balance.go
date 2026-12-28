@@ -1,5 +1,7 @@
 package ollama
 
+import "github.com/jeonghyeon-net/whale/agent/loop"
+
 import "time"
 
 type balance struct {
@@ -28,7 +30,7 @@ type purchasedBalance struct {
 	BalanceUSD float64 `json:"balance_usd"`
 }
 
-func (b balance) windows() []UsageWindow {
+func (b balance) windows() []loop.UsageWindow {
 	windows := b.Included.windows()
 	if b.Purchased.BalanceUSD > 0 {
 		windows = append(windows, {Name: "purchased", RemainingUSD: b.Purchased.BalanceUSD})
@@ -36,8 +38,8 @@ func (b balance) windows() []UsageWindow {
 	return windows
 }
 
-func (b includedBalance) windows() []UsageWindow {
-	var windows []UsageWindow
+func (b includedBalance) windows() []loop.UsageWindow {
+	var windows []loop.UsageWindow
 	if b.AllowanceUSD > 0 {
 		used := 100 - 100*b.BalanceUSD/b.AllowanceUSD
 		windows = append(windows, {Name: "included", UsedPercent: used, RemainingUSD: b.BalanceUSD, ResetsAt: b.Period.Until})
@@ -51,6 +53,6 @@ func (b includedBalance) windows() []UsageWindow {
 	return windows
 }
 
-func (w planWindow) named(name string) UsageWindow {
+func (w planWindow) named(name string) loop.UsageWindow {
 	return {Name: name, UsedPercent: 100 - w.RemainingPercent, ResetsAt: w.ResetsAt}
 }

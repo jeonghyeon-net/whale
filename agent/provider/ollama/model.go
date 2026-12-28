@@ -5,25 +5,18 @@ import (
 	"fmt"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
-	"github.com/jeonghyeon-net/whale/agent/session"
 )
-
-type ModelChoice struct {
-	ID     session.ModelID
-	Effort protocol.ReasoningEffort
-}
 
 type Model struct {
 	provider      *Provider
-	choice        ModelChoice
+	choice        loop.ModelChoice
 	contextTokens int
 	seesImages    bool
 }
 
 var _ loop.Model = (*Model)(nil)
 
-func (p *Provider) Model(ctx context.Context, choice ModelChoice) (*Model, error) {
+func (p *Provider) Model(ctx context.Context, choice loop.ModelChoice) (loop.Model, error) {
 	details, err := p.modelDetails(ctx, choice.ID)
 	if err != nil {
 		return nil, err

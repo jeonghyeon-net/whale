@@ -3,6 +3,8 @@ package opencode
 import (
 	"errors"
 	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 type usageAnswer struct {
@@ -30,11 +32,11 @@ func (a usageAnswer) check() error {
 	return nil
 }
 
-func (a usageAnswer) windows() []UsageWindow {
+func (a usageAnswer) windows() []loop.UsageWindow {
 	return {a.Usage.Rolling.window("5-hour"), a.Usage.Weekly.window("weekly"), a.Usage.Monthly.window("monthly")}
 }
 
-func (m usageMeter) window(name string) UsageWindow {
+func (m usageMeter) window(name string) loop.UsageWindow {
 	return {Name: name, UsedPercent: m.Percent, ResetsAt: m.ResetsAt}
 }
 

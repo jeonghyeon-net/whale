@@ -6,17 +6,19 @@ import (
 	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
+	"github.com/jeonghyeon-net/whale/agent/mcp"
 	"github.com/jeonghyeon-net/whale/agent/session"
 	"github.com/jeonghyeon-net/whale/agent/skill"
 	"github.com/jeonghyeon-net/whale/agent/tool/bash"
 )
 
-const leadName Name = "lead"
+const LeadName Name = "lead"
 
 type team struct {
 	options  Options
 	setup    session.Setup
 	skills   skill.Skills
+	servers  *mcp.Servers
 	lead     *Agent
 	showing  sync.Mutex
 	mutex    sync.Mutex
@@ -69,6 +71,13 @@ func (t *team) close() {
 		group.Go(func() { member.awake.stop() })
 	}
 	group.Wait()
+	t.servers.Close()
+}
+
+func (t *team) isAnyMemberBusy() bool {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+	return slices.ContainsFunc(t.awakeMembers(), func(one *member) bool { return one.awake.isBusy() })
 }
 
 func (t *team) awakeMembers() []*member {

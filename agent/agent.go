@@ -27,6 +27,7 @@ func (a *Agent) Send(content ...session.Content) {
 func (a *Agent) Interrupt()                     { a.loop.Interrupt() }
 func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
+func (a *Agent) Problems() []error              { return a.team.servers.Problems() }
 
 func (a *Agent) Close() error {
 	a.loop.Close()
@@ -38,6 +39,12 @@ func (a *Agent) stop() error {
 	a.loop.Close()
 	a.jobs.Close()
 	return a.session.Close()
+}
+
+func (a *Agent) IsRunning() bool { return a.loop.IsRunning() }
+
+func (a *Agent) IsAnyoneBusy() bool {
+	return a.team.isAnyMemberBusy() || a.isBusy()
 }
 
 func (a *Agent) isBusy() bool {

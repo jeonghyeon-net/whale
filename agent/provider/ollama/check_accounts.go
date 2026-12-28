@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
 func checkAccounts(accounts []account) ([]account, error) {
@@ -19,7 +21,7 @@ func checkAccounts(accounts []account) ([]account, error) {
 	return accounts, problems
 }
 
-func checkName(earlier []account, name AccountName) error {
+func checkName(earlier []account, name loop.AccountName) error {
 	if name == "" {
 		return fmt.Errorf(`account %d needs a "name"`, len(earlier)+1)
 	}

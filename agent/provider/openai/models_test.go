@@ -43,7 +43,7 @@ func TestModelUsesOnlyAccountsThatOfferIt(t *testing.T) {
 	model, err := fake.open(t, planAccount("plus", time.Hour), keyAccount("api")).Model(t.Context(), {ID: "gpt-4o"})
 	mustNot(t, err)
 	fake.requests = nil
-	mustReply(t, model, ask(userSays("hi")))
+	mustReply(t, model.(*Model), ask(userSays("hi")))
 	fake.wantTokens(t, "sk-api")
 }
 

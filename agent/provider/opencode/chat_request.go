@@ -12,7 +12,7 @@ func (t turn) chatRequest(model catalogModel) chat.Request {
 		Model:               chat.ModelID(t.model.choice.ID),
 		Messages:            chatMessages(t.request.Context, model),
 		Tools:               chatTools(t.request.Context.Setup.Tools),
-		ReasoningEffort:     t.model.choice.Effort,
+		ReasoningEffort:     chat.ReasoningEffort(t.model.choice.Effort),
 		MaxCompletionTokens: cmp.Or(t.request.MaxTokens, model.requiredMaxTokens()),
 	}
 }

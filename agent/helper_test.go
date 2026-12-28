@@ -84,7 +84,7 @@ type answers struct {
 func (a *answers) show(from Name, event loop.Event) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	if finished, isFinished := event.(loop.TurnFinished); isFinished && from == leadName {
+	if finished, isFinished := event.(loop.TurnFinished); isFinished && from == LeadName {
 		a.lead = append(a.lead, finished.Answer)
 	}
 }

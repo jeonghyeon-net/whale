@@ -4,13 +4,14 @@ import (
 	"context"
 	"sync"
 
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 const chatGPTUsagePage = "https://chatgpt.com/settings/usage"
 
 type account struct {
-	name     AccountName
+	name     loop.AccountName
 	index    int
 	file     settingsFile
 	auth     authServer

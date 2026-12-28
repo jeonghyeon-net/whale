@@ -5,14 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"uuid"
+
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-type LoginSteps struct {
-	Show   func(address string)
-	Pasted <-chan string
-}
-
-func (p *Provider) Login(ctx context.Context, name AccountName, steps LoginSteps) error {
+func (p *Provider) Login(ctx context.Context, name loop.AccountName, show func(address string), pasted <-chan string) error {
 	attempt, err := p.startLogin(ctx, name)
 	if err != nil {
 		return err
@@ -22,8 +19,8 @@ func (p *Provider) Login(ctx context.Context, name AccountName, steps LoginSteps
 		return err
 	}
 	defer server.stop()
-	steps.Show(attempt.address(p.auth, server.redirectURL))
-	answer, err := attempt.wait(ctx, server.callbacks, steps.Pasted)
+	show(attempt.address(p.auth, server.redirectURL))
+	answer, err := attempt.wait(ctx, server.callbacks, pasted)
 	if err != nil {
 		return err
 	}
@@ -34,7 +31,7 @@ func (p *Provider) Login(ctx context.Context, name AccountName, steps LoginSteps
 	return p.saveLogin(context.WithoutCancel(ctx), {Name: name, ChatGPT: &signedIn})
 }
 
-func (p *Provider) startLogin(ctx context.Context, name AccountName) (loginAttempt, error) {
+func (p *Provider) startLogin(ctx context.Context, name loop.AccountName) (loginAttempt, error) {
 	if name == "" {
 		return {}, errors.New("the account needs a name")
 	}

@@ -9,7 +9,7 @@ import (
 
 type Model struct {
 	provider *Provider
-	choice   ModelChoice
+	choice   loop.ModelChoice
 	limits   modelLimits
 	without  []*account
 }

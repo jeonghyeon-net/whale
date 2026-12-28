@@ -62,7 +62,7 @@ func (a attempt) convert() (openai_responses.Request, error) {
 		PromptCacheKey: acceptedName(string(a.request.SessionID)),
 	}
 	if effort := a.model.choice.Effort; effort != "" {
-		converted.Reasoning = {Effort: effort, Summary: openai_responses.ReasoningSummaryAuto}
+		converted.Reasoning = {Effort: openai_responses.ReasoningEffort(effort), Summary: openai_responses.ReasoningSummaryAuto}
 		converted.Include = []openai_responses.Include{openai_responses.IncludeEncryptedReasoning}
 	}
 	if a.settings.ChatGPT != nil {

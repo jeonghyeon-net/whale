@@ -9,10 +9,8 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-type AccountName string
-
 type accountFailure struct {
-	account AccountName
+	account loop.AccountName
 	cause   loop.Failure
 }
 

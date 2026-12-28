@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
 )
 
@@ -13,10 +14,10 @@ const (
 )
 
 type account struct {
-	Name              AccountName `json:"name"`
-	APIKey            apiKey      `json:"api_key"`
-	URL               string      `json:"url"`
-	MaxSilenceSeconds int         `json:"max_silence_seconds"`
+	Name              loop.AccountName `json:"name"`
+	APIKey            apiKey           `json:"api_key"`
+	URL               string           `json:"url"`
+	MaxSilenceSeconds int              `json:"max_silence_seconds"`
 }
 
 type apiKey string

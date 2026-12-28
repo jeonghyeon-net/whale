@@ -11,7 +11,7 @@ func (m *Model) chatRequest(request loop.Request) protocol.Request {
 		Model:           protocol.ModelID(m.choice.ID),
 		Messages:        m.chatMessages(request.Context),
 		Tools:           protocolTools(request.Context.Setup.Tools),
-		ReasoningEffort: m.choice.Effort,
+		ReasoningEffort: protocol.ReasoningEffort(m.choice.Effort),
 		MaxTokens:       request.MaxTokens,
 		PromptCacheKey:  string(request.SessionID),
 	}

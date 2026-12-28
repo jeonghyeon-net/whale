@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -24,9 +25,9 @@ type seconds float64
 func (s seconds) duration() time.Duration { return time.Duration(float64(s) * float64(time.Second)) }
 
 type accountSettings struct {
-	Name    AccountName `json:"name"`
-	APIKey  bearerToken `json:"api_key,omitzero"`
-	ChatGPT *chatGPT    `json:"chatgpt,omitzero"`
+	Name    loop.AccountName `json:"name"`
+	APIKey  bearerToken      `json:"api_key,omitzero"`
+	ChatGPT *chatGPT         `json:"chatgpt,omitzero"`
 }
 
 type chatGPT struct {
@@ -70,11 +71,11 @@ func (a accountSettings) validate(earlier []accountSettings) error {
 	return nil
 }
 
-func (s settings) index(name AccountName) int {
+func (s settings) index(name loop.AccountName) int {
 	return slices.IndexFunc(s.Accounts, func(account accountSettings) bool { return account.Name == name })
 }
 
-func (s settings) account(name AccountName) (accountSettings, error) {
+func (s settings) account(name loop.AccountName) (accountSettings, error) {
 	index := s.index(name)
 	if index < 0 {
 		return {}, fmt.Errorf("account %q is not in the settings file", name)

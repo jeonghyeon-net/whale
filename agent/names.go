@@ -12,7 +12,7 @@ func (t *team) chooseName(wanted Name) (Name, error) {
 	if wanted == "" {
 		return t.unusedName(), nil
 	}
-	if wanted == leadName || !usableName.MatchString(string(wanted)) {
+	if wanted == LeadName || !usableName.MatchString(string(wanted)) {
 		return "", fmt.Errorf("agent name %q is not allowed: use lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters", wanted)
 	}
 	if t.find(wanted) != nil {

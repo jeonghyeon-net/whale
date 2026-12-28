@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -19,12 +18,14 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent_fork"
 	"github.com/jeonghyeon-net/whale/agent/tool/wait_agent"
+	"github.com/jeonghyeon-net/whale/agent/tool/web_fetch"
+	"github.com/jeonghyeon-net/whale/agent/tool/web_search"
 	"github.com/jeonghyeon-net/whale/agent/tool/write"
 )
 
 func (a *Agent) tools() []loop.Tool {
 	directory, maxBytes := a.team.options.Directory, a.team.options.MaxOutputBytes
-	return slices.Concat([]loop.Tool{
+	tools := []loop.Tool{
 		bash.Tool{Directory: directory, Jobs: a.jobs},
 		read.Tool{Directory: directory, MaxOutputBytes: maxBytes},
 		write.Tool{Directory: directory},
@@ -39,7 +40,13 @@ func (a *Agent) tools() []loop.Tool {
 		list_agents.Tool{Agents: agents{a}},
 		wait_agent.Tool{Inbox: a},
 		skill.Tool{Skills: a.team.skills},
-	}, a.team.options.Tools)
+		web_search.Tool{Services: a.team.options.SearchServices, MaxOutputBytes: maxBytes},
+		web_fetch.Tool{MaxOutputBytes: maxBytes},
+	}
+	for _, tool := range a.team.servers.Tools() {
+		tools = append(tools, tool)
+	}
+	return tools
 }
 
 func (a *Agent) WaitForInput(ctx context.Context, limit time.Duration) bool {
