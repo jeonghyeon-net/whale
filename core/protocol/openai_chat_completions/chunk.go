@@ -12,15 +12,14 @@ type Choice struct {
 	FinishReason FinishReason `json:"finish_reason"`
 }
 
-type FinishReason string
-
-const (
-	FinishReasonStop          FinishReason = "stop"
-	FinishReasonLength        FinishReason = "length"
-	FinishReasonToolCalls     FinishReason = "tool_calls"
-	FinishReasonContentFilter FinishReason = "content_filter"
-)
-
 func (c Chunk) hasFinishReason() bool {
 	return slices.ContainsFunc(c.Choices, func(choice Choice) bool { return choice.FinishReason != "" })
+}
+
+func (c Chunk) interruption() *Error {
+	i := slices.IndexFunc(c.Choices, func(choice Choice) bool { return choice.FinishReason.isInterruption() })
+	if i < 0 {
+		return nil
+	}
+	return &Error{Message: "provider stopped with: " + string(c.Choices[i].FinishReason)}
 }

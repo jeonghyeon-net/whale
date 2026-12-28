@@ -27,9 +27,10 @@ func (b *toolCallBuilder) add(delta ToolCallDelta) {
 }
 
 func (b *toolCallBuilder) build() ToolCall {
+	arguments := cmp.Or(b.arguments.String(), "{}")
 	return {
 		ID:           b.id,
-		Function:     {Name: b.name, Arguments: EncodedJSON(b.arguments.String())},
+		Function:     {Name: b.name, Arguments: EncodedJSON(arguments)},
 		ExtraContent: b.extraContent,
 	}
 }

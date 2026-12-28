@@ -17,7 +17,7 @@ func readError(response *http.Response) *Error {
 	var payload struct {
 		Error Error `json:"error"`
 	}
-	if json.Unmarshal(body, &payload) != nil {
+	if json.Unmarshal(body, &payload, acceptSloppyJSON) != nil {
 		payload.Error = {}
 	}
 	failure := payload.Error

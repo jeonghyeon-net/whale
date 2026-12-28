@@ -1,6 +1,7 @@
 package openai_chat_completions
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -109,5 +110,18 @@ func TestStreamStopsWhenCallerStops(t *testing.T) {
 	}
 	if received != 1 {
 		t.Fatal(received)
+	}
+}
+
+func TestBrokenTextIsStillSent(t *testing.T) {
+	var received []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received, _ = io.ReadAll(r.Body)
+	}))
+	t.Cleanup(server.Close)
+	for range (Endpoint{URL: server.URL}).Stream(t.Context(), {Model: "a\xffb"}) {
+	}
+	if !bytes.Contains(received, []byte("a\uFFFDb")) {
+		t.Fatalf("%s", received)
 	}
 }

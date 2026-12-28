@@ -19,13 +19,13 @@ func setBody(httpRequest *http.Request, request Request) error {
 
 func encodeWhileSending(request Request) io.ReadCloser {
 	reader, writer := io.Pipe()
-	go func() { writer.CloseWithError(json.MarshalWrite(writer, request)) }()
+	go func() { writer.CloseWithError(json.MarshalWrite(writer, request, replaceBrokenText)) }()
 	return reader
 }
 
 func encodedLength(request Request) (int64, error) {
 	var counter byteCounter
-	err := json.MarshalWrite(&counter, request)
+	err := json.MarshalWrite(&counter, request, replaceBrokenText)
 	return int64(counter), err
 }
 

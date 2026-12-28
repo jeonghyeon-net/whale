@@ -1,7 +1,6 @@
 package openai_chat_completions
 
 import (
-	"slices"
 	"strings"
 )
 
@@ -25,10 +24,12 @@ func (b *AssistantMessageBuilder) Add(delta Delta) {
 
 func (b *AssistantMessageBuilder) Message() AssistantMessage {
 	message := AssistantMessage{
-		Content:          b.content.String(),
-		Refusal:          b.refusal.String(),
-		ReasoningContent: b.reasoningContent.String(),
-		Reasoning:        b.reasoning.String(),
+		Content:   b.content.String(),
+		Refusal:   b.refusal.String(),
+		Reasoning: b.reasoning.String(),
+	}
+	if b.reasoningContent.Len() > 0 {
+		message.ReasoningContent = new(b.reasoningContent.String())
 	}
 	for _, toolCall := range b.toolCalls {
 		message.ToolCalls = append(message.ToolCalls, toolCall.build())
@@ -37,7 +38,10 @@ func (b *AssistantMessageBuilder) Message() AssistantMessage {
 }
 
 func (b *AssistantMessageBuilder) toolCall(delta ToolCallDelta) *toolCallBuilder {
-	i := slices.IndexFunc(b.toolCalls, func(t *toolCallBuilder) bool { return t.continuesWith(delta) })
+	i := len(b.toolCalls) - 1
+	for i >= 0 && !b.toolCalls[i].continuesWith(delta) {
+		i--
+	}
 	if i >= 0 {
 		return b.toolCalls[i]
 	}

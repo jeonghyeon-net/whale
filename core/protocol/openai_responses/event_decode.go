@@ -12,6 +12,10 @@ func decodeEvent(name, data []byte) (Event, *Error) {
 		return decodeAs[ReasoningDelta](data)
 	case "response.reasoning_summary_part.done":
 		return ReasoningDelta{Text: "\n\n"}, nil
+	case "response.output_item.added":
+		return decodeAs[OutputItemAdded](data)
+	case "response.function_call_arguments.delta":
+		return decodeAs[ArgumentsDelta](data)
 	case "response.output_item.done":
 		return decodeAs[OutputItemDone](data)
 	case "response.completed", "response.incomplete":
@@ -26,7 +30,7 @@ func typeInData(data []byte) ([]byte, *Error) {
 	var payload struct {
 		Type string `json:"type"`
 	}
-	if err := json.Unmarshal(data, &payload); err != nil {
+	if err := json.Unmarshal(data, &payload, acceptSloppyJSON); err != nil {
 		return nil, newError(ErrorKindServer, err)
 	}
 	return []byte(payload.Type), nil
@@ -34,7 +38,7 @@ func typeInData(data []byte) ([]byte, *Error) {
 
 func decodeAs[E Event](data []byte) (Event, *Error) {
 	var event E
-	if err := json.Unmarshal(data, &event); err != nil {
+	if err := json.Unmarshal(data, &event, acceptSloppyJSON); err != nil {
 		return nil, newError(ErrorKindServer, err)
 	}
 	return event, nil

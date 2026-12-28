@@ -41,8 +41,11 @@ func (r *chunkReader) next() bool {
 }
 
 func (c *chunkOrError) decode(data []byte) *Error {
-	if err := json.Unmarshal(data, c); err != nil {
+	if err := json.Unmarshal(data, c, acceptSloppyJSON); err != nil {
 		return newError(ErrorKindServer, err)
+	}
+	if c.Error == nil {
+		c.Error = c.interruption()
 	}
 	if c.Error != nil {
 		c.Error.Kind = c.Error.classify()

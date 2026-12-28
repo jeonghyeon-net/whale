@@ -16,7 +16,7 @@ type AssistantMessage struct {
 	Role             assistantRole `json:"role"`
 	Content          string        `json:"content"`
 	Refusal          string        `json:"refusal,omitzero"`
-	ReasoningContent string        `json:"reasoning_content,omitzero"`
+	ReasoningContent *string       `json:"reasoning_content,omitzero"`
 	Reasoning        string        `json:"reasoning,omitzero"`
 	ToolCalls        []ToolCall    `json:"tool_calls,omitempty"`
 }
