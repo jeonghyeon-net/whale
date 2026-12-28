@@ -24,13 +24,13 @@ func TestShuffledIsDeterministicAndPreservesItems(t *testing.T) {
 }
 
 func TestRunningToolTextRotates(t *testing.T) {
-	if got := runningToolText(0); got != runningPhrases[0] {
+	if got := runningToolText(0); got != trLines("running_phrases")[0]+"… " {
 		t.Fatalf("got %q", got)
 	}
-	if got := runningToolText(2600 * time.Millisecond); got != runningPhrases[1] {
+	if got := runningToolText(2600 * time.Millisecond); got != trLines("running_phrases")[1]+"… " {
 		t.Fatalf("got %q", got)
 	}
-	if got := runningToolText(-time.Second); got != runningPhrases[0] {
+	if got := runningToolText(-time.Second); got != trLines("running_phrases")[0]+"… " {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -54,19 +54,19 @@ func TestPlaceholderAlwaysKeepsShortcutHint(t *testing.T) {
 }
 
 func TestPlaceholdersChangeWithTimeOfDay(t *testing.T) {
-	if got := placeholdersAt(23); len(got) == 0 || got[0] != lateNightPlaceholders[0] {
+	if got := placeholdersAt(23); len(got) == 0 || got[0] != trLines("placeholder_night")[0] {
 		t.Fatalf("night got %v", got)
 	}
-	if got := placeholdersAt(3); len(got) == 0 || got[0] != lateNightPlaceholders[0] {
+	if got := placeholdersAt(3); len(got) == 0 || got[0] != trLines("placeholder_night")[0] {
 		t.Fatalf("early morning got %v", got)
 	}
-	if got := placeholdersAt(7); len(got) == 0 || got[0] != morningPlaceholders[0] {
+	if got := placeholdersAt(7); len(got) == 0 || got[0] != trLines("placeholder_morning")[0] {
 		t.Fatalf("morning got %v", got)
 	}
-	if got := placeholdersAt(14); len(got) == 0 || got[0] != placeholderVariants[0] {
+	if got := placeholdersAt(14); len(got) == 0 || got[0] != trLines("placeholder_day")[0] {
 		t.Fatalf("day got %v", got)
 	}
-	for _, set := range [][]string{placeholderVariants, lateNightPlaceholders, morningPlaceholders} {
+	for _, set := range [][]string{trLines("placeholder_day"), trLines("placeholder_night"), trLines("placeholder_morning")} {
 		for _, text := range set {
 			if !strings.Contains(text, "? shortcuts") {
 				t.Fatalf("placeholder missing shortcut hint: %q", text)

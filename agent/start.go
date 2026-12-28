@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -21,6 +22,7 @@ type Options struct {
 	SearchServices []*web_search.Service
 	User           ask_user_question.User
 	Show           func(Name, loop.Event)
+	Location       *time.Location
 }
 
 const restartNotice = `<system-reminder>

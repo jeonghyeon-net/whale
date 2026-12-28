@@ -23,13 +23,17 @@ func (c *chat) queueTurnNotification(started time.Time, err error) {
 
 func turnNotificationMessage(worked time.Duration, err error) string {
 	if err != nil {
-		return "Needs help: " + shorten(clean(err.Error()), 80)
+		return trf("notif_help_fmt", shorten(clean(err.Error()), 80))
 	}
 	rounded := worked.Round(time.Second)
-	if rounded < time.Second {
-		return "Finished" + pickOne(notificationFlavors)
+	body := tr("notif_finished_quick")
+	if rounded >= time.Second {
+		body = trf("notif_finished_fmt", rounded.String())
 	}
-	return "Finished in " + rounded.String() + pickOne(notificationFlavors)
+	if flavor := pickOne(trLines("notif_flavors")); flavor != "" {
+		body += " · " + flavor
+	}
+	return body
 }
 
 func cleanNotificationText(text string) string {
@@ -71,9 +75,9 @@ func terminalNotificationSequence(message string) string {
 	case isAppleTerminal():
 		return ""
 	case isGhostty() || isWezTerm():
-		return "\x1b]777;notify;Whale-chan;" + message + "\x07"
+		return "\x1b]777;notify;" + mascot() + ";" + message + "\x07"
 	case isKitty():
-		return "\x1b]99;i=whale:d=0;Whale-chan\x1b\\" +
+		return "\x1b]99;i=whale:d=0;" + mascot() + "\x1b\\" +
 			"\x1b]99;i=whale:d=1:p=body;" + message + "\x1b\\"
 	default:
 		return "\x1b]9;" + message + "\x07"
@@ -108,7 +112,7 @@ func desktopNotificationCommand(message string) (string, []string, bool) {
 			return "", nil, false
 		}
 		script := "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
-		return binary, []string{"-e", script, "Whale-chan", message}, true
+		return binary, []string{"-e", script, mascot(), message}, true
 	case "linux":
 		if isWezTerm() || isGhostty() {
 			return "", nil, false
@@ -120,7 +124,7 @@ func desktopNotificationCommand(message string) (string, []string, bool) {
 		if err != nil {
 			return "", nil, false
 		}
-		return binary, []string{"-a", "Whale-chan", "Whale-chan", message}, true
+		return binary, []string{"-a", mascot(), mascot(), message}, true
 	default:
 		return "", nil, false
 	}

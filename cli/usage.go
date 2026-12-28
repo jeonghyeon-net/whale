@@ -47,7 +47,7 @@ func describeWindow(window loop.UsageWindow) string {
 		text += fmt.Sprintf(" ($%.2f left)", window.RemainingUSD)
 	}
 	if !window.ResetsAt.IsZero() {
-		text += " until " + window.ResetsAt.Local().Format("01-02 15:04")
+		text += " until " + formatSessionTime(window.ResetsAt)
 	}
 	return text
 }

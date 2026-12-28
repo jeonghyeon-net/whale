@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -31,12 +32,18 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 	model := flags.String("m", "", "`provider/model` to use")
 	effort := flags.String("e", "", "reasoning `effort`")
 	isContinued := flags.Bool("c", false, "continue the last session of this directory")
+	language := flags.String("lang", "", "language: en, ko, ja, zh-Hans, zh-Hant")
+	timezone := flags.String("tz", "", "timezone name, for example Asia/Seoul")
 	flags.Usage = func() {
-		os.Stderr.WriteString("whale [-m provider/model] [-e effort] [-c] [message]\nwhale models | usage | login <provider> <account>\n\n")
+		os.Stderr.WriteString("whale [-m provider/model] [-e effort] [-c] [-lang code] [-tz zone] [message]\nwhale models | usage | login <provider> <account>\n\n")
 		flags.PrintDefaults()
 	}
 	flags.Parse(arguments)
+	if err := configureLocale(cmp.Or(*language, os.Getenv("WHALE_LANG"), saved.Language), cmp.Or(*timezone, os.Getenv("WHALE_TZ"), saved.Timezone)); err != nil {
+		return {}, err
+	}
 	options, err := saved.options(home, directory)
+	options.Location = currentLocation()
 	if err != nil {
 		return {}, err
 	}

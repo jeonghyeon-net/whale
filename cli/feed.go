@@ -84,7 +84,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 		f.finishAnswer()
 		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = fmt.Sprintf("Whale-chan will retry in %s: %v", event.After.Round(time.Second), event.Cause)
+		f.problem = trf("feed_retry_fmt", event.After.Round(time.Second), event.Cause)
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
@@ -141,7 +141,7 @@ func (f *feed) finishTurn(err error) {
 	switch {
 	case errors.Is(err, context.Canceled):
 		if len(f.waiting) == 0 {
-			f.addReply("Interrupted · What should Whale-chan do instead?", dim)
+			f.addReply(tr("feed_interrupted"), dim)
 		}
 	case err != nil:
 		f.fail(err)
@@ -154,7 +154,7 @@ func (f *feed) finishTurn(err error) {
 func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.subagents[from] = pickOne(subagentThoughts)
+		f.subagents[from] = pickOne(trLines("subagent_thoughts"))
 	case loop.ToolStarted:
 		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:

@@ -10,62 +10,6 @@ import (
 
 var spinner = []rune("·∙•∙")
 
-var whaleMoments = []string{
-	"snacking on rice",
-	"swishing her tail",
-	"pretending to think",
-	"counting rice grains",
-	"hiding in a rice bowl",
-	"avoiding work",
-	"snoozing for a second",
-	"nibbling a rice ball",
-	"floating around",
-	"pouting cutely",
-	"flicking her fin ears",
-	"plotting a snack",
-	"begging for rice",
-	"daydreaming of lunch",
-	"doing her best",
-	"rearranging her apron",
-	"practicing her maid bow",
-	"guarding the rice pot",
-	"pretending not to be sleepy",
-	"whispering to her tail",
-	"negotiating for extra rice",
-	"tidying her headband",
-	"slacking off professionally",
-	"swimming in circles",
-	"wondering about dinner",
-	"procrastinating cutely",
-	"tail-wagging on purpose",
-	"trying her sleepy best",
-	"checking the snack drawer",
-	"avoiding extra chores",
-}
-
-var startupMoments = []string{
-	"is still half asleep",
-	"is looking for her slippers",
-	"is warming up the rice",
-	"is stretching her tail",
-	"is fixing her maid headband",
-	"is finally getting up",
-	"is hugging her pillow",
-	"is sniffing breakfast",
-	"is combing her messy hair",
-	"is practicing a curtsy",
-	"is hunting for her other sock",
-	"is dozing off again",
-	"is checking the rice cooker",
-	"is dusting her apron",
-	"is whispering good morning to her tail",
-	"is trying to remember her duties",
-	"is negotiating with the alarm clock",
-	"is pretending she woke up early",
-	"is putting on her maid face",
-	"is deciding what today's snack will be",
-}
-
 func (c *chat) view(columns, rows int) block {
 	var view block
 	if !c.isLeaving && len(c.pickers) == 0 && (c.busy == startingUp || (c.lead == nil && c.busy != "")) {
@@ -126,7 +70,7 @@ func (c *chat) addInput(view *block, columns, rows int) {
 	card.add(cardBottom(columns, c.footer()))
 	view.addWithCursor(card)
 	if c.showsKeys {
-		view.add(dim.paintAll(keyHelp)...)
+		view.add(dim.paintAll(trLines("key_help"))...)
 		return
 	}
 	if len(c.suggested.choices) > 0 {
@@ -145,7 +89,7 @@ func (c *chat) addPlainInput(view *block, columns, rows int) {
 	typed.column += 2
 	view.addWithCursor(typed)
 	if c.showsKeys {
-		view.add(dim.paintAll(keyHelp)...)
+		view.add(dim.paintAll(trLines("key_help"))...)
 		return
 	}
 	if len(c.suggested.choices) > 0 {
@@ -158,10 +102,13 @@ func (c *chat) addPlainInput(view *block, columns, rows int) {
 func (c *chat) placeholder() string {
 	switch {
 	case len(c.feed.waiting) > 0:
-		return "↑ edit queue · ctrl+enter steer now · ? shortcuts"
+		return tr("placeholder_queued")
 	}
-	now := time.Now()
+	now := nowLocal()
 	choices := placeholdersAt(now.Hour())
+	if len(choices) == 0 {
+		return "? shortcuts"
+	}
 	index := (now.Unix()/45 + int64(c.seed%uint64(len(choices)))) % int64(len(choices))
 	if index < 0 {
 		index = -index
@@ -180,15 +127,19 @@ func (c *chat) status(columns int) []string {
 	case c.feed.problem != "":
 		return hang(wrapWords(red.paint(clean(c.feed.problem)), columns-2), frame+" ", "  ")
 	case !started.IsZero():
-		order := shuffled(whaleMoments, c.seed^uint64(started.UnixNano()))
+		moments := trLines("active_moments")
+		if len(moments) == 0 {
+			return statusLine(frame, accent.paint(tr("wait_helpers")), columns)
+		}
+		order := shuffled(moments, c.seed^uint64(started.UnixNano()))
 		phase := int(time.Since(started) / (2600 * time.Millisecond))
 		if phase < 0 {
 			phase = 0
 		}
 		moment := order[phase%len(order)]
-		return statusLine(frame, accent.paint("Whale-chan is "+moment+"…")+dim.paint(" ("+c.progress()+")"), columns)
+		return statusLine(frame, accent.paint(trf("active_fmt", moment))+dim.paint(" ("+c.progress()+")"), columns)
 	case len(c.feed.subagents) > 0:
-		return statusLine(frame, accent.paint("Whale-chan is waiting for her helpers…"), columns)
+		return statusLine(frame, accent.paint(tr("wait_helpers")), columns)
 	}
 	return nil
 }
@@ -204,23 +155,23 @@ func statusLine(frame, text string, columns int) []string {
 func whaleBusy(busy string) string {
 	switch busy {
 	case startingUp:
-		return "Whale-chan is rubbing her eyes awake"
+		return tr("busy_starting")
 	case "signing in":
-		return "Whale-chan is showing her ID"
+		return tr("busy_signing_in")
 	case "summarizing the conversation":
-		return "Whale-chan is writing a little diary"
+		return tr("busy_summarizing")
 	case "loading models":
-		return "Whale-chan is browsing the menu"
+		return tr("busy_loading_models")
 	case "changing the model":
-		return "Whale-chan is trying a new look"
+		return tr("busy_changing_model")
 	case "running the command":
-		return "Whale-chan is tinkering"
+		return tr("busy_running_command")
 	case "copying":
-		return "Whale-chan is jotting it down"
+		return tr("busy_copying")
 	case "asking each account":
-		return "Whale-chan is asking around"
+		return tr("busy_asking")
 	default:
-		return "Whale-chan is " + busy
+		return trf("busy_default_fmt", busy)
 	}
 }
 
@@ -228,10 +179,14 @@ func (c *chat) addStartup(view *block, columns int) {
 	frame := aqua.paint(string(spinner[time.Now().UnixMilli()/160%int64(len(spinner))]))
 	line := ""
 	if c.busy == startingUp {
-		order := shuffled(startupMoments, c.seed)
-		moment := order[int(time.Now().UnixMilli()/1500)%len(order)]
-		line = "Whale-chan " + moment + "…"
-	} else {
+		moments := trLines("startup_moments")
+		if len(moments) > 0 {
+			order := shuffled(moments, c.seed)
+			moment := order[int(time.Now().UnixMilli()/1500)%len(order)]
+			line = trf("startup_fmt", moment)
+		}
+	}
+	if line == "" {
 		line = whaleBusy(c.busy) + "…"
 	}
 	status := frame + " " + accent.paint(line)
@@ -248,26 +203,26 @@ func (c *chat) addStartup(view *block, columns int) {
 }
 
 func (c *chat) progress() string {
-	return elapsed(c.feed.turn.started) + " · esc to interrupt"
+	return elapsed(c.feed.turn.started) + " · " + tr("progress_suffix")
 }
 
 func (c *chat) footer() string {
 	directory := shortPath(c.launch.options.Home, c.launch.options.Directory)
 	switch {
 	case c.isLeaving:
-		return "Press Ctrl-C again to exit"
+		return tr("footer_leaving")
 	case c.feed.results != nil:
-		return "Showing everything · ctrl+o to toggle"
+		return tr("footer_showing")
 	case c.lead == nil:
 		return directory
 	}
 	used := c.feed.tokens
 	parts := []string{c.lead.Route().String(), fmt.Sprintf("ctx %s/%s", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
 	if c.lead.AreJobsRunning() {
-		parts = append(parts, "jobs running")
+		parts = append(parts, tr("footer_jobs"))
 	}
 	if c.lead.IsPursuingGoal() {
-		parts = append(parts, "goal active")
+		parts = append(parts, tr("footer_goal"))
 	}
 	return strings.Join(append(parts, directory), " · ")
 }

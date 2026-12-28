@@ -8,6 +8,7 @@ import (
 	"math"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -18,6 +19,7 @@ type Tool struct {
 	Directory      string
 	Current        func() string
 	MaxOutputBytes int
+	Location       *time.Location
 }
 
 func (Tool) Name() string               { return "sessions" }
@@ -47,6 +49,13 @@ type arguments struct {
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
 	All    bool   `json:"all"`
+}
+
+func sessionTime(when time.Time, location *time.Location) string {
+	if location == nil {
+		location = time.Local
+	}
+	return when.In(location).Format("2006-01-02 15:04")
 }
 
 func (t Tool) root() string {
@@ -110,7 +119,7 @@ func (t Tool) list(args arguments) (string, error) {
 		if title == "" {
 			title = "(untitled)"
 		}
-		line := fmt.Sprintf("- %s · %s · %s", session.SessionID(one.Path), title, one.LastUsed.Local().Format("2006-01-02 15:04"))
+		line := fmt.Sprintf("- %s · %s · %s", session.SessionID(one.Path), title, sessionTime(one.LastUsed, t.Location))
 		if args.All {
 			line += " · " + one.Directory
 		}

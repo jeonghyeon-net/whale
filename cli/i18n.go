@@ -1,0 +1,115 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"time"
+)
+
+var activeLanguage = "en"
+var activeLocation = time.Local
+
+func currentLocation() *time.Location {
+	if activeLocation == nil {
+		return time.Local
+	}
+	return activeLocation
+}
+
+func nowLocal() time.Time {
+	return time.Now().In(currentLocation())
+}
+
+func normalizeLanguage(raw string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if index := strings.IndexAny(value, ".@"); index >= 0 {
+		value = value[:index]
+	}
+	value = strings.ReplaceAll(value, "_", "-")
+	switch {
+	case value == "ko" || value == "kr" || strings.HasPrefix(value, "ko-"):
+		return "ko"
+	case value == "ja" || value == "jp" || strings.HasPrefix(value, "ja-"):
+		return "ja"
+	case value == "zh-tw" || value == "zh-hk" || value == "zh-mo" || value == "zh-hant" || strings.HasPrefix(value, "zh-hant-"):
+		return "zh-Hant"
+	case value == "zh" || value == "zh-cn" || value == "zh-sg" || value == "zh-hans" || strings.HasPrefix(value, "zh-hans-") || strings.HasPrefix(value, "zh-cn-"):
+		return "zh-Hans"
+	case value == "en" || strings.HasPrefix(value, "en-"):
+		return "en"
+	case value == "" || value == "c" || value == "posix":
+		return ""
+	default:
+		return ""
+	}
+}
+
+func systemLanguage() string {
+	for _, name := range []string{"WHALE_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		if value := normalizeLanguage(os.Getenv(name)); value != "" {
+			return value
+		}
+	}
+	return "en"
+}
+
+func configureLocale(language, timezone string) error {
+	language = strings.TrimSpace(language)
+	if language == "" {
+		language = systemLanguage()
+	} else {
+		language = normalizeLanguage(language)
+		if language == "" {
+			language = "en"
+		}
+	}
+	if _, ok := localeTexts[language]; !ok {
+		language = "en"
+	}
+	location := time.Local
+	timezone = strings.TrimSpace(timezone)
+	if timezone != "" {
+		loaded, err := time.LoadLocation(timezone)
+		if err != nil {
+			return fmt.Errorf("unknown timezone %q", timezone)
+		}
+		location = loaded
+	}
+	activeLanguage = language
+	activeLocation = location
+	return nil
+}
+
+func tr(key string) string {
+	if catalog := localeTexts[activeLanguage]; catalog != nil {
+		if text, ok := catalog[key]; ok {
+			return text
+		}
+	}
+	if text, ok := localeTexts["en"][key]; ok {
+		return text
+	}
+	return key
+}
+
+func trf(key string, args ...any) string {
+	return fmt.Sprintf(tr(key), args...)
+}
+
+func trLines(key string) []string {
+	var lines []string
+	for line := range strings.SplitSeq(tr(key), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+func mascot() string { return tr("mascot") }
+
+func formatSessionTime(when time.Time) string {
+	return when.In(currentLocation()).Format("01-02 15:04")
+}

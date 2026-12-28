@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -35,10 +34,10 @@ func (c *chat) chooseSession(string) {
 		if description == "" {
 			description = clean(one.FirstMessage)
 		}
-		choices = append(choices, {label: one.LastUsed.Format("01-02 15:04"), description: description})
+		choices = append(choices, {label: formatSessionTime(one.LastUsed), description: description})
 	}
 	resume := func(index int) { c.open(resuming(sessions[index].Path), "") }
-	c.pick(&picker{title: "Session", choices: choices, done: func(answer picked) { answer.first(resume) }})
+	c.pick(&picker{title: tr("picker_session"), choices: choices, done: func(answer picked) { answer.first(resume) }})
 }
 
 func (l launch) sessionsHere() ([]session.Overview, error) {
@@ -87,7 +86,7 @@ func (c *chat) cleanSessions(argument string) {
 	} else if text != "" {
 		value, err := strconv.Atoi(text)
 		if err != nil || value < 1 {
-			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], or /clean here [N]"))
+			c.feed.fail(errors.New(tr("clean_usage")))
 			return
 		}
 		keep = value
@@ -96,7 +95,7 @@ func (c *chat) cleanSessions(argument string) {
 	if text != "" && directory != "" {
 		value, err := strconv.Atoi(text)
 		if err != nil || value < 1 {
-			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], or /clean here [N]"))
+			c.feed.fail(errors.New(tr("clean_usage")))
 			return
 		}
 		keep = value
@@ -106,24 +105,17 @@ func (c *chat) cleanSessions(argument string) {
 	if err != nil {
 		c.feed.fail(err)
 	}
-	scope := "overall"
+	scope := tr("clean_scope_all")
 	if directory != "" {
-		scope = "in this directory"
+		scope = tr("clean_scope_here")
 	}
 	if len(removed) == 0 {
-		c.feed.note(fmt.Sprintf("No old sessions to clean (keeping the newest %d %s).", keep, scope))
+		c.feed.note(trf("clean_empty_fmt", keep, scope))
 		return
 	}
 	dirs := map[string]bool{}
 	for _, one := range removed {
 		dirs[one.Directory] = true
 	}
-	c.feed.note(fmt.Sprintf("Cleaned %d old session%s across %d director%s (keeping the newest %d %s).", len(removed), plural(len(removed)), len(dirs), map[bool]string{true: "y", false: "ies"}[len(dirs) == 1], keep, scope))
-}
-
-func plural(count int) string {
-	if count == 1 {
-		return ""
-	}
-	return "s"
+	c.feed.note(trf("clean_done_fmt", len(removed), len(dirs), keep, scope))
 }

@@ -20,6 +20,8 @@ type settings struct {
 	SearchServices []*web_search.Service `json:"search_services"`
 	Sessions       sessionSettings       `json:"sessions"`
 	Notifications  notificationSettings  `json:"notifications"`
+	Language       string                `json:"language"`
+	Timezone       string                `json:"timezone"`
 }
 
 type notificationSettings struct {

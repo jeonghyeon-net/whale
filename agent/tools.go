@@ -59,7 +59,7 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		wait_agent.Tool{Inbox: a},
 		todo_write.Tool{},
 		sessiontitletool.Tool{Sessions: sessionTitles{team: a.team}},
-		sessionstool.Tool{Home: a.team.options.Home, Directory: directory, MaxOutputBytes: maxBytes, Current: func() string {
+		sessionstool.Tool{Home: a.team.options.Home, Directory: directory, MaxOutputBytes: maxBytes, Location: a.team.options.Location, Current: func() string {
 			if a.team.lead == nil || a.team.lead.session == nil {
 				return ""
 			}

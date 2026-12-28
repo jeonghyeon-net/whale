@@ -129,34 +129,23 @@ func lastAnswer(messages []session.Message) (text string) {
 func commandChoices(commands []command) []choice {
 	var choices []choice
 	for _, command := range commands {
-		choices = append(choices, {label: "/" + command.name, description: clean(command.description)})
+		choices = append(choices, {label: "/" + command.name, description: clean(commandDescription(command))})
 	}
 	return choices
+}
+
+func commandDescription(one command) string {
+	if text := tr("cmd_" + one.name); text != "cmd_"+one.name {
+		return text
+	}
+	return one.description
 }
 
 func (c *chat) showHelp(string) {
 	var lines []string
 	for _, command := range commands {
-		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, command.description))
+		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, commandDescription(command)))
 	}
-	lines = append(lines, "/<skill>  use a skill", "")
-	c.feed.note(strings.Join(append(lines, keyHelp...), "\n"))
-}
-
-var keyHelp = []string{
-	"  ! command     run a shell command and show it to the model",
-	"  / command     run a command or a skill",
-	"  @ path        refer to a file or folder; drag or paste files and images",
-	"  ctrl+v        paste an image or text from the clipboard",
-	"  enter         send; while Whale-chan works, the message joins the current turn",
-	"  ctrl+enter    send the input and steer Whale-chan right away",
-	"  alt+enter     new line",
-	"  esc           interrupt; queued messages go next; twice clears the input",
-	"  up, down      earlier prompts; up first takes back messages that still wait",
-	"  ctrl+r        search earlier prompts",
-	"  ctrl+o        show or hide all tool output",
-	"  ctrl+t        show or hide the todo list",
-	"  ctrl+l        draw the screen again",
-	"  ctrl+c        clear the input, interrupt, or press twice to quit",
-	"  ?             show or hide this shortcut help",
+	lines = append(lines, tr("help_skill"), "")
+	c.feed.note(strings.Join(append(lines, trLines("key_help")...), "\n"))
 }

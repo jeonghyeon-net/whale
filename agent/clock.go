@@ -9,10 +9,15 @@ const clockInterval = 10 * time.Minute
 
 type clock struct {
 	lastReading time.Time
+	location    *time.Location
 }
 
 func (c *clock) remind() string {
-	now := time.Now()
+	location := c.location
+	if location == nil {
+		location = time.Local
+	}
+	now := time.Now().In(location)
 	elapsed := now.Round(0).Sub(c.lastReading.Round(0))
 	if elapsed < clockInterval {
 		return ""

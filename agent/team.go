@@ -55,7 +55,7 @@ func (t *team) newAgent(name Name, model *model) *Agent {
 }
 
 func (t *team) newAgentWith(jobs *bash.Jobs, name Name, model *model) *Agent {
-	created := &Agent{name: name, team: t, jobs: jobs}
+	created := &Agent{name: name, team: t, jobs: jobs, clock: clock{location: t.options.Location}}
 	created.use(model)
 	return created
 }
