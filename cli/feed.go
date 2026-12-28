@@ -83,7 +83,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 		f.finishAnswer()
 		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = fmt.Sprintf("Retrying in %s: %v", event.After.Round(time.Second), event.Cause)
+		f.problem = fmt.Sprintf("Whale-chan will retry in %s: %v", event.After.Round(time.Second), event.Cause)
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
@@ -126,11 +126,11 @@ func (f *feed) finishTurn(err error) {
 	f.tools, f.problem, f.turn = nil, "", turn{}
 	switch {
 	case errors.Is(err, context.Canceled):
-		f.addReply("Interrupted · What should whale do instead?", dim)
+		f.addReply("Interrupted · What should Whale-chan do instead?", dim)
 	case err != nil:
 		f.fail(err)
 	case worked >= noticeableTurn:
-		line := dim.paint("✻ Swam for " + worked.Round(time.Second).String())
+		line := dim.paint("✻ Whale-chan finished in " + worked.Round(time.Second).String())
 		f.add(noteEntry, func(frame) []string { return []string{line} })
 	}
 }
@@ -138,11 +138,11 @@ func (f *feed) finishTurn(err error) {
 func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.subagents[from] = "Thinking…"
+		f.subagents[from] = "Pondering…"
 	case loop.ToolStarted:
 		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:
-		f.subagents[from] = fmt.Sprintf("Retrying: %v", event.Cause)
+		f.subagents[from] = fmt.Sprintf("Giving it another go: %v", event.Cause)
 	case loop.TurnFinished:
 		delete(f.subagents, from)
 	}

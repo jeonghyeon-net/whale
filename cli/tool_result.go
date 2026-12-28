@@ -39,7 +39,7 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 
 func (r *toolReport) describeOutput(result string) {
 	if strings.HasPrefix(result, "started ") {
-		r.summary = []string{"Running in the background"}
+		r.summary = []string{"Swimming in the background"}
 		return
 	}
 	if output, code, hasFailed := cutExitCode(result); hasFailed {

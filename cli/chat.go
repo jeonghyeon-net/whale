@@ -148,7 +148,7 @@ func (c *chat) finishWork(report func(), err error) {
 	case err == nil:
 		report()
 	case errors.Is(err, context.Canceled):
-		c.feed.note("Canceled")
+		c.feed.note("Whale-chan stopped.")
 	default:
 		c.feed.fail(err)
 	}

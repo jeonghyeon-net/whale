@@ -53,7 +53,7 @@ func TestToolsShowWhatTheyDid(t *testing.T) {
 	bash := session.ToolCall{ID: "2", Name: "bash", Arguments: `{"command":"go test"}`}
 	got := showAll(shown, loop.ToolStarted{Call: edit}, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "1"})
 	want(t, got, "Update(a.go)\n  Added 2 lines, removed 1 line\n    a\n  - x\n  + y\n  + z\n    b")
-	want(t, visible(shown.view(40)), "Bash(go test)\n  Running… 0s")
+	want(t, visible(shown.view(40)), "Bash(go test)\n  Nibbling through it… 0s")
 	got = showAll(shown, loop.ToolFinished{CallID: "2", Result: "1\n2\n3\n4\n5"})
 	want(t, got, "\nBash(go test)\n  1\n  2\n  3\n  … +2 lines (ctrl+o to expand)")
 	shown.results = map[session.ToolCallID]string{"2": "1\n2\n3\n4\n5"}
@@ -85,7 +85,7 @@ func TestSentMessagesWaitUntilTheyAreRead(t *testing.T) {
 
 func TestTurnEndings(t *testing.T) {
 	shown := newFeed("/work")
-	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "half\n  Interrupted · What should whale do instead?")
+	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "half\n  Interrupted · What should Whale-chan do instead?")
 	want(t, shown.turn.started.IsZero(), true)
 	want(t, showAll(shown, loop.TurnFinished{Err: errors.New("no money")}), "  no money")
 }

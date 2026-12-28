@@ -10,10 +10,40 @@ import (
 
 var spinner = []rune("·∘○◌○∘·")
 
-var verbs = []string{"Diving", "Splashing", "Surfacing", "Swimming", "Gliding", "Bubbling", "Cruising", "Spouting", "Skimming", "Migrating"}
+var whaleMoments = []string{
+	"snacking on rice",
+	"swishing her tail",
+	"pretending to think",
+	"counting rice grains",
+	"hiding in a rice bowl",
+	"avoiding work",
+	"snoozing for a second",
+	"nibbling a rice ball",
+	"floating around",
+	"pouting cutely",
+	"flicking her fin ears",
+	"plotting a snack",
+	"begging for rice",
+	"daydreaming of lunch",
+	"doing her best",
+}
+
+var startupMoments = []string{
+	"is still half asleep",
+	"is looking for her slippers",
+	"is warming up the rice",
+	"is stretching her tail",
+	"is fixing her maid headband",
+	"is finally getting up",
+}
 
 func (c *chat) view(columns, rows int) block {
 	var view block
+	if !c.isLeaving && len(c.pickers) == 0 && (c.busy == startingUp || (c.lead == nil && c.busy != "")) {
+		c.addStartup(&view, columns)
+		view.keepLast(rows - 1)
+		return view
+	}
 	view.addPart(c.feed.view(columns))
 	if status := c.status(columns); len(status) > 0 {
 		view.addPart(append(status, c.feed.belowStatus(columns)...))
@@ -101,7 +131,7 @@ func (c *chat) placeholder() string {
 	case len(c.feed.waiting) > 0:
 		return "↑ edit queue · ctrl+enter / ctrl+x ctrl+s send · ?"
 	}
-	return "Message · ? shortcuts"
+	return "Tell Whale-chan · ? shortcuts"
 }
 
 func (c *chat) status(columns int) []string {
@@ -111,16 +141,60 @@ func (c *chat) status(columns int) []string {
 	case c.isLeaving:
 		return nil
 	case c.busy != "":
-		return []string{frame + " " + accent.paint(strings.ToUpper(c.busy[:1])+c.busy[1:]+"…")}
+		return []string{frame + " " + accent.paint(whaleBusy(c.busy)+"…")}
 	case c.feed.problem != "":
 		return hang(wrapWords(red.paint(clean(c.feed.problem)), columns-2), frame+" ", "  ")
 	case !started.IsZero():
-		verb := verbs[started.Unix()%int64(len(verbs))]
-		return []string{frame + " " + accent.paint(verb+"…") + dim.paint(" ("+c.progress()+")")}
+		moment := whaleMoments[started.Unix()%int64(len(whaleMoments))]
+		return []string{frame + " " + accent.paint("Whale-chan is "+moment+"…") + dim.paint(" ("+c.progress()+")")}
 	case len(c.feed.subagents) > 0:
-		return []string{frame + " " + accent.paint("Waiting for agents…")}
+		return []string{frame + " " + accent.paint("Whale-chan is waiting for her helpers…")}
 	}
 	return nil
+}
+
+func whaleBusy(busy string) string {
+	switch busy {
+	case startingUp:
+		return "Whale-chan is rubbing her eyes awake"
+	case "signing in":
+		return "Whale-chan is showing her ID"
+	case "summarizing the conversation":
+		return "Whale-chan is writing a little diary"
+	case "loading models":
+		return "Whale-chan is browsing the menu"
+	case "changing the model":
+		return "Whale-chan is trying a new look"
+	case "running the command":
+		return "Whale-chan is tinkering"
+	case "copying":
+		return "Whale-chan is jotting it down"
+	case "asking each account":
+		return "Whale-chan is asking around"
+	default:
+		return "Whale-chan is " + busy
+	}
+}
+
+func (c *chat) addStartup(view *block, columns int) {
+	frame := aqua.paint(string(spinner[time.Now().UnixMilli()/160%int64(len(spinner))]))
+	line := ""
+	if c.busy == startingUp {
+		moment := startupMoments[time.Now().UnixMilli()/1600%int64(len(startupMoments))]
+		line = "Whale-chan " + moment + "…"
+	} else {
+		line = whaleBusy(c.busy) + "…"
+	}
+	status := frame + " " + accent.paint(line)
+	if columns < 20 {
+		view.add(status)
+		return
+	}
+	card := block{row: 1, column: 4}
+	card.add(cardTop(columns, "whale"))
+	card.add(rule.paint("│ ") + padded("  "+status, columns-4) + rule.paint(" │"))
+	card.add(cardBottom(columns, ""))
+	view.addWithCursor(card)
 }
 
 func (c *chat) progress() string {

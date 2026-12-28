@@ -55,7 +55,7 @@ func (f *feed) addTool(call session.ToolCall, result string, took time.Duration,
 	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: accent}
 	switch {
 	case errors.Is(err, context.Canceled):
-		report.mark, report.summary = red, []string{"Interrupted"}
+		report.mark, report.summary = red, []string{"Whale-chan stopped it"}
 	case err != nil:
 		report.mark, report.painted = red, red
 		report.preview("Error: " + err.Error())
