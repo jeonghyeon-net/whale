@@ -38,8 +38,15 @@ func shortNotice(text string) (style, string) {
 			status = found[2]
 		}
 		extra := found[3]
-		if code, ok := strings.CutPrefix(extra, "exit code: "); ok {
-			extra = trf("job_exit_fmt", code)
+		switch {
+		case strings.HasPrefix(extra, "exit code: "):
+			extra = trf("job_exit_fmt", strings.TrimPrefix(extra, "exit code: "))
+		case strings.HasPrefix(extra, "signal: "):
+			extra = trf("job_detail_signal_fmt", strings.TrimPrefix(extra, "signal: "))
+		case extra == "killed before exit":
+			extra = tr("job_detail_killed_before_exit")
+		case extra == "exit code: 0; a process it left behind is still running, and its later output is not shown":
+			extra = tr("job_detail_left_process")
 		}
 		return endStyle(isGood), trf("notice_job_fmt", found[1], status, extra)
 	}

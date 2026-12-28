@@ -230,6 +230,7 @@ func TestLocalizedFormatsRenderWithoutDiagnostics(t *testing.T) {
 		"fork_list_fmt": {"abc", "2s", "prompt"}, "signed_in_fmt": {"provider", "main"},
 		"login_no_login_fmt": {"provider", "/tmp/settings.json"}, "notice_agent_fmt": {"one", "finished"},
 		"notice_job_fmt": {"ls", "completed", "exit code: 0"}, "job_exit_fmt": {"0"},
+		"job_detail_signal_fmt": {"terminated"},
 	}
 	for _, language := range []string{"en", "ko", "ja", "zh-Hans", "zh-Hant"} {
 		if err := configureLocale(language, "UTC"); err != nil {
