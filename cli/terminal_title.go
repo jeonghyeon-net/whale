@@ -9,11 +9,7 @@ import (
 const defaultTerminalTitle = "whale"
 
 func terminalWindowTitle(sessionTitle string) string {
-	sessionTitle = cleanTerminalTitle(sessionTitle)
-	if sessionTitle == "" {
-		return "Whale-chan"
-	}
-	return sessionTitle
+	return cleanTerminalTitle(sessionTitle)
 }
 
 func cleanTerminalTitle(text string) string {

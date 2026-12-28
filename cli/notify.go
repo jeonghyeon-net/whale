@@ -23,13 +23,13 @@ func (c *chat) queueTurnNotification(started time.Time, err error) {
 
 func turnNotificationMessage(worked time.Duration, err error) string {
 	if err != nil {
-		return "Whale-chan needs help: " + shorten(clean(err.Error()), 80)
+		return "Needs help: " + shorten(clean(err.Error()), 80)
 	}
 	rounded := worked.Round(time.Second)
 	if rounded < time.Second {
-		return "Whale-chan finished"
+		return "Finished"
 	}
-	return "Whale-chan finished in " + rounded.String()
+	return "Finished in " + rounded.String()
 }
 
 func cleanNotificationText(text string) string {
@@ -70,8 +70,11 @@ func terminalNotificationSequence(message string) string {
 	switch {
 	case isAppleTerminal():
 		return ""
-	case isWezTerm() || isGhostty():
+	case isGhostty() || isWezTerm():
 		return "\x1b]777;notify;Whale-chan;" + message + "\x07"
+	case isKitty():
+		return "\x1b]99;i=whale:d=0;Whale-chan\x1b\\" +
+			"\x1b]99;i=whale:d=1:p=body;" + message + "\x1b\\"
 	default:
 		return "\x1b]9;" + message + "\x07"
 	}
@@ -87,6 +90,10 @@ func isWezTerm() bool {
 
 func isGhostty() bool {
 	return os.Getenv("GHOSTTY_RESOURCES_DIR") != "" || strings.EqualFold(os.Getenv("TERM_PROGRAM"), "ghostty")
+}
+
+func isKitty() bool {
+	return os.Getenv("KITTY_WINDOW_ID") != "" || strings.EqualFold(os.Getenv("TERM"), "xterm-kitty")
 }
 
 func desktopNotificationCommand(message string) (string, []string, bool) {

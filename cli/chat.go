@@ -214,7 +214,7 @@ func (c *chat) draw() {
 	if c.display.draw(finished, live, isRedraw) != nil {
 		c.quit()
 	}
-	if showTitle {
+	if showTitle && title != "" {
 		c.writeTerminalTitle(title)
 	}
 	c.sendNotifications(notifies)

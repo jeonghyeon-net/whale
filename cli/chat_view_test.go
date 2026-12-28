@@ -20,7 +20,7 @@ func TestTerminalTitleShowsSessionTitle(t *testing.T) {
 	if got := terminalWindowTitle("파이썬 피보나치 수열 구현"); got != "파이썬 피보나치 수열 구현" {
 		t.Fatalf("got %q", got)
 	}
-	if got := terminalWindowTitle(""); got != "Whale-chan" {
+	if got := terminalWindowTitle(""); got != "" {
 		t.Fatalf("empty got %q", got)
 	}
 	sequence := terminalTitleSequence("bad\x07\x1b]title")
