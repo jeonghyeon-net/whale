@@ -7,6 +7,7 @@ import (
 
 type Delta struct {
 	Content          string          `json:"content"`
+	Refusal          string          `json:"refusal"`
 	ReasoningContent string          `json:"reasoning_content"`
 	Reasoning        string          `json:"reasoning"`
 	ToolCalls        []ToolCallDelta `json:"tool_calls"`
