@@ -301,13 +301,6 @@ func (f *feed) readImagePreview(call session.ToolCall) []string {
 	if err != nil {
 		return nil
 	}
-	caption := imageCaption("", data)
-	viewer, openErr := openImageViewer(resolved)
-	switch {
-	case openErr == nil:
-		caption += " · opened in " + viewer
-	default:
-		caption += " · " + resolved
-	}
-	return []string{dim.paint("  " + caption)}
+	columns, rows := windowSize()
+	return inlineImageLines(data, min(max(columns-6, 16), 36), max(rows-8, 8))
 }

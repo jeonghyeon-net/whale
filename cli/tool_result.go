@@ -20,7 +20,6 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 	case "read":
 		r.summarize("Read "+countOf(len(numberedLine.FindAllString(result, -1)), "line"), result)
 	case "read_image":
-		r.summary = []string{"Read image"}
 	case "glob":
 		r.summarize("Found "+countOf(foundLines(result), "file"), result)
 	case "grep":
