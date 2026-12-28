@@ -30,6 +30,7 @@ type feed struct {
 	hidesTodos  bool
 	waiting     []string
 	problem     string
+	titleDirty  bool
 	turn        turn
 	tokens      tokens
 }

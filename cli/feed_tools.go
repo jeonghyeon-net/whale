@@ -38,6 +38,9 @@ func (f *feed) finishTool(finished loop.ToolFinished) {
 	}
 	call, took := f.tools[index].call, time.Since(f.tools[index].started)
 	f.tools = slices.Delete(f.tools, index, index+1)
+	if call.Name == "set_session_title" && finished.Err == nil {
+		f.titleDirty = true
+	}
 	if call.Name == "todo_write" && finished.Err == nil {
 		f.todos, _ = todo_write.Parse([]byte(call.Arguments))
 		return

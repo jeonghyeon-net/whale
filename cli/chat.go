@@ -117,6 +117,7 @@ func closeReplaced(previous *agent.Agent, openingFailed error) {
 func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
 	options := c.launch.options
 	next.welcome(opened.Route(), shortPath(options.Home, options.Directory))
+	next.titleDirty = true
 	if c.lead == nil {
 		next.entries = append(next.entries, c.feed.entries...)
 	}
@@ -190,10 +191,20 @@ func (c *chat) draw() {
 	}
 	finished, isRedraw := c.feed.takeNew(size.columns-1, c.needsRedraw), c.needsRedraw
 	c.needsRedraw = false
+	title := ""
+	showTitle := false
+	if c.lead != nil && c.feed.titleDirty {
+		c.feed.titleDirty = false
+		title = terminalWindowTitle(c.lead.SessionTitle())
+		showTitle = true
+	}
 	live := c.view(size.columns-1, size.rows)
 	c.mutex.Unlock()
 	if c.display.draw(finished, live, isRedraw) != nil {
 		c.quit()
+	}
+	if showTitle {
+		c.writeTerminalTitle(title)
 	}
 }
 
@@ -212,6 +223,7 @@ func (c *chat) close() error {
 	finished := c.feed.takeNew(c.size.columns-1, false)
 	c.mutex.Unlock()
 	c.display.draw(finished, {lines: {""}}, false)
+	c.writeTerminalTitle(defaultTerminalTitle)
 	if lead == nil {
 		return nil
 	}

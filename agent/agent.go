@@ -32,6 +32,7 @@ func (a *Agent) ReadsImages() bool              { return a.currentModel().ReadsI
 func (a *Agent) Interrupt()                     { a.loop.Interrupt() }
 func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
+func (a *Agent) SessionTitle() string           { return a.session.Title() }
 func (a *Agent) Problems() []error              { return a.team.servers.Problems() }
 
 func (a *Agent) ForkSessionPath() (string, error) {
