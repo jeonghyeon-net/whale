@@ -7,9 +7,9 @@ import (
 
 func TestInputContentMatchesWireFormat(t *testing.T) {
 	content := []InputContent{
-		ImageContent{ImageURL: {MediaType: "image/png", Data: []byte("i")}},
+		ImageContent{ImageURL: {Format: ImageFormatPNG, Data: []byte("i")}},
 		FileContent{Filename: "a.pdf", FileData: {MediaType: "application/pdf", Data: []byte("f")}},
-		AudioContent{AudioURL: {MediaType: "audio/wav", Data: []byte("a")}},
+		AudioContent{AudioURL: {Format: AudioFormatWAV, Data: []byte("a")}},
 	}
 	want := `[{"type":"input_image","image_url":"data:image/png;base64,aQ=="},` +
 		`{"type":"input_file","filename":"a.pdf","file_data":"data:application/pdf;base64,Zg=="},` +

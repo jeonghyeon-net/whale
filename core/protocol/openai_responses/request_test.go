@@ -8,7 +8,7 @@ import (
 func TestRequestMatchesWireFormat(t *testing.T) {
 	input := []InputItem{
 		UserMessage{Content: {TextContent{Text: "u"}}},
-		OutputItem{Type: OutputItemFunctionCall, CallID: "a", Name: "bash", Arguments: "{}"},
+		OutputItem{Type: OutputItemFunctionCall, FunctionCall: {CallID: "a", Name: "bash", Arguments: "{}"}},
 		FunctionCallOutput{CallID: "a", Output: {TextContent{Text: "o"}}},
 	}
 	tools := []Tool{{Name: "bash", Parameters: JSONSchema(`{}`)}}

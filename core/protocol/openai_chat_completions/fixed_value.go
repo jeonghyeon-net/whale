@@ -1,5 +1,7 @@
 package openai_chat_completions
 
+import "encoding/json/jsontext"
+
 type (
 	systemRole     struct{}
 	userRole       struct{}
@@ -10,16 +12,22 @@ type (
 	imageURLType   struct{}
 	fileType       struct{}
 	inputAudioType struct{}
+	jsonSchemaType struct{}
 	alwaysTrue     struct{}
 )
 
-func (systemRole) MarshalText() ([]byte, error)     { return []byte("system"), nil }
-func (userRole) MarshalText() ([]byte, error)       { return []byte("user"), nil }
-func (assistantRole) MarshalText() ([]byte, error)  { return []byte("assistant"), nil }
-func (toolRole) MarshalText() ([]byte, error)       { return []byte("tool"), nil }
-func (functionType) MarshalText() ([]byte, error)   { return []byte("function"), nil }
-func (textType) MarshalText() ([]byte, error)       { return []byte("text"), nil }
-func (imageURLType) MarshalText() ([]byte, error)   { return []byte("image_url"), nil }
-func (fileType) MarshalText() ([]byte, error)       { return []byte("file"), nil }
-func (inputAudioType) MarshalText() ([]byte, error) { return []byte("input_audio"), nil }
-func (alwaysTrue) MarshalJSON() ([]byte, error)     { return []byte("true"), nil }
+func (systemRole) MarshalJSONTo(e *jsontext.Encoder) error     { return writeString(e, "system") }
+func (userRole) MarshalJSONTo(e *jsontext.Encoder) error       { return writeString(e, "user") }
+func (assistantRole) MarshalJSONTo(e *jsontext.Encoder) error  { return writeString(e, "assistant") }
+func (toolRole) MarshalJSONTo(e *jsontext.Encoder) error       { return writeString(e, "tool") }
+func (functionType) MarshalJSONTo(e *jsontext.Encoder) error   { return writeString(e, "function") }
+func (textType) MarshalJSONTo(e *jsontext.Encoder) error       { return writeString(e, "text") }
+func (imageURLType) MarshalJSONTo(e *jsontext.Encoder) error   { return writeString(e, "image_url") }
+func (fileType) MarshalJSONTo(e *jsontext.Encoder) error       { return writeString(e, "file") }
+func (inputAudioType) MarshalJSONTo(e *jsontext.Encoder) error { return writeString(e, "input_audio") }
+func (jsonSchemaType) MarshalJSONTo(e *jsontext.Encoder) error { return writeString(e, "json_schema") }
+func (alwaysTrue) MarshalJSONTo(e *jsontext.Encoder) error     { return e.WriteToken(jsontext.True) }
+
+func writeString(encoder *jsontext.Encoder, value string) error {
+	return encoder.WriteToken(jsontext.String(value))
+}

@@ -6,13 +6,13 @@ import (
 )
 
 func TestOutputItemSurvivesRoundTrip(t *testing.T) {
-	want := `{"type":"reasoning","encrypted_content":"e","id":"r","summary":[]}`
+	want := `{"type":"reasoning","id":"r","summary":[],"encrypted_content":"e","status":"completed"}`
 
 	var item OutputItem
 	if err := json.Unmarshal([]byte(want), &item); err != nil {
 		t.Fatal(err)
 	}
-	got, err := json.Marshal(item, json.Deterministic(true))
+	got, err := json.Marshal(item)
 	if err != nil || string(got) != want {
 		t.Fatalf("%v\n got %s\nwant %s", err, got, want)
 	}

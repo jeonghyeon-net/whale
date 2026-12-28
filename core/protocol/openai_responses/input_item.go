@@ -9,7 +9,7 @@ type UserMessage struct {
 
 type FunctionCallOutput struct {
 	Type   functionCallOutputType `json:"type"`
-	CallID string                 `json:"call_id"`
+	CallID CallID                 `json:"call_id"`
 	Output []InputContent         `json:"output"`
 }
 

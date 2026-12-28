@@ -7,7 +7,7 @@ import (
 
 func TestUserContentMatchesWireFormat(t *testing.T) {
 	content := []UserContent{
-		ImageContent{ImageURL: {URL: {MediaType: "image/png", Data: []byte("i")}}},
+		ImageContent{ImageURL: {URL: {Format: ImageFormatPNG, Data: []byte("i")}}},
 		PDFContent{File: {Filename: "a.pdf", Data: PDF("f")}},
 		AudioContent{InputAudio: {Data: []byte("a"), Format: AudioFormatWAV}},
 	}

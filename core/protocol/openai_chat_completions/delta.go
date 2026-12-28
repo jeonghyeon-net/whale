@@ -19,12 +19,12 @@ func (d Delta) ReasoningText() string {
 
 type ToolCallDelta struct {
 	Index        int               `json:"index"`
-	ID           string            `json:"id"`
+	ID           ToolCallID        `json:"id"`
 	Function     FunctionCallDelta `json:"function"`
 	ExtraContent jsontext.Value    `json:"extra_content"`
 }
 
 type FunctionCallDelta struct {
-	Name              string `json:"name"`
-	ArgumentsFragment string `json:"arguments"`
+	Name              ToolName `json:"name"`
+	ArgumentsFragment string   `json:"arguments"`
 }

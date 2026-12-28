@@ -15,15 +15,16 @@ type UserMessage struct {
 type AssistantMessage struct {
 	Role             assistantRole `json:"role"`
 	Content          string        `json:"content"`
+	Refusal          string        `json:"refusal,omitzero"`
 	ReasoningContent string        `json:"reasoning_content,omitzero"`
 	Reasoning        string        `json:"reasoning,omitzero"`
 	ToolCalls        []ToolCall    `json:"tool_calls,omitempty"`
 }
 
 type ToolMessage struct {
-	Role       toolRole `json:"role"`
-	ToolCallID string   `json:"tool_call_id"`
-	Content    string   `json:"content"`
+	Role       toolRole   `json:"role"`
+	ToolCallID ToolCallID `json:"tool_call_id"`
+	Content    string     `json:"content"`
 }
 
 func (SystemMessage) isMessage()    {}

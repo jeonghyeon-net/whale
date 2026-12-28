@@ -1,5 +1,7 @@
 package openai_responses
 
+import "encoding/json/jsontext"
+
 type (
 	userRole               struct{}
 	functionType           struct{}
@@ -8,18 +10,25 @@ type (
 	inputImageType         struct{}
 	inputFileType          struct{}
 	inputAudioType         struct{}
+	jsonSchemaType         struct{}
 	alwaysTrue             struct{}
 	alwaysFalse            struct{}
 )
 
-func (userRole) MarshalText() ([]byte, error)     { return []byte("user"), nil }
-func (functionType) MarshalText() ([]byte, error) { return []byte("function"), nil }
-func (functionCallOutputType) MarshalText() ([]byte, error) {
-	return []byte("function_call_output"), nil
+func (userRole) MarshalJSONTo(e *jsontext.Encoder) error       { return writeString(e, "user") }
+func (functionType) MarshalJSONTo(e *jsontext.Encoder) error   { return writeString(e, "function") }
+func (inputTextType) MarshalJSONTo(e *jsontext.Encoder) error  { return writeString(e, "input_text") }
+func (inputImageType) MarshalJSONTo(e *jsontext.Encoder) error { return writeString(e, "input_image") }
+func (inputFileType) MarshalJSONTo(e *jsontext.Encoder) error  { return writeString(e, "input_file") }
+func (inputAudioType) MarshalJSONTo(e *jsontext.Encoder) error { return writeString(e, "input_audio") }
+func (jsonSchemaType) MarshalJSONTo(e *jsontext.Encoder) error { return writeString(e, "json_schema") }
+func (alwaysTrue) MarshalJSONTo(e *jsontext.Encoder) error     { return e.WriteToken(jsontext.True) }
+func (alwaysFalse) MarshalJSONTo(e *jsontext.Encoder) error    { return e.WriteToken(jsontext.False) }
+
+func (functionCallOutputType) MarshalJSONTo(e *jsontext.Encoder) error {
+	return writeString(e, "function_call_output")
 }
-func (inputTextType) MarshalText() ([]byte, error)  { return []byte("input_text"), nil }
-func (inputImageType) MarshalText() ([]byte, error) { return []byte("input_image"), nil }
-func (inputFileType) MarshalText() ([]byte, error)  { return []byte("input_file"), nil }
-func (inputAudioType) MarshalText() ([]byte, error) { return []byte("input_audio"), nil }
-func (alwaysTrue) MarshalJSON() ([]byte, error)     { return []byte("true"), nil }
-func (alwaysFalse) MarshalJSON() ([]byte, error)    { return []byte("false"), nil }
+
+func writeString(encoder *jsontext.Encoder, value string) error {
+	return encoder.WriteToken(jsontext.String(value))
+}
