@@ -1,0 +1,44 @@
+package write
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"io/fs"
+	"path/filepath"
+)
+
+func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
+	arguments, err := parseArguments(data)
+	if err != nil {
+		return "", err
+	}
+	path := t.resolve(arguments.FilePath)
+	target, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return create(path, *arguments.Content)
+	}
+	if err != nil {
+		return "", err
+	}
+	return replace(ctx, target, *arguments.Content)
+}
+
+func create(path, content string) (string, error) {
+	if err := createFile(path, content); err != nil {
+		return "", err
+	}
+	return "Created " + path, nil
+}
+
+func replace(ctx context.Context, path, content string) (string, error) {
+	file, err := openLocked(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	if err := replaceFile(file, content); err != nil {
+		return "", err
+	}
+	return "Replaced " + path, nil
+}

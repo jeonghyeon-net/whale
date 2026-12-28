@@ -1,0 +1,99 @@
+package write
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+)
+
+func TestWriteCreatesDirectories(t *testing.T) {
+	directory := t.TempDir()
+	mustRun(t, directory, `{"file_path": "a/b/file", "content": "hello"}`)
+	wantFile(t, filepath.Join(directory, "a/b/file"), "hello")
+	wantOnlyFile(t, filepath.Join(directory, "a/b"))
+}
+
+func TestWriteKeepsModeAndLink(t *testing.T) {
+	directory, links := t.TempDir(), t.TempDir()
+	path := save(t, directory, "old")
+	if err := os.Symlink(path, filepath.Join(links, "link")); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, links, `{"file_path": "link", "content": ""}`)
+	wantFile(t, path, "")
+	wantOnlyFile(t, directory)
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode() != 0o640 {
+		t.Fatalf("mode is %v, error is %v", info.Mode(), err)
+	}
+}
+
+func TestWriteRefusesBadTargets(t *testing.T) {
+	directory := t.TempDir()
+	mustFail(t, directory, `{"file_path": "file"}`)
+	mustFail(t, directory, `{"file_path": ".", "content": ""}`)
+	mustFail(t, directory, `{"file_path": "/dev/null/file", "content": ""}`)
+}
+
+func TestWriteNeverLeavesPartialFile(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, strings.Repeat("0", 1<<20))
+	var writers sync.WaitGroup
+	for digit := range 10 {
+		arguments := fmt.Sprintf(`{"file_path": "file", "content": "%s"}`, strings.Repeat(fmt.Sprint(digit), 1<<20))
+		writers.Go(func() { mustRun(t, directory, arguments) })
+	}
+	stopped := make(chan struct{})
+	go func() { writers.Wait(); close(stopped) }()
+	for !isClosed(stopped) {
+		wantOneRepeatedByte(t, path)
+	}
+	wantOnlyFile(t, directory)
+}
+
+func isClosed(channel chan struct{}) bool {
+	select {
+	case <-channel:
+		return true
+	default:
+		return false
+	}
+}
+
+func wantOneRepeatedByte(t *testing.T, path string) {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(content), string(content[:1])) != 1<<20 {
+		t.Fatal("a partial file was visible")
+	}
+}
+
+func TestWriteGivesUpOnStuckLock(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "old")
+	holder, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if err := syscall.Flock(int(holder.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err = Tool{Directory: directory}.Run(ctx, jsontext.Value(`{"file_path": "file", "content": "new"}`))
+	if err != errFileBusy {
+		t.Fatalf("got %v", err)
+	}
+	wantFile(t, path, "old")
+}
