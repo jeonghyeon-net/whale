@@ -9,6 +9,7 @@ import (
 
 	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/loop"
+	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 var errNoSession = errors.New("there is no earlier session in this directory")
@@ -17,6 +18,7 @@ type launch struct {
 	options      agent.Options
 	isContinued  bool
 	firstMessage string
+	sessionKeep  int
 }
 
 func readLaunch(home, directory string, arguments []string) (launch, error) {
@@ -38,10 +40,13 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 		return {}, err
 	}
 	options.Route, err = modelChoice{*model, loop.Effort(*effort)}.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
-	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " ")}, err
+	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " "), sessionKeep: saved.sessionKeep()}, err
 }
 
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {
+	if l.sessionKeep > 0 {
+		_, _ = session.Prune(agent.SessionsFolder(options.Home), options.Directory, l.sessionKeep)
+	}
 	if !l.isContinued {
 		return agent.Start(ctx, options)
 	}

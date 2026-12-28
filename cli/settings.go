@@ -18,6 +18,20 @@ type settings struct {
 	Effort         loop.Effort           `json:"effort"`
 	Subagents      subagentSettings      `json:"subagents"`
 	SearchServices []*web_search.Service `json:"search_services"`
+	Sessions       sessionSettings       `json:"sessions"`
+}
+
+type sessionSettings struct {
+	Keep int `json:"keep"`
+}
+
+const defaultSessionKeep = 50
+
+func (s settings) sessionKeep() int {
+	if s.Sessions.Keep > 0 {
+		return s.Sessions.Keep
+	}
+	return defaultSessionKeep
 }
 
 type subagentSettings struct {

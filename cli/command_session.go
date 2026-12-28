@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent"
@@ -68,4 +70,36 @@ func (c *chat) steerGoal(argument string) {
 		return
 	}
 	c.feed.note(c.lead.DescribeGoal())
+}
+
+func (c *chat) cleanSessions(argument string) {
+	keep := c.launch.sessionKeep
+	if keep <= 0 {
+		keep = defaultSessionKeep
+	}
+	if text := strings.TrimSpace(argument); text != "" {
+		value, err := strconv.Atoi(text)
+		if err != nil || value < 1 {
+			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], for example /clean 30"))
+			return
+		}
+		keep = value
+	}
+	root := agent.SessionsFolder(c.launch.options.Home)
+	removed, err := session.Prune(root, c.launch.options.Directory, keep)
+	if err != nil {
+		c.feed.fail(err)
+	}
+	if len(removed) == 0 {
+		c.feed.note(fmt.Sprintf("No old sessions to clean (keeping the newest %d in this directory).", keep))
+		return
+	}
+	c.feed.note(fmt.Sprintf("Cleaned %d old session%s (keeping the newest %d).", len(removed), plural(len(removed)), keep))
+}
+
+func plural(count int) string {
+	if count == 1 {
+		return ""
+	}
+	return "s"
 }

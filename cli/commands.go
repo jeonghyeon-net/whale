@@ -34,6 +34,7 @@ func init() {
 		{"clear", "start a new session", true, (*chat).startNew},
 		{"new", "start a new session", true, (*chat).startNew},
 		{"resume", "go back to an earlier session of this directory", true, (*chat).chooseSession},
+		{"clean", "delete old sessions in this directory, keeping the newest N (default 50): /clean [N]", false, (*chat).cleanSessions},
 		{"jobs", "show background jobs", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeJobs()) }},
 		{"agents", "show subagents", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeAgents()) }},
 		{"usage", "show what is left of each account", false, (*chat).showUsage},
