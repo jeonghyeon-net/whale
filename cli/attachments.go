@@ -74,7 +74,7 @@ func (c *chat) pasteFromClipboard() {
 
 func (c *chat) pasteText(text string, err error) {
 	if err != nil || text == "" {
-		c.feed.fail(errors.New("there is no image or text in the clipboard"))
+		c.feed.fail(errors.New(tr("clipboard_empty")))
 		return
 	}
 	c.paste(text)
@@ -90,7 +90,7 @@ func (c *chat) attachImageNamed(name string, read func() ([]byte, error), otherw
 			go otherwise()
 			return
 		}
-		c.feed.fail(fmt.Errorf("%s cannot read images; choose another model with /model", c.lead.Route().Path()))
+		c.feed.fail(errors.New(trf("clipboard_no_image_model_fmt", c.lead.Route().Path())))
 		return
 	}
 	go c.readImage(name, read, otherwise)

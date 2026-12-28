@@ -11,7 +11,7 @@ func (f *feed) showDelta(delta loop.Delta) {
 	f.problem = ""
 	if delta.Restarted {
 		f.finishAnswer()
-		f.note("the answer starts again")
+		f.note(tr("feed_answer_restarts"))
 	}
 	f.think(clean(delta.Reasoning))
 	if delta.Text == "" {

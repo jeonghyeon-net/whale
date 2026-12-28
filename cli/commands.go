@@ -11,7 +11,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-var errNoModel = errors.New("choose a model first with /model, or sign in with /login")
+func errNoModel() error { return errors.New(tr("err_no_model")) }
 
 type command struct {
 	name         string
@@ -61,11 +61,11 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 	}
 	switch {
 	case len(matching) == 0 || matching[0].name != name:
-		c.feed.fail(fmt.Errorf("there is no command or skill /%s; /help lists the commands", name))
+		c.feed.fail(errors.New(trf("err_unknown_command_fmt", name)))
 	case matching[0].needsSession && c.lead == nil:
-		c.feed.fail(errNoModel)
+		c.feed.fail(errNoModel())
 	case c.busy != "" && name != "quit" && name != "exit" && name != "forks":
-		c.feed.fail(fmt.Errorf("still %s; try again in a moment", c.busy))
+		c.feed.fail(errors.New(trf("err_still_busy_fmt", c.busy)))
 	case isSkill:
 		c.useSkill(name, content)
 	default:
@@ -110,11 +110,11 @@ func (c *chat) writeInstructions(string) { c.send([]session.Content{{Text: askFo
 func (c *chat) copyAnswer(string) {
 	answer := lastAnswer(c.lead.Messages())
 	if answer == "" {
-		c.feed.fail(errors.New("there is no answer to copy yet"))
+		c.feed.fail(errors.New(tr("err_no_answer")))
 		return
 	}
 	c.inBackground("copying", func(context.Context) (report func(), err error) {
-		return func() { c.feed.note("Copied the last answer") }, writeClipboard(answer)
+		return func() { c.feed.note(tr("note_copied")) }, writeClipboard(answer)
 	})
 }
 

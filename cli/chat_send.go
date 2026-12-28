@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -43,7 +43,7 @@ func (c *chat) submit() (sentToLead bool) {
 
 func (c *chat) send(content []session.Content) {
 	if c.lead == nil {
-		c.feed.fail(errNoModel)
+		c.feed.fail(errNoModel())
 		return
 	}
 	c.expect(content)
@@ -66,11 +66,11 @@ func (c *chat) editWaiting() (hasTaken bool) {
 func (c *chat) runShell(command string) {
 	c.feed.showUser("! " + command)
 	if c.lead == nil {
-		c.feed.fail(errNoModel)
+		c.feed.fail(errNoModel())
 		return
 	}
 	if c.busy != "" {
-		c.feed.fail(fmt.Errorf("still %s; try again in a moment", c.busy))
+		c.feed.fail(errors.New(trf("err_still_busy_fmt", c.busy)))
 		return
 	}
 	lead := c.lead

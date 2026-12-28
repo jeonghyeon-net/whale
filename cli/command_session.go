@@ -19,7 +19,7 @@ func (c *chat) compact(string) {
 	}
 	lead := c.lead
 	c.inBackground("summarizing the conversation", func(ctx context.Context) (report func(), err error) {
-		return func() { c.feed.note("the conversation was summarized") }, lead.Compact(ctx)
+		return func() { c.feed.note(tr("note_summarized")) }, lead.Compact(ctx)
 	})
 }
 

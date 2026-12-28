@@ -29,7 +29,7 @@ func (c *chat) offerModels(paths []string, problem error) {
 	}
 	switch {
 	case len(paths) == 0:
-		c.feed.note("there are no models yet; /login signs in or adds an api key")
+		c.feed.note(tr("note_no_models"))
 	case len(paths) == 1 && c.lead == nil:
 		c.changeModel(paths[0], "")
 	default:
@@ -56,7 +56,7 @@ func (c *chat) changeModel(path string, effort loop.Effort) {
 
 func (c *chat) useRoute(route agent.Route) {
 	c.launch.options.Route = route
-	c.feed.note("now using " + route.String())
+	c.feed.note(trf("note_now_using_fmt", route.String()))
 	c.remember(route)
 }
 
@@ -77,7 +77,7 @@ func (c *chat) chooseEffort(effort string) {
 		labels = append(labels, string(effort))
 	}
 	if len(labels) == 0 {
-		c.feed.note("this model has no reasoning efforts to choose")
+		c.feed.note(tr("note_no_efforts"))
 		return
 	}
 	c.pick(choosing(tr("picker_effort"), labels, func(label string) { c.changeModel(path, loop.Effort(label)) }))
