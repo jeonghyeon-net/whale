@@ -1,5 +1,6 @@
 [tools]
 go = "1.28rc1"
+ripgrep = "16.0.0"
 
 [env]
 GOPROXY = "off"
@@ -7,3 +8,7 @@ GOPROXY = "off"
 [tasks.build]
 description = "Build the whale binary in the project root"
 run = 'go build -trimpath -ldflags="-s -w" -o whale ./cli'
+
+[tasks.test]
+description = "Run tests for both Go modules"
+run = 'go test ./cli/... ./agent/...'

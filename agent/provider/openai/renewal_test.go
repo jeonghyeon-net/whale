@@ -117,7 +117,9 @@ func TestNewTokenSurvivesAFailedSave(t *testing.T) {
 	original := readFile(t, path)
 	fake.onRefresh = func() { mustNot(t, os.WriteFile(path, []byte(`{"accounts":[{`), 0o600)) }
 	_, err := provider.Models(t.Context())
-	wantError(t, err, "fix "+path)
+	canonical, resolveErr := filepath.EvalSymlinks(path)
+	mustNot(t, resolveErr)
+	wantError(t, err, "fix "+canonical)
 
 	mustNot(t, os.WriteFile(path, []byte(original), 0o600))
 	listOrReport(t, provider)

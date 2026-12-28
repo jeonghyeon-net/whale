@@ -26,7 +26,7 @@ signal_all() {
 	[ "$known" ]
 }
 
-for signal in 0 TERM KILL; do
+for signal in TERM KILL; do
 	signal_all $signal
 	for _ in {1..40}; do
 		signal_all 0 || exit

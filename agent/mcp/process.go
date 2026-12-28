@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sync"
@@ -32,20 +33,28 @@ type question struct {
 }
 
 func startProcess(lifetime context.Context, settings serverSettings, place place) (transport, error) {
-	watcher, err := startWatcher()
+	input, output, err := os.Pipe()
 	if err != nil {
+		return nil, err
+	}
+	watcher, err := startWatcher(output)
+	if err != nil {
+		input.Close()
+		output.Close()
 		return nil, err
 	}
 	started := &process{watcher: watcher, questions: map[requestID]question{}, outbox: {filled: make(chan struct{}, 1)}, errorOutput: {maxBytes: place.maxOutputBytes}}
 	started.alive, started.end = context.WithCancelCause(lifetime)
+	started.input = output
 	started.command = newCommand(settings, place.directory)
 	started.command.Env = append(started.command.Env, watcher.mark+"=1")
+	started.command.Stdin = input
 	started.command.Stdout = &lineSplitter{handle: started.receive, fail: started.end}
 	started.command.Stderr = &started.errorOutput
-	if started.input, err = started.command.StdinPipe(); err == nil {
-		err = started.command.Start()
-	}
+	err = started.command.Start()
+	input.Close()
 	if err != nil {
+		output.Close()
 		watcher.finish()
 		return nil, err
 	}
@@ -82,8 +91,9 @@ func (p *process) waitForExit() {
 
 func (p *process) close() {
 	p.end(errClosed)
-	p.input.Close()
+	// Stop the watcher while the server is alive so it can find every descendant.
 	p.watcher.finish()
+	p.input.Close()
 }
 
 func (p *process) writeInput() {

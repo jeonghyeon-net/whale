@@ -6,14 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
-func IsAvailable() bool {
-	_, err := exec.LookPath("rg")
-	return err == nil
-}
+var available = sync.OnceValue(func() bool {
+	command := exec.Command("rg", "--version")
+	command.Dir = os.TempDir()
+	return command.Run() == nil
+})
+
+func IsAvailable() bool { return available() }
 
 func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 	ctx, stop := context.WithCancel(ctx)

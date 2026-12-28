@@ -9,6 +9,9 @@ import (
 )
 
 func TestPatternsAreExplainedInsteadOfFindingNothing(t *testing.T) {
+	if !IsAvailable() {
+		t.Skip("rg is not installed")
+	}
 	directory := t.TempDir()
 	os.Mkdir(filepath.Join(directory, "real"), 0o700)
 	os.WriteFile(filepath.Join(directory, "real/a.ts"), nil, 0o600)

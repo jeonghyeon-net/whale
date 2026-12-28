@@ -3,8 +3,10 @@ package bash
 import (
 	"encoding/json/jsontext"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -12,14 +14,47 @@ import (
 const maxOutputBytes = 64_000
 
 func TestMain(m *testing.M) {
+	if filepath.Base(os.Args[0]) == "setsid" {
+		if len(os.Args) < 2 {
+			panic("setsid: missing command")
+		}
+		if _, err := syscall.Setsid(); err != nil {
+			panic(err)
+		}
+		program, err := exec.LookPath(os.Args[1])
+		if err != nil {
+			panic(err)
+		}
+		if err := syscall.Exec(program, os.Args[1:], os.Environ()); err != nil {
+			panic(err)
+		}
+	}
 	home, err := os.MkdirTemp(os.Getenv("WHALE_DIRECTORY"), "whale")
 	if err != nil {
 		panic(err)
 	}
+	tools, err := os.MkdirTemp("", "whale-tools")
+	if err != nil {
+		os.RemoveAll(home)
+		panic(err)
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		os.RemoveAll(home)
+		os.RemoveAll(tools)
+		panic(err)
+	}
+	if err := os.Symlink(executable, filepath.Join(tools, "setsid")); err != nil {
+		os.RemoveAll(home)
+		os.RemoveAll(tools)
+		panic(err)
+	}
+	os.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CACHE_HOME", home)
 	code := m.Run()
 	os.RemoveAll(home)
+	os.RemoveAll(tools)
 	os.Exit(code)
 }
 

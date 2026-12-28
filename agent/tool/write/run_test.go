@@ -120,6 +120,9 @@ func TestTemporaryFileIsInvisible(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer temporary.discard()
+	if temporary.hasName {
+		t.Skip("this filesystem has no unnamed temporary files")
+	}
 	if err := temporary.fill("half written"); err != nil {
 		t.Fatal(err)
 	}
