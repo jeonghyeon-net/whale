@@ -126,8 +126,6 @@ func closeReplaced(previous *agent.Agent, openingFailed error) {
 }
 
 func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
-	options := c.launch.options
-	next.welcome(opened.Route(), shortPath(options.Home, options.Directory))
 	next.titleDirty = true
 	if c.lead == nil {
 		next.entries = append(next.entries, c.feed.entries...)

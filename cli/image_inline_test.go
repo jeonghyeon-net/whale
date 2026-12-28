@@ -17,6 +17,24 @@ func tinyPNG(t *testing.T) []byte {
 	return buffer.Bytes()
 }
 
+func largePNG(t *testing.T) []byte {
+	t.Helper()
+	picture := image.NewRGBA(image.Rect(0, 0, 128, 128))
+	state := uint32(12345)
+	for index := 0; index < len(picture.Pix); index += 4 {
+		state = state*1664525 + 1013904223
+		picture.Pix[index] = byte(state >> 24)
+		picture.Pix[index+1] = byte(state >> 16)
+		picture.Pix[index+2] = byte(state >> 8)
+		picture.Pix[index+3] = 255
+	}
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, picture); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
 func isolateImageEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("TERM", "xterm-256color")
@@ -41,7 +59,7 @@ func TestItermInlineImage(t *testing.T) {
 func TestKittyInlineImageChunks(t *testing.T) {
 	isolateImageEnv(t)
 	t.Setenv("KITTY_WINDOW_ID", "1")
-	lines := inlineImageLines(whaleChanImage, 28, 20)
+	lines := inlineImageLines(largePNG(t), 28, 20)
 	if len(lines) != 1 || !strings.HasPrefix(lines[0], "\x1b_Ga=T,f=100,t=d,c=28,r=14,q=2,m=1;") ||
 		!strings.HasSuffix(lines[0], "\x1b\\\r") {
 		t.Fatalf("unexpected kitty inline lines (%d lines)", len(lines))

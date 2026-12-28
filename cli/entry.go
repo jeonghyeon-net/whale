@@ -5,12 +5,11 @@ import "github.com/jeonghyeon-net/whale/agent/session"
 type entryKind string
 
 const (
-	answerEntry  entryKind = "answer"
-	toolEntry    entryKind = "tool"
-	userEntry    entryKind = "user"
-	noteEntry    entryKind = "note"
-	replyEntry   entryKind = "reply"
-	welcomeEntry entryKind = "welcome"
+	answerEntry entryKind = "answer"
+	toolEntry   entryKind = "tool"
+	userEntry   entryKind = "user"
+	noteEntry   entryKind = "note"
+	replyEntry  entryKind = "reply"
 )
 
 type entry struct {
