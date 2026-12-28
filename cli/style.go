@@ -27,7 +27,7 @@ const (
 
 const resetStyle = "\x1b[0m"
 
-var colorEnabled = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+var colorEnabled = os.Getenv("WHALE_NO_COLOR") == ""
 
 func (s style) paint(text string) string {
 	if s == plain || text == "" || !colorEnabled {

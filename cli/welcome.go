@@ -1,37 +1,65 @@
 package main
 
 import (
-	"strings"
+	_ "embed"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent"
 )
 
+//go:embed assets/whale-chan.png
+var whaleChanImage []byte
+
+var welcomeOnce sync.Once
+
 func (f *feed) welcome(route agent.Route, directory string) {
-	face := accent.paint("ʚ") + pink.paint("(｡•ᴗ•｡)") + accent.paint("ɞ")
-	f.add(welcomeEntry, func(shown frame) []string {
-		columns := max(shown.columns, 20)
-		if columns < 46 {
-			indent := strings.Repeat(" ", textWidth(face)+3)
-			return []string{
-				"  " + face + "   " + bold.paint("Whale-chan"),
-				indent + accent.paint(route.String()),
-				indent + dim.paint(directory),
-				indent + dim.paint("? shortcuts"),
-			}
-		}
-		inner := columns - 4
-		body := func(line string) string {
-			return rule.paint("│ ") + padded(line, inner) + rule.paint(" │")
-		}
-		card := []string{cardTop(columns, "whale · Whale-chan")}
-		card = append(card, body(""))
-		card = append(card, body("  "+face+"   "+dim.paint("a little whale-girl in your terminal")))
-		card = append(card, body(""))
-		card = append(card, body("  "+accent.paint(route.String())))
-		card = append(card, body("  "+dim.paint(directory)))
-		card = append(card, body("  "+dim.paint("? shortcuts")))
-		card = append(card, body(""))
-		card = append(card, cardBottom(columns, ""))
-		return card
-	})
+	_ = route
+	_ = directory
+	welcomeOnce.Do(showWelcomeImage)
+}
+
+func showWelcomeImage() {
+	if !isTerminal(os.Stdout) {
+		return
+	}
+	path, err := cacheWelcomeImage()
+	if err != nil {
+		return
+	}
+	_, _ = openImageViewer(path)
+}
+
+func cacheWelcomeImage() (string, error) {
+	folder, err := os.UserCacheDir()
+	if err != nil {
+		folder = os.TempDir()
+	}
+	folder = filepath.Join(folder, "whale")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(folder, "whale-chan.png")
+	if current, err := os.ReadFile(path); err == nil && string(current) == string(whaleChanImage) {
+		return path, nil
+	}
+	file, err := os.CreateTemp(folder, ".welcome-*")
+	if err != nil {
+		return "", err
+	}
+	name := file.Name()
+	defer os.Remove(name)
+	if _, err := file.Write(whaleChanImage); err != nil {
+		file.Close()
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(name, path); err != nil {
+		return "", fmt.Errorf("cache welcome image: %w", err)
+	}
+	return path, nil
 }

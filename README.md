@@ -1,1 +1,1 @@
-![Whale-chan](assets/whale-chan.gif)
+![Whale-chan](assets/whale-chan.png)
