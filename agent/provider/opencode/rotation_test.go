@@ -147,5 +147,5 @@ func TestSuccessForgetsEarlierFailures(t *testing.T) {
 	}
 	answers["a"] = say(chatText("a"))
 	requireText(t, model, "a")
-	mustEqual(t, model.provider.waitGuesses.guesses[0], waitGuess{})
+	mustEqual(t, model.provider.rotation.accounts[0], standing{})
 }

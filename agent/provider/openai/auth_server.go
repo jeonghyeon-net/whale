@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 const (
@@ -30,7 +30,7 @@ type tokenAnswer struct {
 	Scope             string       `json:"scope"`
 }
 
-func (s authServer) refresh(old chatGPT) (tokenAnswer, *openai_responses.Error) {
+func (s authServer) refresh(old chatGPT) (tokenAnswer, *responses.Error) {
 	tokens, failure := s.requestTokens(context.Background(), {
 		"grant_type":    {"refresh_token"},
 		"client_id":     {string(old.ClientID)},
@@ -40,15 +40,15 @@ func (s authServer) refresh(old chatGPT) (tokenAnswer, *openai_responses.Error) 
 		return tokens, nil
 	}
 	switch failure.Kind {
-	case openai_responses.ErrorKindInvalidRequest,
-		openai_responses.ErrorKindAuthentication,
-		openai_responses.ErrorKindPermission:
+	case responses.ErrorKindInvalidRequest,
+		responses.ErrorKindAuthentication,
+		responses.ErrorKindPermission:
 		return {}, signInAgain(failure.Message)
 	}
 	return {}, failure
 }
 
-func (s authServer) requestTokens(ctx context.Context, form url.Values) (tokenAnswer, *openai_responses.Error) {
+func (s authServer) requestTokens(ctx context.Context, form url.Values) (tokenAnswer, *responses.Error) {
 	form.Set("resource", planResource)
 	endpoint := s.url + "/api/accounts/oauth/token"
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
@@ -59,7 +59,7 @@ func (s authServer) requestTokens(ctx context.Context, form url.Values) (tokenAn
 	request.Header.Set("User-Agent", userAgent)
 	tokens, failure := fetch[tokenAnswer](request, s.maxSilence)
 	if failure == nil && (tokens.AccessToken == "" || tokens.ExpiresIn <= 0) {
-		return {}, {Kind: openai_responses.ErrorKindServer, Message: "the sign-in server sent no access token"}
+		return {}, {Kind: responses.ErrorKindServer, Message: "the sign-in server sent no access token"}
 	}
 	return tokens, failure
 }

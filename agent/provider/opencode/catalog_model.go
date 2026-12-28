@@ -78,3 +78,18 @@ func (m catalogModel) requiredMaxTokens() int {
 func (m catalogModel) canRead(file session.File) bool {
 	return len(file.Data) > 0 && slices.Contains(sendableMedia, file.MediaType) && slices.Contains(m.Modalities.Input, file.MediaType)
 }
+
+type cost struct {
+	Text struct {
+		Input  price `json:"input"`
+		Output price `json:"output"`
+	} `json:"text"`
+}
+
+type price struct {
+	Price float64 `json:"price"`
+}
+
+func (c cost) isFree() bool {
+	return c.Text.Input.Price == 0 && c.Text.Output.Price == 0
+}

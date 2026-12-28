@@ -9,10 +9,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
+	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -92,7 +91,7 @@ func TestEveryAccountFailing(t *testing.T) {
 func TestServerFailureDoesNotRotate(t *testing.T) {
 	model := openModel(t, respond(500, `{"error":"broken"}`), say("second"))
 	_, err := model.Reply(t.Context(), requestShowing(ignore))
-	if failure, ok := errors.AsType[*protocol.Error](err); !ok || failure.Kind != protocol.ErrorKindServer {
+	if failure, ok := errors.AsType[*chat.Error](err); !ok || failure.Kind != chat.ErrorKindServer {
 		t.Fatal(err)
 	}
 }
@@ -125,24 +124,5 @@ func requireSecond(t *testing.T, model *Model) {
 	reply, err := model.Reply(t.Context(), requestShowing(ignore))
 	if err != nil || reply.Message.Text != "second" {
 		t.Error(reply, err)
-	}
-}
-
-func TestBlockDuration(t *testing.T) {
-	cases := map[protocol.Error]time.Duration{
-		{Kind: protocol.ErrorKindRateLimited}:                                  time.Second,
-		{Kind: protocol.ErrorKindRateLimited, RetryAfter: time.Minute}:         time.Minute,
-		{Kind: protocol.ErrorKindQuotaExhausted, RetryAfter: time.Minute}:      5 * time.Minute,
-		{Kind: protocol.ErrorKindQuotaExhausted, RetryAfter: 1000 * time.Hour}: 1000 * time.Hour,
-	}
-	for failure, want := range cases {
-		requireDuration(t, blockDuration(&failure), want)
-	}
-}
-
-func requireDuration(t *testing.T, got, want time.Duration) {
-	t.Helper()
-	if got != want {
-		t.Errorf("got %s, want %s", got, want)
 	}
 }

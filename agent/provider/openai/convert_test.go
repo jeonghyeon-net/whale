@@ -94,7 +94,7 @@ func TestMessagesOfOtherProvidersAreRebuilt(t *testing.T) {
 	foreign := session.AssistantMessage{
 		Model:        "gpt-6",
 		Text:         "look",
-		ToolCalls:    {{ID: "functions.bash:0", Name: "bash"}},
+		ToolCalls:    {{ID: "functions.bash:0", Name: "bash", Arguments: "{}"}},
 		ProviderData: []byte(`{"origin":7,"items":"nothing"}`),
 	}
 	result := session.ToolResult{CallID: "functions.bash:0"}

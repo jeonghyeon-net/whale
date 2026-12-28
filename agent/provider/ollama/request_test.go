@@ -14,7 +14,7 @@ var (
 )
 
 func encodedMessages(t *testing.T, model Model, messages ...session.Message) string {
-	request := model.chatRequest({Context: {Setup: {System: "be brief"}, Messages: messages}})
+	request := model.convertRequest({Context: {Setup: {System: "be brief"}, Messages: messages}})
 	encoded, err := json.Marshal(request.Messages)
 	if err != nil {
 		t.Fatal(err)
@@ -60,12 +60,12 @@ func TestMessageOfAnotherModel(t *testing.T) {
 		Model:        "other",
 		Text:         "ok",
 		Reasoning:    "secret",
-		ToolCalls:    {{ID: "call_1|fc_2", Name: "bash", Arguments: "{\"cut\xff"}},
+		ToolCalls:    {{ID: "call_1|fc_2", Name: "bash", Arguments: "{}"}},
 		ProviderData: []byte(`[{"encrypted":"x"}]`),
 	}
 	want := `[{"role":"system","content":"be brief"},
 {"role":"assistant","content":"ok","tool_calls":[{"id":"call_1|fc_2","type":"function",
-"function":{"name":"bash","arguments":"{\"invalid_arguments\":\"{\\\"cut�\"}"}}]}`
+"function":{"name":"bash","arguments":"{}"}}]}`
 	requireSame(t, encodedMessages(t, {choice: {ID: "deep"}}, foreign), want)
 }
 

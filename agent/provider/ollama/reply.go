@@ -2,64 +2,44 @@ package ollama
 
 import (
 	"context"
-	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
+	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
 )
 
-type attempts struct {
-	model       *Model
-	chatRequest protocol.Request
-	show        func(loop.Delta)
-	reply       loop.Reply
-	failure     *protocol.Error
-	failures    accountsError
+type turn struct {
+	model   *Model
+	request chat.Request
+	draft   *draft
 }
 
 func (m *Model) Reply(ctx context.Context, request loop.Request) (loop.Reply, error) {
-	attempts := attempts{model: m, chatRequest: m.chatRequest(request), show: request.Show}
-	wantsAnother := true
-	for order := m.provider.rotation.order(); wantsAnother && len(order) > 0; order = order[1:] {
-		wantsAnother = attempts.try(ctx, order[0])
-	}
-	if wantsAnother {
-		return attempts.reply, attempts.failures
-	}
-	if attempts.failure != nil {
-		return attempts.reply, attempts.failure
-	}
-	return attempts.reply, nil
+	turn := turn{model: m, request: m.convertRequest(request), draft: &draft{model: m.choice.ID, show: request.Show}}
+	return turn.tryAccounts(ctx, m.provider.rotation.order(), nil)
 }
 
-func (a *attempts) try(ctx context.Context, i int) (wantsAnother bool) {
-	if a.reply.Message.Text != "" || a.reply.Message.Reasoning != "" {
-		a.show({Restarted: true})
+func (t turn) tryAccounts(ctx context.Context, accounts []int, failures accountsError) (loop.Reply, error) {
+	if len(accounts) == 0 {
+		return {Message: t.draft.message()}, failures
 	}
-	provider := a.model.provider
-	account := provider.accounts[i]
-	a.reply, a.failure = a.model.stream(ctx, account.chatEndpoint(), a.chatRequest, a.show)
-	if a.failure == nil || !isAccountProblem(a.failure.Kind) {
-		return false
+	account, provider := accounts[0], t.model.provider
+	t.draft.restart()
+	reply, failure := t.ask(ctx, provider.accounts[account])
+	if failure == nil {
+		provider.rotation.clear(account)
+		return reply, nil
 	}
-	provider.rotation.block(i, blockDuration(a.failure))
-	a.failures = append(a.failures, {account: account.Name, cause: a.failure})
-	return true
+	if !isAccountProblem(failure.Kind) {
+		return {Message: t.draft.message()}, failure
+	}
+	provider.rotation.block(account, failure.RetryAfter)
+	return t.tryAccounts(ctx, accounts[1:], append(failures, {account: provider.accounts[account].Name, cause: failure}))
 }
 
-func isAccountProblem(kind protocol.ErrorKind) bool {
+func isAccountProblem(kind chat.ErrorKind) bool {
 	switch kind {
-	case protocol.ErrorKindAuthentication, protocol.ErrorKindPermission,
-		protocol.ErrorKindQuotaExhausted, protocol.ErrorKindRateLimited:
+	case chat.ErrorKindAuthentication, chat.ErrorKindPermission, chat.ErrorKindQuotaExhausted, chat.ErrorKindRateLimited:
 		return true
 	}
 	return false
-}
-
-func blockDuration(failure *protocol.Error) time.Duration {
-	shortest := 5 * time.Minute
-	if failure.Kind == protocol.ErrorKindRateLimited {
-		shortest = time.Second
-	}
-	return max(failure.RetryAfter, shortest)
 }

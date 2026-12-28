@@ -2,7 +2,6 @@ package ollama
 
 import (
 	"context"
-	"encoding/json/v2"
 	"net/http"
 	"sync"
 
@@ -11,23 +10,18 @@ import (
 
 func (p *Provider) Usage(ctx context.Context) []loop.AccountUsage {
 	usages := make([]loop.AccountUsage, len(p.accounts))
-	var group sync.WaitGroup
-	for i, account := range p.accounts {
-		group.Go(func() { usages[i] = account.usage(ctx) })
+	var waiting sync.WaitGroup
+	for i, one := range p.accounts {
+		waiting.Go(func() { usages[i] = p.usage(ctx, one) })
 	}
-	group.Wait()
+	waiting.Wait()
 	return usages
 }
 
-func (a account) usage(ctx context.Context) loop.AccountUsage {
-	question := question{method: http.MethodGet, path: "/api/balance"}
-	answer, err := a.ask(ctx, question)
+func (p *Provider) usage(ctx context.Context, account account) loop.AccountUsage {
+	answer, err := p.fetch[balance](ctx, account, {method: http.MethodGet, path: "/api/balance"})
 	if err != nil {
-		return {Account: a.Name, Problem: err}
+		return {Account: account.Name, Problem: err}
 	}
-	var balance balance
-	if err := json.Unmarshal(answer, &balance); err != nil {
-		return {Account: a.Name, Problem: unexpectedAnswer(question, err)}
-	}
-	return {Account: a.Name, Windows: balance.windows()}
+	return {Account: account.Name, Windows: answer.windows()}
 }

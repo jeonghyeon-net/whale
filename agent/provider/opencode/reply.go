@@ -26,7 +26,7 @@ func (t turn) tryAccounts(ctx context.Context, accounts []int, failures accounts
 	t.draft.restart()
 	reply, failure := t.ask(ctx, offer)
 	if failure == nil {
-		provider.waitGuesses.forget(account)
+		provider.rotation.clear(account)
 		return reply, nil
 	}
 	if !isAccountProblem(failure) {

@@ -88,6 +88,6 @@ func rebuiltCall(call session.ToolCall) responses.FunctionCall {
 	return {
 		CallID:    responses.CallID(call.ID),
 		Name:      responses.ToolName(call.Name),
-		Arguments: responses.EncodedJSON(validArguments(call.Arguments)),
+		Arguments: responses.EncodedJSON(call.Arguments),
 	}
 }

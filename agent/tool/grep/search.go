@@ -35,7 +35,8 @@ func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 		command.Wait()
 		return cut(found[:t.MaxOutputBytes]), nil
 	}
-	return describe(found, complaint.String(), errors.Join(command.Wait(), ctx.Err()))
+	err = errors.Join(command.Wait(), ctx.Err())
+	return describe(found, complaint.String(), err)
 }
 
 func cut(found []byte) string {

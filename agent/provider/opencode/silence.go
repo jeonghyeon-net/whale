@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const defaultMaxSilence = 5 * time.Minute
+const defaultMaxSilence = time.Minute
 
 type silenceLimit struct {
 	max    time.Duration

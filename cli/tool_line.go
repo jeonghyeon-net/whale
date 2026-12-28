@@ -11,7 +11,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-var tellingArguments = []string{"command", "file_path", "path", "pattern", "query", "url", "description", "name", "agent", "skill", "objective", "action", "job_id", "uri"}
+var tellingArguments = []string{"command", "file_path", "path", "pattern", "query", "queries", "url", "description", "name", "agent", "skill", "objective", "action", "job_id", "uri"}
 
 func describeCall(call session.ToolCall) string {
 	var arguments map[string]jsontext.Value
@@ -40,9 +40,14 @@ func patchedFiles(patch string) string {
 }
 
 func textOf(value jsontext.Value) string {
-	var text string
-	json.Unmarshal(value, &text)
-	return clean(text)
+	var texts []string
+	if value.Kind() == '"' {
+		texts = make([]string, 1)
+		json.Unmarshal(value, &texts[0])
+	} else {
+		json.Unmarshal(value, &texts)
+	}
+	return clean(strings.Join(texts, ", "))
 }
 
 func changedLines(call session.ToolCall) string {

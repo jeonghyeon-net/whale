@@ -75,7 +75,7 @@ func (h *chatHistory) addAssistant(message session.AssistantMessage) {
 func (h *chatHistory) call(call session.ToolCall, data providerData, isOwn bool) chat.ToolCall {
 	return {
 		ID:           chat.ToolCallID(h.ids.forCall(call.ID, isOwn)),
-		Function:     {Name: chat.ToolName(call.Name), Arguments: chat.EncodedJSON(validArguments(call.Arguments))},
+		Function:     {Name: chat.ToolName(call.Name), Arguments: chat.EncodedJSON(call.Arguments)},
 		ExtraContent: data.ExtraContent[call.ID],
 	}
 }

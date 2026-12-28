@@ -82,7 +82,7 @@ func closeReplaced(previous *agent.Agent, openingFailed error) {
 }
 
 func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
-	next.finished, next.last = c.feed.takeFinished(), c.feed.last
+	next.finished, next.last = c.feed.finished, c.feed.last
 	c.lead, c.feed = opened, next
 	for _, problem := range opened.Problems() {
 		next.fail(problem)

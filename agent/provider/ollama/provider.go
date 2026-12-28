@@ -2,32 +2,44 @@ package ollama
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 type Provider struct {
-	accounts []account
-	rotation *rotation
+	accounts   []account
+	rotation   *rotation
+	maxSilence time.Duration
 }
 
 func Open(path string) (*Provider, error) {
-	accounts, err := readSettings(path)
+	read, err := readSettings(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return &Provider{accounts: accounts, rotation: newRotation(len(accounts))}, nil
+	return &Provider{
+		accounts:   read.Accounts,
+		rotation:   newRotation(len(read.Accounts)),
+		maxSilence: time.Duration(read.MaxSilenceSeconds) * time.Second,
+	}, nil
 }
 
-func (p *Provider) askAnyAccount(ctx context.Context, question question) ([]byte, error) {
-	var answer []byte
-	var failures error
-	for order := p.rotation.order(); answer == nil && len(order) > 0; order = order[1:] {
-		var failure error
-		answer, failure = p.accounts[order[0]].ask(ctx, question)
-		failures = errors.Join(failures, failure)
+type modelList struct {
+	Data []listedModel `json:"data"`
+}
+
+type listedModel struct {
+	ID session.ModelID `json:"id"`
+}
+
+func (p *Provider) Models(ctx context.Context) ([]session.ModelID, error) {
+	list, err := p.askAnyAccount[modelList](ctx, {method: http.MethodGet, path: "/v1/models"})
+	var ids []session.ModelID
+	for _, model := range list.Data {
+		ids = append(ids, model.ID)
 	}
-	if answer == nil {
-		return nil, failures
-	}
-	return answer, nil
+	return ids, err
 }

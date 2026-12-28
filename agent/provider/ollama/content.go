@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strings"
 
-	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
+	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func (m *Model) userContent(parts []session.Content) []protocol.UserContent {
-	var converted []protocol.UserContent
+func (m *Model) convertContent(parts []session.Content) []chat.UserContent {
+	var converted []chat.UserContent
 	for _, part := range parts {
 		converted = append(converted, textContent(m.text(part))...)
 		converted = append(converted, m.images(part.File)...)
@@ -17,11 +17,11 @@ func (m *Model) userContent(parts []session.Content) []protocol.UserContent {
 	return converted
 }
 
-func textContent(text string) []protocol.UserContent {
+func textContent(text string) []chat.UserContent {
 	if text == "" {
 		return nil
 	}
-	return []protocol.UserContent{protocol.TextContent{Text: text}}
+	return []chat.UserContent{chat.TextContent{Text: text}}
 }
 
 func (m *Model) text(part session.Content) string {
@@ -32,21 +32,21 @@ func (m *Model) text(part session.Content) string {
 	return strings.TrimPrefix(part.Text+"\n"+note, "\n")
 }
 
-func (m *Model) images(file session.File) []protocol.UserContent {
+func (m *Model) images(file session.File) []chat.UserContent {
 	if !m.canSee(file) {
 		return nil
 	}
-	return []protocol.UserContent{protocol.ImageContent{ImageURL: {URL: {Format: imageFormat(file), Data: file.Data}}}}
+	return []chat.UserContent{chat.ImageContent{ImageURL: {URL: {Format: imageFormat(file), Data: file.Data}}}}
 }
 
 func (m *Model) canSee(file session.File) bool {
 	switch imageFormat(file) {
-	case protocol.ImageFormatPNG, protocol.ImageFormatJPEG, protocol.ImageFormatWebP:
+	case chat.ImageFormatPNG, chat.ImageFormatJPEG, chat.ImageFormatWebP:
 		return m.seesImages
 	}
 	return false
 }
 
-func imageFormat(file session.File) protocol.ImageFormat {
-	return protocol.ImageFormat(http.DetectContentType(file.Data))
+func imageFormat(file session.File) chat.ImageFormat {
+	return chat.ImageFormat(http.DetectContentType(file.Data))
 }

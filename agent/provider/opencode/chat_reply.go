@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"maps"
-	"uuid"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
@@ -17,7 +16,10 @@ type chatAnswer struct {
 	calls    chat.AssistantMessageBuilder
 	usage    chat.Usage
 	cutShort bool
+	failure  *chat.Error
 }
+
+const upstreamIsBusy chat.FinishReason = "insufficient_system_resource"
 
 func (t turn) askChat(ctx context.Context, offer offer) (loop.Reply, loop.Failure) {
 	endpoint := chat.Endpoint{
@@ -26,13 +28,12 @@ func (t turn) askChat(ctx context.Context, offer offer) (loop.Reply, loop.Failur
 		MaxSilence: t.model.provider.maxSilence,
 	}
 	answer := &chatAnswer{draft: t.draft}
-	var failure *chat.Error
 	for chunk, err := range endpoint.Stream(ctx, t.chatRequest(offer.model)) {
 		answer.add(chunk)
-		failure = err
+		answer.failure = cmp.Or(err, answer.failure)
 	}
-	if failure != nil {
-		return {}, failure
+	if answer.failure != nil {
+		return {}, answer.failure
 	}
 	return answer.reply(), nil
 }
@@ -42,10 +43,19 @@ func (a *chatAnswer) add(chunk chat.Chunk) {
 		delta := choice.Delta
 		a.draft.add({Text: delta.Content + delta.Refusal, Reasoning: delta.ReasoningText()})
 		a.calls.Add({ToolCalls: delta.ToolCalls})
-		a.cutShort = a.cutShort || choice.FinishReason == chat.FinishReasonLength
+		a.finish(choice.FinishReason)
 	}
 	if chunk.Usage != (chat.Usage{}) {
 		a.usage = chunk.Usage
+	}
+}
+
+func (a *chatAnswer) finish(reason chat.FinishReason) {
+	switch reason {
+	case chat.FinishReasonLength:
+		a.cutShort = true
+	case upstreamIsBusy:
+		a.failure = &chat.Error{Kind: chat.ErrorKindServer, Message: "the model stopped with: " + string(reason)}
 	}
 }
 
@@ -62,7 +72,7 @@ func (a *chatAnswer) reply() loop.Reply {
 	message.ContextTokens = a.usage.PromptTokens + a.usage.CompletionTokens
 	usage := loop.Usage{
 		InputTokens:  a.usage.PromptTokens,
-		CachedTokens: a.usage.CachedTokens(),
+		CachedTokens: a.usage.PromptTokensDetails.CachedTokens,
 		OutputTokens: a.usage.CompletionTokens,
 	}
 	return {Message: message, Usage: usage, CutShort: a.cutShort}
@@ -70,7 +80,7 @@ func (a *chatAnswer) reply() loop.Reply {
 
 func receivedChatCall(call chat.ToolCall) session.ToolCall {
 	return {
-		ID:        session.ToolCallID(cmp.Or(string(call.ID), uuid.New().String())),
+		ID:        session.ToolCallID(call.ID),
 		Name:      session.ToolName(call.Function.Name),
 		Arguments: session.EncodedJSON(call.Function.Arguments),
 	}

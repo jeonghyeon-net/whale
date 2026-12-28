@@ -57,7 +57,7 @@ func TestEveryLimitedAccountIsReportedAndTriedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustReply(t, model, ask(userSays("hi")))
-	fake.wantTokens(t, "access-0", "sk-b", "sk-b")
+	fake.wantTokens(t, "access-0", "sk-b", "access-0")
 }
 
 func TestRotationFollowsTheKindOfFailure(t *testing.T) {

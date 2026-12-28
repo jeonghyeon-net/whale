@@ -7,15 +7,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 const (
-	defaultBaseURL       = "https://api.openai.com/v1"
-	defaultLimitDuration = time.Second
-	defaultBlockDuration = 5 * time.Minute
+	defaultBaseURL = "https://api.openai.com/v1"
 )
 
 type Provider struct {
@@ -39,7 +36,7 @@ func Open(path string) (*Provider, error) {
 	}
 	auth := authServer{
 		url:        strings.TrimRight(cmp.Or(found.AuthURL, defaultAuthURL), "/"),
-		maxSilence: cmp.Or(found.MaxSilenceSeconds.duration(), defaultMaxSilence),
+		maxSilence: found.MaxSilenceSeconds.duration(),
 	}
 	provider := &Provider{
 		file:     file,
@@ -60,7 +57,7 @@ func (p *Provider) accept(settings accountSettings) {
 	isSame := func(known *account) bool { return known.name == settings.Name }
 	if index := slices.IndexFunc(p.accounts, isSame); index >= 0 {
 		p.accounts[index].replaceSettings(settings)
-		p.rotation.block(index, 0)
+		p.rotation.clear(index)
 		return
 	}
 	added := &account{name: settings.Name, index: len(p.accounts), file: p.file, auth: p.auth, settings: settings}
@@ -68,7 +65,7 @@ func (p *Provider) accept(settings accountSettings) {
 	p.rotation.add()
 }
 
-func (p *Provider) inOrder() ([]*account, *openai_responses.Error) {
+func (p *Provider) inOrder() ([]*account, *responses.Error) {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	if len(p.accounts) == 0 {
@@ -79,19 +76,4 @@ func (p *Provider) inOrder() ([]*account, *openai_responses.Error) {
 		ordered = append(ordered, p.accounts[index])
 	}
 	return ordered, nil
-}
-
-func (p *Provider) block(account *account, failure *openai_responses.Error) accountsError {
-	if failure == nil || !blocksAccount(failure.Kind) {
-		return nil
-	}
-	p.rotation.block(account.index, cmp.Or(failure.RetryAfter, p.blockDuration(failure.Kind)))
-	return {{account: account.name, cause: failure}}
-}
-
-func (p *Provider) blockDuration(kind openai_responses.ErrorKind) time.Duration {
-	if kind == openai_responses.ErrorKindRateLimited {
-		return defaultLimitDuration
-	}
-	return cmp.Or(p.options.BlockSeconds.duration(), defaultBlockDuration)
 }

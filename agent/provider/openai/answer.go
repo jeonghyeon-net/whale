@@ -1,87 +1,74 @@
 package openai
 
 import (
-	"strings"
-
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 type answer struct {
-	screen    *screen
-	text      strings.Builder
-	reasoning strings.Builder
-	items     []openai_responses.OutputItem
-	response  openai_responses.Response
-	failure   *openai_responses.Error
+	draft    *draft
+	items    []responses.OutputItem
+	calls    []session.ToolCall
+	response responses.Response
 }
 
-func (a *answer) add(event openai_responses.Event) {
+func (a *answer) add(event responses.Event) {
 	switch event := event.(type) {
-	case openai_responses.TextDelta:
-		a.addText(event.Text)
-	case openai_responses.RefusalDelta:
-		a.addText(event.Text)
-	case openai_responses.ReasoningDelta:
-		a.reasoning.WriteString(event.Text)
-		a.screen.add({Reasoning: event.Text})
-	case openai_responses.OutputItemAdded:
+	case responses.TextDelta:
+		a.draft.add({Text: event.Text})
+	case responses.RefusalDelta:
+		a.draft.add({Text: event.Text})
+	case responses.ReasoningDelta:
+		a.draft.add({Reasoning: event.Text})
+	case responses.OutputItemAdded:
 		a.separate(event.Item.Type)
-	case openai_responses.OutputItemDone:
-		a.items = append(a.items, event.Item)
-	case openai_responses.ResponseDone:
+	case responses.OutputItemDone:
+		a.addItem(event.Item)
+	case responses.ResponseDone:
 		a.response = event.Response
 	}
 }
 
-func (a *answer) addText(text string) {
-	a.text.WriteString(text)
-	a.screen.add({Text: text})
-}
-
-func (a *answer) separate(next openai_responses.OutputItemType) {
-	if next == openai_responses.OutputItemMessage && a.text.Len() > 0 {
-		a.addText("\n\n")
+func (a *answer) separate(next responses.OutputItemType) {
+	if next == responses.OutputItemMessage && a.draft.text.Len() > 0 {
+		a.draft.add({Text: "\n\n"})
 	}
 }
 
-func (a *answer) partial(model session.ModelID) session.AssistantMessage {
-	return {Model: model, Text: a.text.String(), Reasoning: a.reasoning.String()}
+func (a *answer) addItem(item responses.OutputItem) {
+	a.items = append(a.items, item)
+	if item.Type == responses.OutputItemFunctionCall {
+		a.calls = append(a.calls, receivedCall(item.FunctionCall))
+	}
 }
 
-func (a *answer) isComplete() bool {
-	return a.response.Status != openai_responses.ResponseIncomplete
-}
-
-func (a *answer) isCutShort() bool {
-	return a.response.IncompleteDetails.Reason == openai_responses.IncompleteMaxOutputTokens
-}
-
-func (a *answer) usage() loop.Usage {
-	reported := a.response.Usage
+func receivedCall(call responses.FunctionCall) session.ToolCall {
 	return {
-		InputTokens:  reported.InputTokens,
-		CachedTokens: reported.InputTokensDetails.CachedTokens,
-		OutputTokens: reported.OutputTokens,
+		ID:        session.ToolCallID(call.CallID),
+		Name:      session.ToolName(call.Name),
+		Arguments: session.EncodedJSON(call.Arguments),
 	}
 }
 
-func (a *answer) toolCalls() []session.ToolCall {
-	var calls []session.ToolCall
-	for _, item := range a.items {
-		calls = append(calls, readCall(item)...)
+func (a *answer) reply(origin origin, startsFresh bool) loop.Reply {
+	message := a.draft.message()
+	if a.response.Status != responses.ResponseIncomplete {
+		message.ToolCalls = a.calls
+		message.ProviderData = a.providerData(origin, startsFresh)
 	}
-	return calls
+	usage := a.response.Usage
+	message.ContextTokens = usage.InputTokens + usage.OutputTokens
+	return {
+		Message:  message,
+		Usage:    {InputTokens: usage.InputTokens, CachedTokens: usage.InputTokensDetails.CachedTokens, OutputTokens: usage.OutputTokens},
+		CutShort: a.response.IncompleteDetails.Reason == responses.IncompleteMaxOutputTokens,
+	}
 }
 
-func readCall(item openai_responses.OutputItem) []session.ToolCall {
-	if item.Type != openai_responses.OutputItemFunctionCall {
+func (a *answer) providerData(origin origin, startsFresh bool) []byte {
+	if a.draft.text.Len() == 0 && len(a.calls) == 0 {
 		return nil
 	}
-	return {{
-		ID:        session.ToolCallID(item.CallID),
-		Name:      session.ToolName(item.Name),
-		Arguments: session.EncodedJSON(item.Arguments),
-	}}
+	return providerData{Origin: origin, StartsFresh: startsFresh, Items: a.items}.encode()
 }

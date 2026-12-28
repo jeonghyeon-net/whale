@@ -64,8 +64,7 @@ func (a *Agent) ChangeModel(ctx context.Context, route Route) error {
 func (a *Agent) Messages() []session.Message { return a.session.Messages() }
 func (a *Agent) AreJobsRunning() bool        { return a.jobs.AreRunning() }
 func (a *Agent) IsPursuingGoal() bool        { return a.team.goal.isActive() }
-
-func (a *Agent) IsRunning() bool { return a.loop.IsRunning() }
+func (a *Agent) IsRunning() bool             { return a.loop.IsRunning() }
 
 func (a *Agent) IsAnyoneBusy() bool {
 	return a.team.isAnyMemberBusy() || a.isBusy() || a.team.goal.isActive()

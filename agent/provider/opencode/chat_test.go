@@ -2,7 +2,7 @@ package opencode
 
 import (
 	"encoding/json/v2"
-	"strings"
+	"errors"
 	"testing"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -48,7 +48,7 @@ func TestChatRebuildsForeignMessages(t *testing.T) {
 		Model:        "glm",
 		Text:         "reading",
 		Reasoning:    "secret",
-		ToolCalls:    {{ID: "call|one", Name: "read", Arguments: `{"a":1}`}, {ID: "call|two", Name: "read", Arguments: `{"a":`}},
+		ToolCalls:    {{ID: "call|one", Name: "read", Arguments: `{"a":1}`}, {ID: "call|two", Name: "read", Arguments: "{}"}},
 		ProviderData: []byte(`[{"provider":"opencode"}]`),
 	}
 	got := chatBody(t, "glm", user("hi"), foreign,
@@ -84,11 +84,11 @@ func TestCutShortAnswers(t *testing.T) {
 	}
 }
 
-func TestToolCallWithoutIDGetsOne(t *testing.T) {
-	body := strings.Replace(chatToolCall, `"id":"functions.bash:0",`, "", 1)
-	reply, err := mustModel(t, open(t, answers{"a": say(body)}, "a"), "glm").Reply(t.Context(), ask(user("hi")))
-	mustNot(t, err)
-	if reply.Message.ToolCalls[0].ID == "" {
-		t.Fatal("the call has no id")
+func TestBusyUpstreamIsRetried(t *testing.T) {
+	busy := `data: {"choices":[{"delta":{"content":"half"},"finish_reason":"insufficient_system_resource"}]}`
+	model := mustModel(t, open(t, answers{"a": say(busy + "\n\n")}, "a"), "glm")
+	_, err := model.Reply(t.Context(), ask(user("hi")))
+	if failure, isFailure := errors.AsType[loop.Failure](err); !isFailure || !failure.Retryable() {
+		t.Fatal(err)
 	}
 }

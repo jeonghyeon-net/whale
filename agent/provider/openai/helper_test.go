@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -230,7 +230,7 @@ func mustReply(t *testing.T, model *Model, request loop.Request) loop.Reply {
 func inputOf(t *testing.T, body string) []string {
 	t.Helper()
 	var request struct {
-		Input []openai_responses.JSONSchema `json:"input"`
+		Input []responses.JSONSchema `json:"input"`
 	}
 	mustNot(t, json.Unmarshal([]byte(body), &request))
 	var items []string

@@ -31,7 +31,7 @@ func requireNoError(t *testing.T, line string, err *Error) {
 }
 
 func TestInterruptedAnswerIsAnError(t *testing.T) {
-	for _, reason := range []string{"error", "network_error", "insufficient_system_resource"} {
+	for _, reason := range []string{"error", "network_error"} {
 		_, err := readOne(`{"choices":[{"delta":{},"finish_reason":"` + reason + `"}]}`)
 		requireKind(t, err, err.Kind, ErrorKindServer)
 	}

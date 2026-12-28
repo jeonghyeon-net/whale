@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 type Model struct {
@@ -35,7 +35,7 @@ func (m *Model) consider(offer offer) {
 	}
 }
 
-func (m *Model) accounts() ([]*account, *openai_responses.Error) {
+func (m *Model) accounts() ([]*account, *responses.Error) {
 	ordered, failure := m.provider.inOrder()
 	isUseless := func(account *account) bool { return slices.Contains(m.without, account) }
 	return slices.DeleteFunc(ordered, isUseless), failure

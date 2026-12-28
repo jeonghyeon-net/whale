@@ -12,10 +12,9 @@ import (
 )
 
 type Provider struct {
-	accounts    []account
-	rotation    *rotation
-	waitGuesses *waitGuesses
-	maxSilence  time.Duration
+	accounts   []account
+	rotation   *rotation
+	maxSilence time.Duration
 }
 
 func Open(path string) (*Provider, error) {
@@ -24,10 +23,9 @@ func Open(path string) (*Provider, error) {
 		return nil, fmt.Errorf("%s: %w; it must look like %s", path, err, settingsExample)
 	}
 	return &Provider{
-		accounts:    read.Accounts,
-		rotation:    newRotation(len(read.Accounts)),
-		waitGuesses: newWaitGuesses(len(read.Accounts)),
-		maxSilence:  time.Duration(read.MaxSilenceSeconds) * time.Second,
+		accounts:   read.Accounts,
+		rotation:   newRotation(len(read.Accounts)),
+		maxSilence: time.Duration(read.MaxSilenceSeconds) * time.Second,
 	}, nil
 }
 

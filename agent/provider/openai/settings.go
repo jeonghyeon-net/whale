@@ -15,7 +15,6 @@ type settings struct {
 	BaseURL           string                          `json:"base_url,omitzero"`
 	AuthURL           string                          `json:"auth_url,omitzero"`
 	MaxSilenceSeconds seconds                         `json:"max_silence_seconds,omitzero"`
-	BlockSeconds      seconds                         `json:"block_seconds,omitzero"`
 	Models            map[session.ModelID]modelLimits `json:"models,omitempty"`
 	Accounts          []accountSettings               `json:"accounts"`
 }

@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	protocol "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
+	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -28,16 +28,7 @@ func (p *Provider) modelDetails(ctx context.Context, id session.ModelID) (modelD
 	if err != nil {
 		return {}, err
 	}
-	question := question{method: http.MethodPost, path: "/api/show", body: body}
-	answer, err := p.askAnyAccount(ctx, question)
-	if err != nil {
-		return {}, err
-	}
-	var details modelDetails
-	if err := json.Unmarshal(answer, &details); err != nil {
-		return {}, unexpectedAnswer(question, err)
-	}
-	return details, nil
+	return p.askAnyAccount[modelDetails](ctx, {method: http.MethodPost, path: "/api/show", body: body})
 }
 
 func (d modelDetails) contextTokens() int {
@@ -61,7 +52,7 @@ func (d modelDetails) efforts() []loop.Effort {
 
 func effortOf(value jsontext.Value) (effort loop.Effort) {
 	if string(value) == "false" {
-		return loop.Effort(protocol.ReasoningEffortNone)
+		return loop.Effort(chat.ReasoningEffortNone)
 	}
 	json.Unmarshal(value, &effort)
 	return effort

@@ -3,31 +3,31 @@ package ollama
 import (
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 )
 
 type settings struct {
-	Accounts []account `json:"accounts"`
+	Accounts          []account `json:"accounts"`
+	MaxSilenceSeconds int       `json:"max_silence_seconds"`
 }
 
-func readSettings(path string) ([]account, error) {
+func readSettings(path string) (settings, error) {
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return []account{{Name: "local", URL: localURL}}, nil
+		return {Accounts: {{Name: "local", URL: localURL}}}, nil
 	}
 	if err != nil {
-		return nil, err
+		return {}, err
 	}
-	if err := makePrivate(path); err != nil {
-		return nil, err
+	var read settings
+	if err := json.Unmarshal(content, &read, json.RejectUnknownMembers(true)); err != nil {
+		return {}, err
 	}
-	accounts, err := decodeAccounts(content)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+	for i := range read.Accounts {
+		read.Accounts[i].URL = read.Accounts[i].address()
 	}
-	return accounts, nil
+	return read, errors.Join(read.check(), makePrivate(path))
 }
 
 func makePrivate(path string) error {
@@ -38,10 +38,16 @@ func makePrivate(path string) error {
 	return os.Chmod(path, 0o600)
 }
 
-func decodeAccounts(content []byte) ([]account, error) {
-	var decoded settings
-	if err := json.Unmarshal(content, &decoded, json.RejectUnknownMembers(true)); err != nil {
-		return nil, err
+func (s settings) check() error {
+	if len(s.Accounts) == 0 {
+		return errors.New(`add at least one account, for example {"accounts":[{"name":"main","api_key":"..."}]}`)
 	}
-	return checkAccounts(decoded.Accounts)
+	if s.MaxSilenceSeconds < 0 {
+		return errors.New(`"max_silence_seconds" is negative: leave it out or make it positive`)
+	}
+	var problems []error
+	for i, one := range s.Accounts {
+		problems = append(problems, one.check(), one.checkNameIsNew(s.Accounts[:i]))
+	}
+	return errors.Join(problems...)
 }

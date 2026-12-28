@@ -1,8 +1,10 @@
 package ollama
 
-import "github.com/jeonghyeon-net/whale/agent/loop"
+import (
+	"time"
 
-import "time"
+	"github.com/jeonghyeon-net/whale/agent/loop"
+)
 
 type balance struct {
 	Included  includedBalance  `json:"included"`

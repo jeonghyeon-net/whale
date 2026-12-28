@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -51,7 +51,7 @@ type offer struct {
 	account *account
 	isPlan  bool
 	models  []offeredModel
-	failure *openai_responses.Error
+	failure *responses.Error
 }
 
 type offeredModel struct {
@@ -93,7 +93,7 @@ func (p *Provider) offers(ctx context.Context, accounts []*account) []offer {
 
 func (p *Provider) ask(ctx context.Context, account *account) offer {
 	answer := offer{account: account}
-	answer.failure = account.use(ctx, func(settings accountSettings) *openai_responses.Error {
+	answer.failure = account.use(ctx, func(settings accountSettings) *responses.Error {
 		list, failure := p.listModels(ctx, settings)
 		answer.models = list.offered()
 		answer.isPlan = settings.ChatGPT != nil
@@ -102,7 +102,7 @@ func (p *Provider) ask(ctx context.Context, account *account) offer {
 	return answer
 }
 
-func (p *Provider) listModels(ctx context.Context, settings accountSettings) (modelList, *openai_responses.Error) {
+func (p *Provider) listModels(ctx context.Context, settings accountSettings) (modelList, *responses.Error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURL+"/models", nil)
 	if err != nil {
 		return {}, unusable(err)

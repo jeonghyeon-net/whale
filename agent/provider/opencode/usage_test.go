@@ -52,7 +52,7 @@ func TestGoAccountRestsUntilItsLimitResets(t *testing.T) {
 	limited := refuse(429, "GoUsageLimitError", "Go usage limit exceeded")
 	provider := open(t, answers{"a": limited, "a usage": say(usage), "b": say(chatText("b"))}, "a", "b")
 	requireText(t, mustModel(t, provider, "glm"), "b")
-	if missed := provider.rotation.blockedUntil[0].Sub(inTwoHours).Abs(); missed > time.Minute {
+	if missed := provider.rotation.accounts[0].blockedUntil.Sub(inTwoHours).Abs(); missed > time.Minute {
 		t.Fatal(missed)
 	}
 }
@@ -74,12 +74,14 @@ func TestWaitGuessGrowsOnlyAfterItWasWrong(t *testing.T) {
 }
 
 func guessRepeatedly(t *testing.T) {
-	guesses := newWaitGuesses(1)
+	rotation := newRotation(1)
 	for _, want := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second} {
-		mustEqual(t, guesses.next(0), want)
-		mustEqual(t, guesses.next(0), want)
+		rotation.block(0, 0)
+		rotation.block(0, 0)
+		mustEqual(t, rotation.accounts[0].remaining(time.Now()), want)
 		time.Sleep(want)
 	}
-	guesses.forget(0)
-	mustEqual(t, guesses.next(0), time.Second)
+	rotation.clear(0)
+	rotation.block(0, 0)
+	mustEqual(t, rotation.accounts[0].remaining(time.Now()), time.Second)
 }

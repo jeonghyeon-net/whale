@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -80,5 +81,15 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 	got := styleSequence.ReplaceAllString(shown.takeFinished(), "")
 	if !strings.HasPrefix(got, "› fix it\n") || !strings.HasSuffix(got, "\nsure\n\n● read a\n") {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {
+	shown := newFeed("/work")
+	for range 100_000 {
+		shown.think("생각 ")
+	}
+	if len(shown.reasoning) > 4*shownThoughtLines*columnsOfText()*utf8.UTFMax || !strings.HasSuffix(shown.reasoning, "생각 ") {
+		t.Fatal(len(shown.reasoning))
 	}
 }

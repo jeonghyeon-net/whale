@@ -16,9 +16,8 @@ const (
 )
 
 func prepare(content []byte) (mediaType string, prepared []byte, err error) {
-	mediaType = http.DetectContentType(content)
-	if mediaType == "image/webp" {
-		return mediaType, content, nil
+	if http.DetectContentType(content) == webP {
+		return webP, content, checkWebP(content)
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(content))
 	if err == nil && config.Width*config.Height > mostDecodedPixels {

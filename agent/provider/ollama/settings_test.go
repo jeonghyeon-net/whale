@@ -30,10 +30,10 @@ func TestBrokenSettingsSayWhatToFix(t *testing.T) {
 		``:                               "EOF",
 		`{"accounts":[]}`:                "at least one account",
 		`{"accounts":[{"nam":"a"}]}`:     "nam",
-		`{"accounts":[{"api_key":"k"}]}`: `account 1 needs a "name"`,
+		`{"accounts":[{"api_key":"k"}]}`: `an account has no "name"`,
 		`{"accounts":[{"name":"a"}]}`:    `account "a" needs an "api_key"`,
 		`{"accounts":[{"name":"a","url":"localhost:11434"}]}`:                  `the "url" of account "a" must look like`,
-		`{"accounts":[{"name":"a","api_key":"k"},{"name":"a","api_key":"l"}]}`: `the account name "a" is used twice`,
+		`{"accounts":[{"name":"a","api_key":"k"},{"name":"a","api_key":"l"}]}`: `two accounts are named "a"`,
 	}
 	for content, want := range cases {
 		path := writeSettings(t, content)

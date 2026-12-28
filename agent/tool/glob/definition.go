@@ -19,10 +19,7 @@ const description = "Find files, not directories, whose paths match a glob patte
 const parameters = `{
 	"type": "object",
 	"properties": {
-		"pattern": {
-		"type": "string",
-		"description": "Glob pattern to match file paths against (e.g. \"**/*.ts\", \"src/**/*.test.js\"). A pattern with no \"/\" matches the basename at any depth, so \"*\" and \"*.ts\" both search the whole tree; include a separator to anchor the depth."
-		},
+		"pattern": {"type": "string", "description": "Glob pattern to match file paths against (e.g. \"**/*.ts\", \"src/**/*.test.js\"). A pattern with no \"/\" matches the basename at any depth, so \"*\" and \"*.ts\" both search the whole tree; include a separator to anchor the depth."},
 		"path": {"type": "string", "description": "Directory to search in. Defaults to the session workspace; a relative path resolves against it."}
 	},
 	"required": ["pattern"]

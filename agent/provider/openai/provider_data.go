@@ -3,14 +3,14 @@ package openai
 import (
 	"encoding/json/v2"
 
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 type providerData struct {
-	Origin      origin                        `json:"origin"`
-	StartsFresh bool                          `json:"starts_fresh,omitzero"`
-	Items       []openai_responses.OutputItem `json:"items"`
+	Origin      origin                 `json:"origin"`
+	StartsFresh bool                   `json:"starts_fresh,omitzero"`
+	Items       []responses.OutputItem `json:"items"`
 }
 
 func (d providerData) encode() []byte {

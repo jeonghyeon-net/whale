@@ -3,13 +3,13 @@ package openai
 import (
 	"context"
 
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 type renewal struct {
 	done     chan struct{}
 	settings accountSettings
-	failure  *openai_responses.Error
+	failure  *responses.Error
 }
 
 type replacedToken struct {
@@ -28,7 +28,7 @@ func (a *account) finishRenewal(work *renewal, rejected bearerToken) {
 	a.renewal = nil
 }
 
-func (a *account) renew(rejected bearerToken) (accountSettings, *openai_responses.Error) {
+func (a *account) renew(rejected bearerToken) (accountSettings, *responses.Error) {
 	lock, err := a.file.lock(context.Background())
 	if err != nil {
 		return {}, unusable(err)
@@ -52,7 +52,7 @@ func (a *account) renew(rejected bearerToken) (accountSettings, *openai_response
 	return renewed, failure
 }
 
-func (a *account) refresh(saved accountSettings) (accountSettings, *openai_responses.Error) {
+func (a *account) refresh(saved accountSettings) (accountSettings, *responses.Error) {
 	if failure := a.replaceToken(*saved.ChatGPT); failure != nil {
 		return {}, failure
 	}
@@ -63,7 +63,7 @@ func (a *account) refresh(saved accountSettings) (accountSettings, *openai_respo
 	return saved, nil
 }
 
-func (a *account) replaceToken(old chatGPT) *openai_responses.Error {
+func (a *account) replaceToken(old chatGPT) *responses.Error {
 	if old.RefreshToken == "" {
 		return signInAgain("there is no refresh token")
 	}

@@ -200,5 +200,5 @@ func TestSilentServerIsGivenUp(t *testing.T) {
 	provider.accounts[0].auth.maxSilence = 20 * time.Millisecond
 	fake.onRefresh = func() { <-silent }
 	_, err := provider.Models(t.Context())
-	wantError(t, err, "connection: the server was silent for 20ms")
+	wantError(t, err, "connection: no data received for 20ms")
 }

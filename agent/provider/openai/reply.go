@@ -4,39 +4,44 @@ import (
 	"context"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
+
+type turn struct {
+	model   *Model
+	request loop.Request
+	draft   *draft
+}
 
 func (m *Model) Reply(ctx context.Context, request loop.Request) (loop.Reply, error) {
 	accounts, failure := m.accounts()
 	if failure != nil {
 		return {}, failure
 	}
-	var reply loop.Reply
-	var failures accountsError
-	screen := &screen{show: request.Show}
-	isSettled := false
-	for index := 0; index < len(accounts) && !isSettled; index++ {
-		reply, failure = m.replyFrom(ctx, accounts[index], request, screen)
-		blocked := m.provider.block(accounts[index], failure)
-		failures = append(failures, blocked...)
-		isSettled = len(blocked) == 0
-	}
-	switch {
-	case !isSettled:
-		return reply, failures
-	case failure != nil:
-		return reply, failure
-	}
-	return reply, nil
+	turn := turn{model: m, request: request, draft: &draft{model: m.choice.ID, show: request.Show}}
+	return turn.tryAccounts(ctx, accounts, nil)
 }
 
-func (m *Model) replyFrom(ctx context.Context, account *account, request loop.Request, screen *screen) (loop.Reply, *openai_responses.Error) {
-	screen.restart()
-	var reply loop.Reply
-	failure := account.use(ctx, func(settings accountSettings) *openai_responses.Error {
-		var failure *openai_responses.Error
-		reply, failure = attempt{model: m, settings: settings, request: request, screen: screen}.run(ctx)
+func (t turn) tryAccounts(ctx context.Context, accounts []*account, failures accountsError) (loop.Reply, error) {
+	if len(accounts) == 0 {
+		return {Message: t.draft.message()}, failures
+	}
+	account, rotation := accounts[0], t.model.provider.rotation
+	reply, failure := t.ask(ctx, account)
+	if failure == nil {
+		rotation.clear(account.index)
+		return reply, nil
+	}
+	if !isAccountProblem(failure.Kind) {
+		return {Message: t.draft.message()}, failure
+	}
+	rotation.block(account.index, failure.RetryAfter)
+	return t.tryAccounts(ctx, accounts[1:], append(failures, {account: account.name, cause: failure}))
+}
+
+func (t turn) ask(ctx context.Context, account *account) (reply loop.Reply, failure *responses.Error) {
+	failure = account.use(ctx, func(settings accountSettings) (failure *responses.Error) {
+		reply, failure = attempt{turn: t, settings: settings}.run(ctx)
 		return failure
 	})
 	return reply, failure

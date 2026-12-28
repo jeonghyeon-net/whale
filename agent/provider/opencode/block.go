@@ -14,9 +14,6 @@ func (p *Provider) block(ctx context.Context, account int, failure loop.Failure)
 	if wait <= 0 && errorKind(failure) == chat.ErrorKindQuotaExhausted {
 		wait = p.limitedFor(ctx, p.accounts[account])
 	}
-	if wait <= 0 {
-		wait = p.waitGuesses.next(account)
-	}
 	p.rotation.block(account, wait)
 }
 
