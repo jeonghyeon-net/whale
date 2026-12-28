@@ -48,7 +48,6 @@ func TestModelUsesOnlyAccountsThatOfferIt(t *testing.T) {
 }
 
 func TestUsageTellsWhatIsKnown(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
 	provider := startFake(t).open(t, keyAccount("bad"), planAccount("plus", time.Hour), keyAccount("api"))
 	usage := provider.Usage(t.Context())
 	wantError(t, usage[0].Problem, "invalid_api_key")
