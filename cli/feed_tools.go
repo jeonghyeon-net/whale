@@ -25,6 +25,7 @@ type toolReport struct {
 	mark    style
 	painted style
 	summary []string
+	image   []string
 	change  change
 	hidden  int
 	left    int
@@ -51,7 +52,7 @@ func (f *feed) addTool(call session.ToolCall, result string, took time.Duration,
 	if f.results != nil {
 		f.results[call.ID] = result
 	}
-	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: green}
+	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: accent}
 	switch {
 	case errors.Is(err, context.Canceled):
 		report.mark, report.summary = red, []string{"Interrupted"}
@@ -61,6 +62,12 @@ func (f *feed) addTool(call session.ToolCall, result string, took time.Duration,
 	default:
 		report.change = f.readChange(call)
 		report.describeResult(call, result, took)
+	}
+	if call.Name == "read_image" && err == nil {
+		report.image = f.readImagePreview(call)
+		if len(report.image) > 0 {
+			report.summary = nil
+		}
 	}
 	f.add(toolEntry, report.draw)
 }
@@ -84,7 +91,7 @@ func (r toolReport) draw(shown frame) []string {
 		return slices.Concat(r.header(shown.columns, shown.results != nil), r.short(shown.columns))
 	}
 	lines := r.painted.paintAll(wrapLines(strings.Trim(clean(full), "\n"), shown.columns-replyWidth))
-	return slices.Concat(r.header(shown.columns, true), replyLines(lines), r.change.lines(shown.columns))
+	return slices.Concat(r.header(shown.columns, true), replyLines(lines), r.image, r.change.lines(shown.columns))
 }
 
 func (r toolReport) header(columns int, isFull bool) []string {
@@ -104,17 +111,17 @@ func (r toolReport) short(columns int) []string {
 	case r.hidden > 0:
 		lines = append(lines, dim.paint(fmt.Sprintf("… +%s (ctrl+o to expand)", countOf(r.hidden, "line"))))
 	}
-	return append(replyLines(lines), r.change.lines(columns)...)
+	return append(append(replyLines(lines), r.image...), r.change.lines(columns)...)
 }
 
 func toolHeader(mark style, name, title string, columns int, isFull bool) []string {
 	if !isFull {
-		title = shorten(title, 2*columns-textWidth(name)-8)
+		title = shorten(title, max(1, columns-textWidth(name)-3))
 	}
 	if title != "" {
 		title = "(" + title + ")"
 	}
-	return hang(wrapWords(bold.paint(name)+title, columns-2), mark.paint("●")+" ", "  ")
+	return wrapWords(mark.paint(name)+title, columns)
 }
 
 func (f *feed) describe(call session.ToolCall) string {

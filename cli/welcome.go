@@ -1,23 +1,25 @@
 package main
 
-import "github.com/jeonghyeon-net/whale/agent"
+import (
+	"strings"
 
-var logo = []string{
-	"   ▄▄▄▄▄▖  ▗▖▗▖",
-	" ▟███████▙▄ ▜▛ ",
-	" ▜█▘█████████▘ ",
-	"  ▀▀▀▀▀▀▀▀▀▘   ",
-}
+	"github.com/jeonghyeon-net/whale/agent"
+)
 
 func (f *feed) welcome(route agent.Route, directory string) {
-	details := []string{"", bold.paint("whale"), dim.paint(route.String()), dim.paint(directory)}
-	f.add(welcomeEntry, func(shown frame) []string { return beside(logo, details, shown.columns) })
-}
-
-func beside(picture, details []string, columns int) []string {
-	lines := make([]string, len(picture))
-	for index, part := range picture {
-		lines[index] = accent.paint(part) + "  " + cut(details[index], max(columns-textWidth(part)-2, 1))
+	face := "  " + accent.paint("ʚ") + pink.paint("(｡•ᴗ•｡)") + accent.paint("ɞ")
+	indent := strings.Repeat(" ", textWidth(face)+3)
+	lines := []string{
+		face + "   " + bold.paint("whale") + dim.paint(" · Whale-chan"),
+		indent + accent.paint(route.String()),
+		indent + dim.paint(directory),
+		indent + dim.paint("? shortcuts"),
 	}
-	return lines
+	f.add(welcomeEntry, func(shown frame) []string {
+		out := make([]string, len(lines))
+		for i, line := range lines {
+			out[i] = cut(line, shown.columns)
+		}
+		return out
+	})
 }

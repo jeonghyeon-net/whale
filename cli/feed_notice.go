@@ -17,7 +17,7 @@ func (f *feed) showNotice(text string) {
 	}
 	painted, line := shortNotice(clean(text))
 	if line != "" {
-		f.add(noteEntry, func(shown frame) []string { return []string{painted.paint("● ") + shorten(line, shown.columns-2)} })
+		f.add(noteEntry, func(shown frame) []string { return []string{painted.paint(shorten(line, shown.columns))} })
 	}
 }
 

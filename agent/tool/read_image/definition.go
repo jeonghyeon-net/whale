@@ -13,7 +13,7 @@ func (Tool) Description() string        { return description }
 func (Tool) Parameters() jsontext.Value { return jsontext.Value(parameters) }
 func (Tool) Parallel() bool             { return true }
 
-const description = "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image."
+const description = "Read a PNG/JPEG/WebP/GIF file, show it in the terminal, and return the image itself. Large images are downscaled automatically; use this when the user asks to see an image. Do not draw ASCII art or install image libraries."
 
 const parameters = `{
 	"type": "object",

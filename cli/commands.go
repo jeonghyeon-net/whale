@@ -148,7 +148,8 @@ var keyHelp = []string{
 	"  @ path       refer to a file or folder; drag or paste files and images",
 	"  ctrl+v       paste an image or text from the clipboard",
 	"  enter        send; while whale works, the message joins the current turn",
-	"  ctrl+enter   send queued messages now (also ctrl+x ctrl+s)",
+	"  ctrl+enter   send queued messages now",
+	"  ctrl+x ctrl+s send queued messages now",
 	"  alt+enter    new line (also ctrl+j, or \\ before enter)",
 	"  esc          interrupt; queued messages go next; twice clears the input",
 	"  up, down     earlier prompts; up first takes back messages that still wait",
@@ -157,4 +158,5 @@ var keyHelp = []string{
 	"  ctrl+t       show or hide the todo list",
 	"  ctrl+l       draw the screen again",
 	"  ctrl+c       clear the input, interrupt, or press twice to quit",
+	"  ?            show or hide this shortcut help",
 }

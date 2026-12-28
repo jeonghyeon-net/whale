@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,8 +12,10 @@ import (
 	"math"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -220,22 +223,33 @@ func (c *chat) consumeSubmittedPath(text string) bool {
 }
 
 func (a *attachments) previewImage(name, label string, file session.File) {
-	decoded, _, err := image.Decode(bytes.NewReader(file.Data))
-	if err != nil {
-		return
-	}
-	bounds := decoded.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	if width <= 0 || height <= 0 {
-		return
-	}
-	const columns = 10
-	rows := int(math.Round(float64(height) / float64(width) * float64(columns) / 2))
-	rows = max(1, min(rows, 8))
 	title := strings.Trim(name, "[]")
 	if label != "" {
 		title = label + " · " + title
 	}
+	lines := renderImagePreview(file.Data, title, 10)
+	if len(lines) == 0 {
+		return
+	}
+	if a.preview == nil {
+		a.preview = map[string][]string{}
+	}
+	a.preview[name] = lines
+}
+
+func renderImagePreview(data []byte, title string, columns int) []string {
+	decoded := decodePreview(data)
+	if decoded == nil {
+		return nil
+	}
+	bounds := decoded.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	if width <= 0 || height <= 0 {
+		return nil
+	}
+	columns = max(columns, 1)
+	rows := int(math.Round(float64(height) / float64(width) * float64(columns) / 2))
+	rows = max(1, min(rows, max(8, min(columns, 16))))
 	lines := []string{dim.paint(fmt.Sprintf("  %s  %d×%d", title, width, height))}
 	for row := 0; row < rows; row++ {
 		var painted strings.Builder
@@ -248,10 +262,30 @@ func (a *attachments) previewImage(name, label string, file session.File) {
 		painted.WriteString("\x1b[0m")
 		lines = append(lines, painted.String())
 	}
-	if a.preview == nil {
-		a.preview = map[string][]string{}
+	return lines
+}
+
+func decodePreview(data []byte) image.Image {
+	if decoded, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		return decoded
 	}
-	a.preview[name] = lines
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-i", "pipe:0", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
+	command.Stdin = bytes.NewReader(data)
+	converted, err := command.Output()
+	if err != nil {
+		return nil
+	}
+	decoded, _, err := image.Decode(bytes.NewReader(converted))
+	if err != nil {
+		return nil
+	}
+	return decoded
 }
 
 func sampledColor(picture image.Image, bounds image.Rectangle, column, row, columns, rows int) color.RGBA {
@@ -280,4 +314,21 @@ func (a *attachments) previewLines(text string, _ int) []string {
 		}
 	}
 	return lines
+}
+
+func (f *feed) readImagePreview(call session.ToolCall) []string {
+	path := argumentsOf(call)["file_path"]
+	if path == "" {
+		return nil
+	}
+	home, _ := os.UserHomeDir()
+	resolved, info, ok := localFilePath(home, f.directory, path)
+	if !ok || !info.Mode().IsRegular() {
+		return nil
+	}
+	data, err := os.ReadFile(resolved)
+	if err != nil {
+		return nil
+	}
+	return renderImagePreview(data, filepath.Base(resolved), 32)
 }

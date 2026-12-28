@@ -66,13 +66,10 @@ func (f *feed) endTable() {
 }
 
 func (f *feed) addParagraph(lines func(columns int) []string) {
-	first, blanks := "  ", f.markdown.blanks
-	if !f.isAnswering {
-		first, blanks = "● ", 0
-	}
+	blanks := f.markdown.blanks
 	f.markdown.blanks = 0
 	f.add(answerEntry, func(shown frame) []string {
-		return append(make([]string, blanks), hang(lines(shown.columns-2), first, "  ")...)
+		return append(make([]string, blanks), lines(shown.columns)...)
 	})
 }
 
@@ -89,9 +86,5 @@ func (f *feed) unfinishedAnswer(columns int) []string {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	first := "  "
-	if !f.isAnswering {
-		first = "● "
-	}
-	return hang(wrapWords(text, columns-2), first, "  ")
+	return wrapWords(text, columns)
 }

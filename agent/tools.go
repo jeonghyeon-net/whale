@@ -21,6 +21,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/list_mcp_resource_templates"
 	"github.com/jeonghyeon-net/whale/agent/tool/list_mcp_resources"
 	"github.com/jeonghyeon-net/whale/agent/tool/list_subagent_models"
+	memorytool "github.com/jeonghyeon-net/whale/agent/tool/memory"
 	"github.com/jeonghyeon-net/whale/agent/tool/read"
 	"github.com/jeonghyeon-net/whale/agent/tool/read_image"
 	"github.com/jeonghyeon-net/whale/agent/tool/read_mcp_resource"
@@ -55,6 +56,7 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		list_agents.Tool{Agents: agents{a}},
 		wait_agent.Tool{Inbox: a},
 		todo_write.Tool{},
+		memorytool.Tool{Home: a.team.options.Home},
 		create_goal.Tool{Goals: goals{a}},
 		get_goal.Tool{Goals: goals{a}},
 		update_goal.Tool{Goals: goals{a}},

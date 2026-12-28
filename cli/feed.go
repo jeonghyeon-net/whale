@@ -63,9 +63,9 @@ func (f *feed) addRaw(text string) {
 	f.add(replyEntry, func(frame) []string { return strings.Split(text, "\n") })
 }
 
-const replyWidth = 5
+const replyWidth = 2
 
-func replyLines(lines []string) []string { return hang(lines, dim.paint("  ⎿  "), "     ") }
+func replyLines(lines []string) []string { return hang(lines, "  ", "  ") }
 
 func (f *feed) show(from agent.Name, event loop.Event) {
 	if from != agent.LeadName {
@@ -115,11 +115,7 @@ func (f *feed) showUser(text string) {
 }
 
 func userLines(text string, columns int) []string {
-	lines := hang(wrapWords(text, columns-3), "❯ ", "  ")
-	for index, line := range lines {
-		lines[index] = message.paint(padded(line, columns))
-	}
-	return lines
+	return hang(wrapWords(text, columns-2), accent.paint("❯ "), "  ")
 }
 
 const noticeableTurn = 10 * time.Second

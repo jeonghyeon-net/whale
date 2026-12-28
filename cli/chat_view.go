@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-var spinner = []rune("·✢✳✶✻✽✻✶✳✢")
+var spinner = []rune("·∘○◌○∘·")
 
-var verbs = []string{"Diving", "Surfacing", "Swimming", "Drifting", "Breaching", "Singing", "Sounding", "Cruising", "Spouting", "Migrating"}
+var verbs = []string{"Diving", "Splashing", "Surfacing", "Swimming", "Gliding", "Bubbling", "Cruising", "Spouting", "Skimming", "Migrating"}
 
 func (c *chat) view(columns, rows int) block {
 	var view block
@@ -46,15 +46,14 @@ func (b *block) addPart(lines []string) {
 }
 
 func (c *chat) addInput(view *block, columns, rows int) {
-	view.add(dim.paint(strings.Repeat("─", columns)))
+	view.add(rule.paint(strings.Repeat("─", columns)))
 	typed := c.editor.view(columns-2, rows/3+1)
 	if c.editor.String() == "" {
 		typed.lines[0] = dim.paint(cut(c.placeholder(), columns-2))
 	}
-	typed.lines = hang(typed.lines, "❯ ", "  ")
+	typed.lines = hang(typed.lines, accent.paint("❯ "), "  ")
 	typed.column += 2
 	view.addWithCursor(typed)
-	view.add(dim.paint(strings.Repeat("─", columns)))
 	if c.showsKeys {
 		view.add(dim.paintAll(keyHelp)...)
 		return
@@ -69,13 +68,13 @@ func (c *chat) addInput(view *block, columns, rows int) {
 func (c *chat) placeholder() string {
 	switch {
 	case len(c.feed.waiting) > 0:
-		return "↑ edit queue · ctrl+enter send now · ? shortcuts"
+		return "↑ edit queue · ctrl+enter / ctrl+x ctrl+s send · ?"
 	}
-	return "Message whale · ? shortcuts"
+	return "Message · ? shortcuts"
 }
 
 func (c *chat) status(columns int) []string {
-	frame := accent.paint(string(spinner[time.Now().UnixMilli()/120%int64(len(spinner))]))
+	frame := aqua.paint(string(spinner[time.Now().UnixMilli()/160%int64(len(spinner))]))
 	started := c.feed.turn.started
 	switch {
 	case c.isLeaving:
@@ -94,11 +93,7 @@ func (c *chat) status(columns int) []string {
 }
 
 func (c *chat) progress() string {
-	parts := []string{elapsed(c.feed.turn.started)}
-	if tokens := c.feed.turn.outputTokens; tokens > 0 {
-		parts = append(parts, "↓ "+inThousands(tokens)+" tokens")
-	}
-	return strings.Join(append(parts, "esc to interrupt"), " · ")
+	return elapsed(c.feed.turn.started) + " · esc to interrupt"
 }
 
 func (c *chat) footer() string {
@@ -112,10 +107,7 @@ func (c *chat) footer() string {
 		return directory
 	}
 	used := c.feed.tokens
-	parts := []string{c.lead.Route().String(), fmt.Sprintf("context %s/%s", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
-	if used.input > 0 {
-		parts = append(parts, fmt.Sprintf("cache %d%%", used.cached*100/used.input))
-	}
+	parts := []string{c.lead.Route().String(), fmt.Sprintf("ctx %s/%s", inThousands(used.context), inThousands(c.lead.ContextTokens()))}
 	if c.lead.AreJobsRunning() {
 		parts = append(parts, "jobs running")
 	}

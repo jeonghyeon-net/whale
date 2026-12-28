@@ -13,9 +13,9 @@ func TestChangesShowTheirPlace(t *testing.T) {
 	os.WriteFile(filepath.Join(directory, "a.go"), []byte("1\n2\n3\n4\nnew\nmore\n7\n"), 0o600)
 	shown := newFeed(directory)
 	edit := session.ToolCall{Name: "edit", Arguments: `{"file_path":"a.go","old_string":"old","new_string":"new\nmore"}`}
-	want(t, visible(shown.readChange(edit).lines(40)), "     2   2\n     3   3\n     4   4\n     5 - old\n     5 + new\n     6 + more\n     7   7")
+	want(t, visible(shown.readChange(edit).lines(40)), "  2   2\n  3   3\n  4   4\n  5 - old\n  5 + new\n  6 + more\n  7   7")
 	patch := session.ToolCall{Name: "apply_patch", Arguments: `{"input":"*** Begin Patch\n*** Update File: a.go\n@@\n 4\n-old\n+new\n*** Delete File: b\n*** End Patch"}`}
-	want(t, visible(shown.readChange(patch).lines(40)), "     Update a.go\n     4   4\n     5 - old\n     5 + new\n     Delete b")
+	want(t, visible(shown.readChange(patch).lines(40)), "  Update a.go\n  4   4\n  5 - old\n  5 + new\n  Delete b")
 	want(t, shown.readChange(patch).summary(), "Added 1 line, removed 1 line")
 }
 

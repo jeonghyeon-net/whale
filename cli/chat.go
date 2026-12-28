@@ -156,7 +156,7 @@ func (c *chat) finishWork(report func(), err error) {
 
 const (
 	frameInterval   = 16 * time.Millisecond
-	spinnerInterval = 100 * time.Millisecond
+	spinnerInterval = 160 * time.Millisecond
 )
 
 func (c *chat) drawUntil(ctx context.Context) {

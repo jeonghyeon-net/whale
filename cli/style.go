@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"os"
+	"strings"
+)
 
 type style string
 
@@ -10,20 +13,24 @@ const (
 	dim     style = "\x1b[2m"
 	italic  style = "\x1b[3m"
 	struck  style = "\x1b[9m"
-	red     style = "\x1b[31m"
-	green   style = "\x1b[32m"
-	yellow  style = "\x1b[33m"
-	accent  style = "\x1b[38;5;111m"
-	message style = "\x1b[48;5;237m\x1b[97m"
-	added   style = "\x1b[48;5;22m\x1b[97m"
-	removed style = "\x1b[48;5;52m\x1b[97m"
+	red     style = "\x1b[38;5;174m"
+	green   style = "\x1b[38;5;72m"
+	yellow  style = "\x1b[38;5;179m"
+	accent  style = "\x1b[38;5;68m"
+	pink    style = "\x1b[38;5;211m"
+	aqua    style = "\x1b[38;5;74m"
+	rule    style = "\x1b[38;5;60m"
+	added   style = "\x1b[48;5;23m\x1b[97m"
+	removed style = "\x1b[48;5;53m\x1b[97m"
 	thought style = "\x1b[2m\x1b[3m"
 )
 
 const resetStyle = "\x1b[0m"
 
+var colorEnabled = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+
 func (s style) paint(text string) string {
-	if s == plain || text == "" {
+	if s == plain || text == "" || !colorEnabled {
 		return text
 	}
 	return string(s) + strings.ReplaceAll(text, "\n", resetStyle+"\n"+string(s)) + resetStyle

@@ -31,20 +31,20 @@ func visible(lines []string) string {
 func TestAnswerIsShownLineByLine(t *testing.T) {
 	shown := newFeed("/work")
 	want(t, showAll(shown, loop.Shown{Delta: {Reasoning: "hmm"}}), "")
-	want(t, visible(shown.belowStatus(20)), "  ⎿  hmm")
-	want(t, showAll(shown, loop.Shown{Delta: {Text: "\n\n**one**\n\ntw"}}), "● one")
-	want(t, visible(shown.view(20)), "  tw")
-	want(t, showAll(shown, loop.Shown{Delta: {Text: "o\x1b[2J"}}, loop.Replied{Reply: {Message: {ContextTokens: 7}}}), "\n  two[2J")
+	want(t, visible(shown.belowStatus(20)), "  hmm")
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "\n\n**one**\n\ntw"}}), "\n\none")
+	want(t, visible(shown.view(20)), "tw")
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "o\x1b[2J"}}, loop.Replied{Reply: {Message: {ContextTokens: 7}}}), "\ntwo[2J")
 	want(t, len(shown.view(20)), 0)
 	want(t, shown.tokens.context, 7)
-	want(t, showAll(shown, loop.Shown{Delta: {Text: "next\n"}}), "\n● next")
+	want(t, showAll(shown, loop.Shown{Delta: {Text: "next\n"}}), "\nnext")
 }
 
 func TestTheConversationFollowsTheWidth(t *testing.T) {
 	shown := newFeed("/work")
 	showAll(shown, loop.Shown{Delta: {Text: "- 가나다 라마바 **사아 자차**\n"}})
-	want(t, visible(shown.takeNew(60, true)), "● - 가나다 라마바 사아 자차")
-	want(t, visible(shown.takeNew(12, true)), "● - 가나다\n    라마바\n    사아\n    자차")
+	want(t, visible(shown.takeNew(60, true)), "- 가나다 라마바 사아 자차")
+	want(t, visible(shown.takeNew(12, true)), "- 가나다\n  라마바\n  사아 자차")
 }
 
 func TestToolsShowWhatTheyDid(t *testing.T) {
@@ -52,15 +52,15 @@ func TestToolsShowWhatTheyDid(t *testing.T) {
 	edit := session.ToolCall{ID: "1", Name: "edit", Arguments: `{"file_path":"/work/a.go","old_string":"a\nx\nb","new_string":"a\ny\nz\nb"}`}
 	bash := session.ToolCall{ID: "2", Name: "bash", Arguments: `{"command":"go test"}`}
 	got := showAll(shown, loop.ToolStarted{Call: edit}, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "1"})
-	want(t, got, "● Update(a.go)\n  ⎿  Added 2 lines, removed 1 line\n       a\n     - x\n     + y\n     + z\n       b")
-	want(t, visible(shown.view(40)), "● Bash(go test)\n  ⎿  Running… 0s")
+	want(t, got, "Update(a.go)\n  Added 2 lines, removed 1 line\n    a\n  - x\n  + y\n  + z\n    b")
+	want(t, visible(shown.view(40)), "Bash(go test)\n  Running… 0s")
 	got = showAll(shown, loop.ToolFinished{CallID: "2", Result: "1\n2\n3\n4\n5"})
-	want(t, got, "\n● Bash(go test)\n  ⎿  1\n     2\n     3\n     … +2 lines (ctrl+o to expand)")
+	want(t, got, "\nBash(go test)\n  1\n  2\n  3\n  … +2 lines (ctrl+o to expand)")
 	shown.results = map[session.ToolCallID]string{"2": "1\n2\n3\n4\n5"}
-	want(t, strings.Contains(visible(shown.takeNew(60, true)), "     4\n     5"), true)
+	want(t, strings.Contains(visible(shown.takeNew(60, true)), "  4\n  5"), true)
 	shown.results = nil
 	got = showAll(shown, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "2", Err: errors.New("boom")})
-	want(t, strings.HasSuffix(got, "● Bash(go test)\n  ⎿  Error: boom"), true)
+	want(t, strings.HasSuffix(got, "Bash(go test)\n  Error: boom"), true)
 }
 
 func TestTodosStayUntilAllAreDone(t *testing.T) {
@@ -80,14 +80,14 @@ func TestSentMessagesWaitUntilTheyAreRead(t *testing.T) {
 	want(t, visible(shown.waitingLines(40)), "❯ hello")
 	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<skill_content>"}, {Text: "hello"}}}}), "❯ hello")
 	want(t, len(shown.waitingLines(40)), 0)
-	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<goal_round>\nObjective: x\n</goal_round>"}}}}), "\n● Objective: x")
+	want(t, showAll(shown, loop.InputRead{Message: {Content: {{Text: "<goal_round>\nObjective: x\n</goal_round>"}}}}), "\nObjective: x")
 }
 
 func TestTurnEndings(t *testing.T) {
 	shown := newFeed("/work")
-	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "● half\n  ⎿  Interrupted · What should whale do instead?")
+	want(t, showAll(shown, loop.TurnStarted{}, loop.Shown{Delta: {Text: "half"}}, loop.TurnFinished{Err: context.Canceled}), "half\n  Interrupted · What should whale do instead?")
 	want(t, shown.turn.started.IsZero(), true)
-	want(t, showAll(shown, loop.TurnFinished{Err: errors.New("no money")}), "  ⎿  no money")
+	want(t, showAll(shown, loop.TurnFinished{Err: errors.New("no money")}), "  no money")
 }
 
 func TestEarlierMessagesAreShownAgain(t *testing.T) {
@@ -98,7 +98,7 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 		session.AssistantMessage{Text: "sure", ToolCalls: {{ID: "1", Name: "read", Arguments: `{"file_path":"a"}`}}},
 		session.ToolResult{CallID: "1", Content: {{Text: "1: x\n2: y"}}},
 	})
-	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\n● sure\n\n● Read(a)\n  ⎿  Read 2 lines (ctrl+o to expand)")
+	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\nsure\n\nRead(a)\n  Read 2 lines (ctrl+o to expand)")
 }
 
 func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {
@@ -114,15 +114,15 @@ func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {
 func TestMarkdown(t *testing.T) {
 	shown := newFeed("/work")
 	got := showAll(shown, loop.Shown{Delta: {Text: "## Title\n1. run `a**b**` and **c**\n```go\n# not a title\n```\n2 * 3 * 4\n|a|b|\n|-|-|\n|가|`x`|\n\nend\n"}})
-	want(t, got, `● Title
-  1. run a**b** and c
-    # not a title
-  2 * 3 * 4
-  ┌────┬───┐
-  │ a  │ b │
-  ├────┼───┤
-  │ 가 │ x │
-  └────┴───┘
+	want(t, got, `Title
+1. run a**b** and c
+  # not a title
+2 * 3 * 4
+┌────┬───┐
+│ a  │ b │
+├────┼───┤
+│ 가 │ x │
+└────┴───┘
 
-  end`)
+end`)
 }
