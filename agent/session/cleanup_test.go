@@ -62,3 +62,36 @@ func TestDeleteRefusesLockedSession(t *testing.T) {
 		t.Fatalf("Delete locked got %v", err)
 	}
 }
+
+func TestPruneAllKeepsGlobalNewest(t *testing.T) {
+	root := t.TempDir()
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range 6 {
+		directory := "/a"
+		if i%2 == 1 {
+			directory = "/b"
+		}
+		created, err := Create(root, directory, testSetup, testOptions(instantSummary))
+		mustNot(t, err)
+		mustAppend(t, created, userText("question"))
+		mustNot(t, created.Close())
+		path := created.Path()
+		ts := base.Add(time.Duration(i) * time.Hour)
+		mustNot(t, os.Chtimes(path, ts, ts))
+	}
+	removed, err := Prune(root, "", 2)
+	mustNot(t, err)
+	if len(removed) != 4 {
+		t.Fatalf("removed %d, want 4", len(removed))
+	}
+	remaining, err := Recent(root, 10)
+	mustNot(t, err)
+	if len(remaining) != 2 {
+		t.Fatalf("remaining %d, want 2", len(remaining))
+	}
+	for _, one := range remaining {
+		if one.Directory != "/a" && one.Directory != "/b" {
+			t.Fatalf("unexpected leftover %+v", one)
+		}
+	}
+}

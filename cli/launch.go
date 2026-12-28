@@ -46,7 +46,7 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {
 	if l.sessionKeep > 0 {
-		_, _ = session.Prune(agent.SessionsFolder(options.Home), options.Directory, l.sessionKeep)
+		_, _ = session.Prune(agent.SessionsFolder(options.Home), "", l.sessionKeep)
 	}
 	if !l.isContinued {
 		return agent.Start(ctx, options)

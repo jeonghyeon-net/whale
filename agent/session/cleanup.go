@@ -61,9 +61,10 @@ func sessionSidecars(path string) []string {
 	return []string{title, goal}
 }
 
-// Prune keeps the newest keep visible sessions for directory (or all
-// directories when directory is empty) and deletes the rest. Sessions that
-// are currently open are skipped.
+// Prune keeps the newest keep visible sessions and deletes the rest. When
+// directory is empty the limit is global across every directory; otherwise
+// only that directory is considered. Sessions that are currently open are
+// skipped.
 func Prune(root, directory string, keep int) ([]Overview, error) {
 	if keep < 1 {
 		return nil, errors.New("keep must be at least 1")
@@ -72,9 +73,9 @@ func Prune(root, directory string, keep int) ([]Overview, error) {
 	if err != nil {
 		return nil, err
 	}
+	kept := 0
 	var removed []Overview
 	var problems []error
-	kept := 0
 	for _, one := range all {
 		if directory != "" && one.Directory != directory {
 			continue

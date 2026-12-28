@@ -77,24 +77,48 @@ func (c *chat) cleanSessions(argument string) {
 	if keep <= 0 {
 		keep = defaultSessionKeep
 	}
-	if text := strings.TrimSpace(argument); text != "" {
+	directory := ""
+	text := strings.TrimSpace(argument)
+	if text == "here" {
+		directory = c.launch.options.Directory
+	} else if rest, isHere := strings.CutPrefix(text, "here "); isHere {
+		directory = c.launch.options.Directory
+		text = strings.TrimSpace(rest)
+	} else if text != "" {
 		value, err := strconv.Atoi(text)
 		if err != nil || value < 1 {
-			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], for example /clean 30"))
+			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], or /clean here [N]"))
+			return
+		}
+		keep = value
+		text = ""
+	}
+	if text != "" && directory != "" {
+		value, err := strconv.Atoi(text)
+		if err != nil || value < 1 {
+			c.feed.fail(errors.New("say how many recent sessions to keep: /clean [N], or /clean here [N]"))
 			return
 		}
 		keep = value
 	}
 	root := agent.SessionsFolder(c.launch.options.Home)
-	removed, err := session.Prune(root, c.launch.options.Directory, keep)
+	removed, err := session.Prune(root, directory, keep)
 	if err != nil {
 		c.feed.fail(err)
 	}
+	scope := "overall"
+	if directory != "" {
+		scope = "in this directory"
+	}
 	if len(removed) == 0 {
-		c.feed.note(fmt.Sprintf("No old sessions to clean (keeping the newest %d in this directory).", keep))
+		c.feed.note(fmt.Sprintf("No old sessions to clean (keeping the newest %d %s).", keep, scope))
 		return
 	}
-	c.feed.note(fmt.Sprintf("Cleaned %d old session%s (keeping the newest %d).", len(removed), plural(len(removed)), keep))
+	dirs := map[string]bool{}
+	for _, one := range removed {
+		dirs[one.Directory] = true
+	}
+	c.feed.note(fmt.Sprintf("Cleaned %d old session%s across %d director%s (keeping the newest %d %s).", len(removed), plural(len(removed)), len(dirs), map[bool]string{true: "y", false: "ies"}[len(dirs) == 1], keep, scope))
 }
 
 func plural(count int) string {
