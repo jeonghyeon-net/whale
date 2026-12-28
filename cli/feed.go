@@ -115,7 +115,20 @@ func (f *feed) showUser(text string) {
 }
 
 func userLines(text string, columns int) []string {
-	return hang(wrapWords(text, columns-2), accent.paint("❯ "), "  ")
+	wrapped := wrapWords(text, columns-2)
+	if !colorEnabled {
+		return hang(wrapped, "❯ ", "  ")
+	}
+	lines := make([]string, len(wrapped))
+	for index, line := range wrapped {
+		prefix := "  "
+		if index == 0 {
+			prefix = string(accent) + "❯ " + "\x1b[39m"
+		}
+		width := textWidth(prefix + line)
+		lines[index] = string(message) + prefix + line + strings.Repeat(" ", max(0, columns-width)) + resetStyle
+	}
+	return lines
 }
 
 const noticeableTurn = 10 * time.Second

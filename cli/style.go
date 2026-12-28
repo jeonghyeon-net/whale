@@ -25,6 +25,30 @@ const (
 	thought style = "\x1b[2m\x1b[3m"
 )
 
+var message = messageTint()
+
+func messageTint() style {
+	if supportsTrueColor() {
+		return "\x1b[48;2;37;43;56m"
+	}
+	return "\x1b[48;5;235m"
+}
+
+func supportsTrueColor() bool {
+	if color := strings.ToLower(os.Getenv("COLORTERM")); strings.Contains(color, "truecolor") || strings.Contains(color, "24bit") {
+		return true
+	}
+	program := strings.ToLower(os.Getenv("TERM_PROGRAM"))
+	if program == "iterm.app" || program == "wezterm" || program == "ghostty" {
+		return true
+	}
+	if strings.Contains(strings.ToLower(os.Getenv("LC_TERMINAL")), "iterm") || os.Getenv("KITTY_WINDOW_ID") != "" {
+		return true
+	}
+	term := strings.ToLower(os.Getenv("TERM"))
+	return strings.Contains(term, "kitty") || strings.Contains(term, "ghostty")
+}
+
 const resetStyle = "\x1b[0m"
 
 var colorEnabled = os.Getenv("WHALE_NO_COLOR") == ""

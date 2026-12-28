@@ -126,3 +126,23 @@ func TestMarkdown(t *testing.T) {
 
 end`)
 }
+
+func TestUserMessageHasSubtleBackground(t *testing.T) {
+	previous, previousMessage := colorEnabled, message
+	colorEnabled = true
+	t.Setenv("COLORTERM", "truecolor")
+	message = messageTint()
+	defer func() { colorEnabled, message = previous, previousMessage }()
+	lines := userLines("hello", 20)
+	if len(lines) != 1 || !strings.Contains(lines[0], "48;2;37;43;56") || textWidth(lines[0]) != 20 {
+		t.Fatalf("unexpected user lines: %q", lines)
+	}
+}
+
+func TestSpinnerHasNoLargeCircle(t *testing.T) {
+	for _, frame := range spinner {
+		if frame == '○' || frame == '◌' || frame == '∘' {
+			t.Fatalf("spinner still contains distracting circle %q", frame)
+		}
+	}
+}

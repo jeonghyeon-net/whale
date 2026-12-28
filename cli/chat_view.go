@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-var spinner = []rune("·∘○◌○∘·")
+var spinner = []rune("·∙•∙")
 
 var whaleMoments = []string{
 	"snacking on rice",
