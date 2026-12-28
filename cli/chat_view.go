@@ -44,15 +44,32 @@ func (b *block) addPart(lines []string) {
 func (c *chat) addInput(view *block, columns, rows int) {
 	view.add(dim.paint(strings.Repeat("─", columns)))
 	typed := c.editor.view(columns-2, rows/3+1)
+	if c.editor.String() == "" {
+		typed.lines[0] = dim.paint(cut(c.placeholder(), columns-2))
+	}
 	typed.lines = hang(typed.lines, "❯ ", "  ")
 	typed.column += 2
 	view.addWithCursor(typed)
 	view.add(dim.paint(strings.Repeat("─", columns)))
+	if c.showsKeys {
+		view.add(dim.paintAll(keyHelp)...)
+		return
+	}
 	if len(c.suggested.choices) > 0 {
 		view.add(c.suggested.view(columns, max(rows/3, 1))...)
 		return
 	}
 	view.add(dim.paint("  " + shorten(c.footer(), columns-2)))
+}
+
+func (c *chat) placeholder() string {
+	switch {
+	case len(c.feed.waiting) > 0:
+		return "Press up to edit queued messages"
+	case c.lead != nil && c.feed.tokens.context == 0:
+		return "Ask whale to do something · ? for shortcuts"
+	}
+	return ""
 }
 
 func (c *chat) status(columns int) []string {

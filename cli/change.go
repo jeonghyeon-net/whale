@@ -9,29 +9,42 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-type change []string
+type mark string
 
-func readChange(call session.ToolCall) change {
+const (
+	keptLine    mark = " "
+	addedLine   mark = "+"
+	removedLine mark = "-"
+	headerLine  mark = "*"
+)
+
+type changedLine struct {
+	number int
+	mark   mark
+	text   string
+}
+
+type change []changedLine
+
+func (f *feed) readChange(call session.ToolCall) change {
 	var arguments struct {
-		Old     string `json:"old_string"`
-		New     string `json:"new_string"`
-		Input   string `json:"input"`
-		Content string `json:"content"`
+		Path  string `json:"file_path"`
+		Old   string `json:"old_string"`
+		New   string `json:"new_string"`
+		Input string `json:"input"`
 	}
 	json.Unmarshal([]byte(call.Arguments), &arguments)
 	switch call.Name {
 	case "edit":
-		return editedLines(arguments.Old, arguments.New)
+		lines := editedLines(splitLines(arguments.Old), splitLines(arguments.New))
+		return f.withPlace(arguments.Path, lines).withContext(f.fileLines(arguments.Path))
 	case "apply_patch":
-		return patchedLines(arguments.Input)
-	case "write":
-		return marked("+", arguments.Content)
+		return f.patchedLines(arguments.Input)
 	}
 	return nil
 }
 
-func editedLines(before, after string) change {
-	old, new := splitLines(before), splitLines(after)
+func editedLines(old, new []string) change {
 	first := 0
 	for first < min(len(old), len(new)) && old[first] == new[first] {
 		first++
@@ -40,63 +53,77 @@ func editedLines(before, after string) change {
 	for last < min(len(old), len(new))-first && old[len(old)-1-last] == new[len(new)-1-last] {
 		last++
 	}
-	var lines change
-	lines = append(lines, marked(" ", strings.Join(old[:first], "\n"))...)
-	lines = append(lines, marked("-", strings.Join(old[first:len(old)-last], "\n"))...)
-	lines = append(lines, marked("+", strings.Join(new[first:len(new)-last], "\n"))...)
-	return append(lines, marked(" ", strings.Join(old[len(old)-last:], "\n"))...)
+	return slices.Concat(marked(keptLine, old[:first]), marked(removedLine, old[first:len(old)-last]),
+		marked(addedLine, new[first:len(new)-last]), marked(keptLine, old[len(old)-last:]))
+}
+
+func marked(mark mark, lines []string) change {
+	var changed change
+	for _, line := range lines {
+		changed = append(changed, {mark: mark, text: line})
+	}
+	return changed
 }
 
 func splitLines(text string) []string {
 	if text == "" {
 		return nil
 	}
-	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-}
-
-func patchedLines(patch string) change {
-	return slices.DeleteFunc(splitLines(clean(patch)), func(line string) bool {
-		return strings.HasPrefix(line, "*** Begin") || strings.HasPrefix(line, "*** End")
-	})
-}
-
-func marked(mark, text string) change {
-	var lines change
-	for _, line := range splitLines(clean(text)) {
-		lines = append(lines, mark+line)
-	}
-	return lines
+	return strings.Split(strings.TrimSuffix(clean(text), "\n"), "\n")
 }
 
 func (c change) summary() string {
-	return fmt.Sprintf("Added %s, removed %s", countOf(c.count("+"), "line"), countOf(c.count("-"), "line"))
+	added, removed := c.count(addedLine), c.count(removedLine)
+	switch {
+	case removed == 0:
+		return "Added " + countOf(added, "line")
+	case added == 0:
+		return "Removed " + countOf(removed, "line")
+	}
+	return fmt.Sprintf("Added %s, removed %s", countOf(added, "line"), countOf(removed, "line"))
 }
 
-func (c change) count(mark string) int {
-	return len(slices.DeleteFunc(slices.Clone(c), func(line string) bool { return !strings.HasPrefix(line, mark) }))
+func (c change) count(mark mark) int {
+	return len(slices.DeleteFunc(slices.Clone(c), func(line changedLine) bool { return line.mark != mark }))
 }
 
 func (c change) lines(columns int) []string {
+	width := 0
+	for _, line := range c {
+		width = max(width, len(line.shownNumber()))
+	}
 	var lines []string
 	for _, line := range c {
-		lines = append(lines, changedLine(line, columns-replyWidth-1)...)
+		lines = append(lines, line.draw(width, columns-replyWidth)...)
 	}
 	return lines
 }
 
-func changedLine(line string, columns int) []string {
-	parts := wrap(line, columns)
+func (l changedLine) shownNumber() string {
+	if l.number == 0 {
+		return ""
+	}
+	return fmt.Sprint(l.number, " ")
+}
+
+func (l changedLine) draw(numberWidth, columns int) []string {
+	margin := strings.Repeat(" ", replyWidth)
+	if l.mark == headerLine {
+		return []string{margin + bold.paint(cut(l.text, columns))}
+	}
+	number := fmt.Sprintf("%*s", numberWidth, l.shownNumber())
+	parts := hang(wrap(l.text, columns-numberWidth-2), number+string(l.mark)+" ", strings.Repeat(" ", numberWidth+2))
 	for index, part := range parts {
-		parts[index] = strings.Repeat(" ", replyWidth) + changeStyle(line).paint(padded(part, columns))
+		parts[index] = margin + l.style().paint(padded(part, columns))
 	}
 	return parts
 }
 
-func changeStyle(line string) style {
-	switch {
-	case strings.HasPrefix(line, "+"):
+func (l changedLine) style() style {
+	switch l.mark {
+	case addedLine:
 		return added
-	case strings.HasPrefix(line, "-"):
+	case removedLine:
 		return removed
 	}
 	return dim
@@ -107,11 +134,4 @@ func countOf(count int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", count, noun)
-}
-
-func lineCount(text string) int {
-	if strings.TrimSpace(text) == "" {
-		return 0
-	}
-	return strings.Count(strings.TrimSpace(text), "\n") + 1
 }

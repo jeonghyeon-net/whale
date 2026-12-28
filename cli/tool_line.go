@@ -3,29 +3,65 @@ package main
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-var tellingArguments = []string{"command", "file_path", "path", "pattern", "query", "queries", "url", "description", "name", "agent", "skill", "objective", "action", "job_id", "uri"}
+var tellingArguments = []string{"command", "file_path", "url", "description", "name", "agent", "skill", "objective", "action", "job_id", "uri"}
+
+func argumentsOf(call session.ToolCall) map[string]string {
+	var encoded map[string]jsontext.Value
+	json.Unmarshal([]byte(call.Arguments), &encoded)
+	arguments := map[string]string{}
+	for name, value := range encoded {
+		arguments[name] = textOf(value)
+	}
+	return arguments
+}
 
 func describeCall(call session.ToolCall) string {
-	var arguments map[string]jsontext.Value
-	json.Unmarshal([]byte(call.Arguments), &arguments)
-	if call.Name == "apply_patch" {
-		return patchedFiles(textOf(arguments["input"]))
+	arguments := argumentsOf(call)
+	switch call.Name {
+	case "apply_patch":
+		return patchedFiles(arguments["input"])
+	case "glob", "grep":
+		return named(arguments, "pattern", "path", "include")
+	case "web_search":
+		return `"` + arguments["queries"] + `"`
+	case "read":
+		return arguments["file_path"] + shownRange(arguments["offset"], arguments["limit"])
 	}
-	isGiven := func(name string) bool { return textOf(arguments[name]) != "" }
-	if index := slices.IndexFunc(tellingArguments, isGiven); index >= 0 {
-		return textOf(arguments[tellingArguments[index]])
+	index := slices.IndexFunc(tellingArguments, func(name string) bool { return arguments[name] != "" })
+	if index < 0 || strings.HasPrefix(string(call.Name), "mcp__") {
+		return named(arguments, slices.Sorted(maps.Keys(arguments))...)
 	}
-	if len(arguments) == 0 {
-		return ""
+	return arguments[tellingArguments[index]]
+}
+
+func named(arguments map[string]string, names ...string) string {
+	var parts []string
+	for _, name := range slices.DeleteFunc(names, func(name string) bool { return arguments[name] == "" }) {
+		parts = append(parts, fmt.Sprintf(`%s: "%s"`, name, arguments[name]))
 	}
-	return clean(string(call.Arguments))
+	return strings.Join(parts, ", ")
+}
+
+func shownRange(offset, limit string) string {
+	first, _ := strconv.Atoi(offset)
+	count, _ := strconv.Atoi(limit)
+	switch {
+	case count > 0:
+		return fmt.Sprintf(" · lines %d-%d", max(first, 1), max(first, 1)+count-1)
+	case first > 1:
+		return fmt.Sprintf(" · from line %d", first)
+	}
+	return ""
 }
 
 var fileHeader = regexp.MustCompile(`(?m)^\*\*\* \w+ File: (.+)$`)
@@ -39,14 +75,15 @@ func patchedFiles(patch string) string {
 }
 
 func textOf(value jsontext.Value) string {
+	var text string
 	var texts []string
-	if value.Kind() == '"' {
-		texts = make([]string, 1)
-		json.Unmarshal(value, &texts[0])
-	} else {
-		json.Unmarshal(value, &texts)
+	switch {
+	case json.Unmarshal(value, &text) == nil:
+		return clean(text)
+	case json.Unmarshal(value, &texts) == nil:
+		return clean(strings.Join(texts, ", "))
 	}
-	return clean(strings.Join(texts, ", "))
+	return clean(string(value))
 }
 
 var toolTitles = map[session.ToolName]string{
@@ -59,7 +96,7 @@ func toolTitle(name session.ToolName) string {
 		return title
 	}
 	if server, tool, isExternal := strings.Cut(strings.TrimPrefix(string(name), "mcp__"), "__"); isExternal {
-		return server + " - " + tool
+		return server + " - " + tool + " (MCP)"
 	}
 	words := strings.Split(string(name), "_")
 	for index, word := range words {

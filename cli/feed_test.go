@@ -52,7 +52,7 @@ func TestToolsShowWhatTheyDid(t *testing.T) {
 	edit := session.ToolCall{ID: "1", Name: "edit", Arguments: `{"file_path":"/work/a.go","old_string":"a\nx\nb","new_string":"a\ny\nz\nb"}`}
 	bash := session.ToolCall{ID: "2", Name: "bash", Arguments: `{"command":"go test"}`}
 	got := showAll(shown, loop.ToolStarted{Call: edit}, loop.ToolStarted{Call: bash}, loop.ToolFinished{CallID: "1"})
-	want(t, got, "● Update(a.go)\n  ⎿  Added 2 lines, removed 1 line\n      a\n     -x\n     +y\n     +z\n      b")
+	want(t, got, "● Update(a.go)\n  ⎿  Added 2 lines, removed 1 line\n       a\n     - x\n     + y\n     + z\n       b")
 	want(t, visible(shown.view(40)), "● Bash(go test)\n  ⎿  Running… 0s")
 	got = showAll(shown, loop.ToolFinished{CallID: "2", Result: "1\n2\n3\n4\n5"})
 	want(t, got, "\n● Bash(go test)\n  ⎿  1\n     2\n     3\n     … +2 lines (ctrl+o to expand)")
@@ -96,7 +96,7 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 		session.UserMessage{Content: {{Text: "fix it"}}},
 		session.UserMessage{Content: {{Text: "<system-reminder>\nThe time is now 1.\n</system-reminder>"}}},
 		session.AssistantMessage{Text: "sure", ToolCalls: {{ID: "1", Name: "read", Arguments: `{"file_path":"a"}`}}},
-		session.ToolResult{CallID: "1", Content: {{Text: "x\ny"}}},
+		session.ToolResult{CallID: "1", Content: {{Text: "1: x\n2: y"}}},
 	})
 	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\n● sure\n\n● Read(a)\n  ⎿  Read 2 lines (ctrl+o to expand)")
 }

@@ -27,6 +27,7 @@ type toolReport struct {
 	summary []string
 	change  change
 	hidden  int
+	left    int
 }
 
 func (f *feed) finishTool(finished loop.ToolFinished) {
@@ -34,16 +35,16 @@ func (f *feed) finishTool(finished loop.ToolFinished) {
 	if index < 0 {
 		return
 	}
-	call := f.tools[index].call
+	call, took := f.tools[index].call, time.Since(f.tools[index].started)
 	f.tools = slices.Delete(f.tools, index, index+1)
 	if call.Name == "todo_write" && finished.Err == nil {
 		f.todos, _ = todo_write.Parse([]byte(call.Arguments))
 		return
 	}
-	f.addTool(call, string(finished.Result), finished.Err)
+	f.addTool(call, string(finished.Result), took, finished.Err)
 }
 
-func (f *feed) addTool(call session.ToolCall, result string, err error) {
+func (f *feed) addTool(call session.ToolCall, result string, took time.Duration, err error) {
 	if call.Name == "ask_user_question" && err == nil {
 		return
 	}
@@ -58,30 +59,10 @@ func (f *feed) addTool(call session.ToolCall, result string, err error) {
 		report.mark, report.painted = red, red
 		report.preview("Error: " + err.Error())
 	default:
-		report.change = readChange(call)
-		report.describeResult(call, result)
+		report.change = f.readChange(call)
+		report.describeResult(call, result, took)
 	}
 	f.add(toolEntry, report.draw)
-}
-
-func (r *toolReport) describeResult(call session.ToolCall, result string) {
-	lines := lineCount(result)
-	switch call.Name {
-	case "edit", "apply_patch":
-		r.summary = []string{r.change.summary()}
-	case "write":
-		r.summary = []string{"Wrote " + countOf(len(r.change), "line")}
-	case "read":
-		r.summary, r.hidden = []string{"Read " + countOf(lines, "line")}, lines
-	case "glob", "grep", "web_search":
-		r.summary, r.hidden = []string{"Found " + countOf(lines, "line")}, lines
-	case "web_fetch":
-		r.summary, r.hidden = []string{fmt.Sprintf("Received %.1fKB", float64(len(result))/1000)}, lines
-	case "skill":
-		r.summary = []string{"Loaded the skill"}
-	default:
-		r.preview(result)
-	}
 }
 
 const previewLines = 3
@@ -115,10 +96,12 @@ func (r toolReport) short(columns int) []string {
 	for _, line := range r.summary {
 		lines = append(lines, r.painted.paint(cut(line, columns-replyWidth)))
 	}
-	isWorthExpanding := r.hidden > 0 && len(r.change) == 0
-	if isWorthExpanding && len(lines) == 1 {
+	switch {
+	case r.left > 0:
+		lines = append(lines, dim.paint("… +"+countOf(r.left, "line")))
+	case r.hidden > 0 && len(lines) == 1:
 		lines[0] += dim.paint(" (ctrl+o to expand)")
-	} else if isWorthExpanding {
+	case r.hidden > 0:
 		lines = append(lines, dim.paint(fmt.Sprintf("… +%s (ctrl+o to expand)", countOf(r.hidden, "line"))))
 	}
 	return append(replyLines(lines), r.change.lines(columns)...)

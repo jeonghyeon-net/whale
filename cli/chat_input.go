@@ -8,6 +8,12 @@ func (c *chat) press(pressed key) {
 	before := c.pressed
 	c.pressed = pressed.name
 	c.isLeaving = false
+	showedKeys := c.showsKeys
+	c.showsKeys = false
+	if pressed.text == "?" && c.editor.String() == "" {
+		c.showsKeys = !showedKeys
+		return
+	}
 	switch pressed.name {
 	case keyInterrupt:
 		c.interrupt(before == keyInterrupt)
@@ -29,6 +35,8 @@ func (c *chat) press(pressed key) {
 		c.toggleDetails()
 	case keySearch:
 		c.searchHistory()
+	case keyTodos:
+		c.feed.hidesTodos = !c.feed.hidesTodos
 	case keyRedraw:
 		c.needsRedraw = true
 	default:

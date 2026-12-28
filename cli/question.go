@@ -31,7 +31,7 @@ func (c *chat) askOne(ctx context.Context, question ask_user_question.Question) 
 		return {}, err
 	}
 	answer := ask_user_question.Answer{ID: question.ID, Selected: labelsOf(question.Options, given.indexes), Custom: given.text}
-	c.update(func() { c.feed.note("? " + question.Text + "\n  " + describeAnswer(answer)) })
+	c.update(func() { c.feed.showAnswered(question.Text, describeAnswer(answer)) })
 	return answer, nil
 }
 
@@ -96,4 +96,11 @@ func describeAnswer(answer ask_user_question.Answer) string {
 		return "(skipped)"
 	}
 	return strings.Join(parts, ", ")
+}
+
+func (f *feed) showAnswered(question, answer string) {
+	f.add(noteEntry, func(shown frame) []string {
+		line := "· " + clean(question) + " → " + clean(answer)
+		return append([]string{"● User answered whale's question:"}, replyLines(wrapWords(line, shown.columns-replyWidth))...)
+	})
 }

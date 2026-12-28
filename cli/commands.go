@@ -136,18 +136,22 @@ func (c *chat) showHelp(string) {
 	for _, command := range commands {
 		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, command.description))
 	}
-	lines = append(lines, "/<skill>  use a skill", "",
-		"! command   run a shell command and show it to the model",
-		"@path       refer to a file or folder",
-		"ctrl-v      paste an image or text from the clipboard",
-		"ctrl-o      show or hide all tool output",
-		"ctrl-r      search earlier prompts",
-		"ctrl-l      draw the screen again",
-		"tab         complete a command or path; up and down choose another one",
-		"enter       send; while whale works, the message joins the current turn",
-		"alt-enter   new line (also ctrl-j, or \\ before enter)",
-		"up, down    earlier prompts; up first takes back messages that still wait",
-		"esc         interrupt; twice clears the input",
-		"ctrl-c      clear the input, interrupt, or press twice to quit")
-	c.feed.note(strings.Join(lines, "\n"))
+	lines = append(lines, "/<skill>  use a skill", "")
+	c.feed.note(strings.Join(append(lines, keyHelp...), "\n"))
+}
+
+var keyHelp = []string{
+	"  ! command    run a shell command and show it to the model",
+	"  / command    run a command or a skill",
+	"  @ path       refer to a file or folder; drop an image file to attach it",
+	"  ctrl+v       paste an image or text from the clipboard",
+	"  enter        send; while whale works, the message joins the current turn",
+	"  alt+enter    new line (also ctrl+j, or \\ before enter)",
+	"  esc          interrupt; twice clears the input",
+	"  up, down     earlier prompts; up first takes back messages that still wait",
+	"  ctrl+r       search earlier prompts",
+	"  ctrl+o       show or hide all tool output",
+	"  ctrl+t       show or hide the todo list",
+	"  ctrl+l       draw the screen again",
+	"  ctrl+c       clear the input, interrupt, or press twice to quit",
 }

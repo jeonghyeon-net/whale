@@ -20,12 +20,14 @@ type feed struct {
 	shown       int
 	results     map[session.ToolCallID]string
 	isAnswering bool
+	isReplaying bool
 	markdown    markdown
 	answer      string
 	reasoning   string
 	tools       []runningTool
 	subagents   map[agent.Name]string
 	todos       []todo_write.Todo
+	hidesTodos  bool
 	waiting     []string
 	problem     string
 	turn        turn
@@ -118,18 +120,6 @@ func userLines(text string, columns int) []string {
 		lines[index] = message.paint(padded(line, columns))
 	}
 	return lines
-}
-
-func (f *feed) showNotice(text string) {
-	if strings.HasPrefix(text, "<system-reminder>") {
-		return
-	}
-	lines := strings.Split(clean(text), "\n")
-	index := slices.IndexFunc(lines, func(line string) bool { return line != "" && !strings.HasPrefix(line, "<") })
-	if index >= 0 {
-		line := lines[index]
-		f.add(noteEntry, func(shown frame) []string { return []string{dim.paint("● " + shorten(line, shown.columns-2))} })
-	}
 }
 
 const noticeableTurn = 10 * time.Second

@@ -35,6 +35,7 @@ const (
 	keyExpand        keyName = "expand"
 	keySearch        keyName = "search"
 	keyRedraw        keyName = "redraw"
+	keyTodos         keyName = "todos"
 )
 
 type key struct {
@@ -45,7 +46,7 @@ type key struct {
 var controlKeys = map[byte]keyName{
 	'a' & 31: keyHome, 'b' & 31: keyLeft, 'c' & 31: keyInterrupt, 'd' & 31: keyEndOfInput, 'e' & 31: keyEnd,
 	'f' & 31: keyRight, 'h' & 31: keyBackspace, 'i' & 31: keyTab, 'j' & 31: keyNewline, 'k' & 31: keyDeleteToEnd,
-	'l' & 31: keyRedraw, 'o' & 31: keyExpand, 'r' & 31: keySearch, 'v' & 31: keyPasteImage,
+	'l' & 31: keyRedraw, 'o' & 31: keyExpand, 'r' & 31: keySearch, 't' & 31: keyTodos, 'v' & 31: keyPasteImage,
 	'm' & 31: keyEnter, 'n' & 31: keyDown, 'p' & 31: keyUp, 'u' & 31: keyDeleteToStart, 'w' & 31: keyDeleteWord,
 	127: keyBackspace,
 }

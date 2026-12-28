@@ -29,6 +29,7 @@ type chat struct {
 	changed     chan struct{}
 	stopBusy    context.CancelFunc
 	pressed     keyName
+	showsKeys   bool
 	attached    attachments
 	shellNotes  []session.Content
 	size        windowSizes

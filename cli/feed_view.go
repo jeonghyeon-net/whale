@@ -12,7 +12,7 @@ import (
 
 func (f *feed) view(columns int) []string {
 	lines := f.unfinishedAnswer(columns)
-	for _, tool := range f.tools {
+	for _, tool := range slices.DeleteFunc(slices.Clone(f.tools), runningTool.isQuestion) {
 		lines = append(lines, blankAfter(lines)...)
 		lines = append(lines, toolHeader(blinking(), toolTitle(tool.call.Name), f.describe(tool.call), columns, false)...)
 		lines = append(lines, replyLines([]string{dim.paint("Running… " + elapsed(tool.started))})...)
@@ -23,6 +23,8 @@ func (f *feed) view(columns int) []string {
 	}
 	return lines
 }
+
+func (t runningTool) isQuestion() bool { return t.call.Name == "ask_user_question" }
 
 func blankAfter(lines []string) []string {
 	if len(lines) == 0 {
@@ -58,7 +60,7 @@ func (f *feed) waitingLines(columns int) []string {
 
 func (f *feed) todoLines(columns int) []string {
 	isOpen := func(todo todo_write.Todo) bool { return todo.Status != todo_write.Completed }
-	if !slices.ContainsFunc(f.todos, isOpen) {
+	if f.hidesTodos || !slices.ContainsFunc(f.todos, isOpen) {
 		return nil
 	}
 	var lines []string

@@ -9,6 +9,8 @@ import (
 )
 
 func (f *feed) replay(messages []session.Message) {
+	f.isReplaying = true
+	defer func() { f.isReplaying = false }()
 	results := resultsIn(messages)
 	for _, message := range messages {
 		f.replayMessage(message, results)
@@ -56,8 +58,8 @@ func (f *feed) replayTool(call session.ToolCall, result string) {
 		return
 	}
 	if problem, hasFailed := strings.CutPrefix(result, "Error: "); hasFailed {
-		f.addTool(call, "", errors.New(problem))
+		f.addTool(call, "", 0, errors.New(problem))
 		return
 	}
-	f.addTool(call, result, nil)
+	f.addTool(call, result, 0, nil)
 }
