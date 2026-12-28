@@ -76,11 +76,11 @@ func TestPastingImagePathAttachesWithTerminalPreview(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	preview := c.attached.previewLines(c.editor.String(), 80)
-	if len(preview) < 2 {
+	if len(preview) != 1 {
 		t.Fatalf("missing preview: %v", preview)
 	}
 	all := strings.Join(preview, "\n")
-	if !strings.Contains(all, "picture.png") || !strings.Contains(all, "\x1b[38;5;") || !strings.Contains(all, "▀") {
+	if !strings.Contains(all, "picture.png") || !strings.Contains(all, "2×2") || strings.Contains(all, "▀") || strings.Contains(all, "\x1b[38;5;") {
 		t.Fatalf("unexpected preview %q", all)
 	}
 }

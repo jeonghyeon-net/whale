@@ -5,11 +5,9 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"image/color"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
-	"math"
 	"net/url"
 	"os"
 	"os/exec"
@@ -227,42 +225,26 @@ func (a *attachments) previewImage(name, label string, file session.File) {
 	if label != "" {
 		title = label + " · " + title
 	}
-	lines := renderImagePreview(file.Data, title, 10)
-	if len(lines) == 0 {
-		return
-	}
 	if a.preview == nil {
 		a.preview = map[string][]string{}
 	}
-	a.preview[name] = lines
+	a.preview[name] = []string{dim.paint("  " + imageCaption(title, file.Data))}
 }
 
-func renderImagePreview(data []byte, title string, columns int) []string {
+func imageCaption(title string, data []byte) string {
 	decoded := decodePreview(data)
 	if decoded == nil {
-		return nil
+		return title
 	}
 	bounds := decoded.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
 	if width <= 0 || height <= 0 {
-		return nil
+		return title
 	}
-	columns = max(columns, 1)
-	rows := int(math.Round(float64(height) / float64(width) * float64(columns) / 2))
-	rows = max(1, min(rows, max(8, min(columns, 16))))
-	lines := []string{dim.paint(fmt.Sprintf("  %s  %d×%d", title, width, height))}
-	for row := 0; row < rows; row++ {
-		var painted strings.Builder
-		painted.WriteString("  ")
-		for column := 0; column < columns; column++ {
-			top := sampledColor(decoded, bounds, column, row*2, columns, rows*2)
-			bottom := sampledColor(decoded, bounds, column, row*2+1, columns, rows*2)
-			fmt.Fprintf(&painted, "\x1b[38;5;%dm\x1b[48;5;%dm▀", color256(top), color256(bottom))
-		}
-		painted.WriteString("\x1b[0m")
-		lines = append(lines, painted.String())
+	if title == "" {
+		return fmt.Sprintf("%d×%d", width, height)
 	}
-	return lines
+	return fmt.Sprintf("%s · %d×%d", title, width, height)
 }
 
 func decodePreview(data []byte) image.Image {
@@ -286,17 +268,6 @@ func decodePreview(data []byte) image.Image {
 		return nil
 	}
 	return decoded
-}
-
-func sampledColor(picture image.Image, bounds image.Rectangle, column, row, columns, rows int) color.RGBA {
-	x := bounds.Min.X + min(column*bounds.Dx()/columns+bounds.Dx()/(2*columns), bounds.Dx()-1)
-	y := bounds.Min.Y + min(row*bounds.Dy()/rows+bounds.Dy()/(2*rows), bounds.Dy()-1)
-	return color.RGBAModel.Convert(picture.At(x, y)).(color.RGBA)
-}
-
-func color256(value color.RGBA) int {
-	red, green, blue := int(value.R)*5/255, int(value.G)*5/255, int(value.B)*5/255
-	return 16 + 36*red + 6*green + blue
 }
 
 func (a *attachments) previewLines(text string, _ int) []string {
@@ -330,5 +301,13 @@ func (f *feed) readImagePreview(call session.ToolCall) []string {
 	if err != nil {
 		return nil
 	}
-	return renderImagePreview(data, filepath.Base(resolved), 32)
+	caption := imageCaption("", data)
+	viewer, openErr := openImageViewer(resolved)
+	switch {
+	case openErr == nil:
+		caption += " · opened in " + viewer
+	default:
+		caption += " · " + resolved
+	}
+	return []string{dim.paint("  " + caption)}
 }
