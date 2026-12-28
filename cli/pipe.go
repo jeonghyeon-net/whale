@@ -47,13 +47,21 @@ func (l launch) pipedMessage() (string, error) {
 	var piped []byte
 	var err error
 	if !isTerminal(os.Stdin) {
+		notice := time.AfterFunc(noticeableWait, warnAboutOpenInput)
 		piped, err = io.ReadAll(os.Stdin)
+		notice.Stop()
 	}
 	message := strings.TrimSpace(l.firstMessage + "\n\n" + string(piped))
 	if message == "" {
 		err = errors.Join(err, errors.New("there is nothing to do; give a message"))
 	}
 	return message, err
+}
+
+const noticeableWait = time.Second
+
+func warnAboutOpenInput() {
+	fmt.Fprintln(os.Stderr, "whale: waiting for the end of the piped input; add </dev/null if there is none")
 }
 
 func (p *pipe) show(from agent.Name, event loop.Event) {
@@ -66,8 +74,14 @@ func (p *pipe) show(from agent.Name, event loop.Event) {
 	case loop.Shown:
 		p.write(from, event.Text)
 	case loop.TurnFinished:
+		p.finish(from, event.Err)
+	}
+}
+
+func (p *pipe) finish(from agent.Name, err error) {
+	if from == agent.LeadName {
 		p.endLine()
-		p.failure = event.Err
+		p.failure = err
 	}
 }
 
