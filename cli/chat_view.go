@@ -46,10 +46,41 @@ func (b *block) addPart(lines []string) {
 }
 
 func (c *chat) addInput(view *block, columns, rows int) {
-	view.add(rule.paint(strings.Repeat("─", columns)))
-	typed := c.editor.view(columns-2, rows/3+1)
+	if columns < 12 {
+		c.addPlainInput(view, columns, rows)
+		return
+	}
+	inner := columns - 6
+	typed := c.editor.view(inner, rows/3+1)
 	if c.editor.String() == "" {
-		typed.lines[0] = dim.paint(cut(c.placeholder(), columns-2))
+		typed.lines[0] = dim.paint(cut(c.placeholder(), inner))
+	}
+	card := block{row: 1 + typed.row, column: 4 + typed.column}
+	card.add(cardTop(columns, "whale"))
+	for index, line := range typed.lines {
+		lead := "  "
+		if index == 0 {
+			lead = accent.paint("❯ ")
+		}
+		card.add(rule.paint("│") + " " + lead + padded(line, inner) + " " + rule.paint("│"))
+	}
+	card.add(cardBottom(columns, c.footer()))
+	view.addWithCursor(card)
+	if c.showsKeys {
+		view.add(dim.paintAll(keyHelp)...)
+		return
+	}
+	if len(c.suggested.choices) > 0 {
+		view.add(c.suggested.view(columns, max(rows/3, 1))...)
+		return
+	}
+}
+
+func (c *chat) addPlainInput(view *block, columns, rows int) {
+	view.add(rule.paint(strings.Repeat("─", columns)))
+	typed := c.editor.view(max(columns-2, 1), rows/3+1)
+	if c.editor.String() == "" {
+		typed.lines[0] = dim.paint(cut(c.placeholder(), max(columns-2, 1)))
 	}
 	typed.lines = hang(typed.lines, accent.paint("❯ "), "  ")
 	typed.column += 2
