@@ -10,7 +10,7 @@ import (
 
 func mustRun(t *testing.T, directory string, arguments string) string {
 	t.Helper()
-	text, err := Tool{Directory: directory}.Run(t.Context(), jsontext.Value(arguments))
+	text, err := Tool{Directory: directory, MaxOutputBytes: 50_000}.Run(t.Context(), jsontext.Value(arguments))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func mustRun(t *testing.T, directory string, arguments string) string {
 
 func mustFail(t *testing.T, directory string, arguments string) string {
 	t.Helper()
-	text, err := Tool{Directory: directory}.Run(t.Context(), jsontext.Value(arguments))
+	text, err := Tool{Directory: directory, MaxOutputBytes: 50_000}.Run(t.Context(), jsontext.Value(arguments))
 	if err == nil {
 		t.Fatalf("got %q, want an error", text)
 	}

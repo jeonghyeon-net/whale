@@ -9,16 +9,17 @@ type Tool struct {
 func (Tool) Name() string               { return "edit" }
 func (Tool) Description() string        { return description }
 func (Tool) Parameters() jsontext.Value { return jsontext.Value(parameters) }
+func (Tool) Parallel() bool             { return false }
 
-const description = `Replace exact text in an existing file. Read the file first, and leave out the line numbers that read adds.`
+const description = `Edit an existing UTF-8 text file by replacing literal text.`
 
 const parameters = `{
 	"type": "object",
 	"properties": {
-		"file_path": {"type": "string", "description": "Absolute path, or relative to the working directory."},
-		"old_string": {"type": "string", "description": "Exact text to replace. Must appear once unless replace_all is true."},
-		"new_string": {"type": "string", "description": "Replacement text. Empty deletes old_string."},
-		"replace_all": {"type": "boolean", "description": "Replace every occurrence. Defaults to false."}
+		"file_path": {"type": "string", "description": "Path to edit; a relative path resolves against the session workspace. Provide ` + "`file_path` before `old_string` and `new_string`" + ` in the arguments."},
+		"old_string": {"type": "string", "description": "Literal text to replace."},
+		"new_string": {"type": "string", "description": "Literal replacement text. Use an empty string to delete the match."},
+		"replace_all": {"type": "boolean", "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
 	},
 	"required": ["file_path", "old_string", "new_string"]
 }`

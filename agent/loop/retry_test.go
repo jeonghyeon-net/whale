@@ -13,7 +13,7 @@ func TestTemporaryFailuresAreRetried(t *testing.T) {
 	if turns := eventsOf[TurnFinished](recorded); turns[0].Answer != "done" || len(eventsOf[Retrying](recorded)) != 3 {
 		t.Fatalf("got %+v", turns)
 	}
-	if took < time.Minute || took > 65*time.Second {
+	if took < time.Minute || took > 90*time.Second {
 		t.Fatalf("took %s", took)
 	}
 }
@@ -21,9 +21,7 @@ func TestTemporaryFailuresAreRetried(t *testing.T) {
 func TestRetriesEnd(t *testing.T) {
 	expectRequests(t, 1, fail(testFailure{}))
 	expectRequests(t, 1, fail(errors.New("broken")))
-	expectRequests(t, 1, fail(testFailure{isRetryable: true, delay: time.Hour}))
-	expectRequests(t, 1+maxRetries, fail(testFailure{isRetryable: true}))
-	expectRequests(t, 1+maxEmptyRetries, say(""))
+	expectRequests(t, 1+maxEmptyAnswers, say(""))
 }
 
 func timeToAnswer(t *testing.T, model *scriptedModel, tools ...Tool) (took time.Duration, recorded *recorder) {
@@ -44,6 +42,18 @@ func expectRequests(t *testing.T, wanted int, always answer) {
 	_, recorded := timeToAnswer(t, model)
 	if len(model.requests) != wanted || eventsOf[TurnFinished](recorded)[0].Err == nil {
 		t.Errorf("wanted %d requests, got %d, %+v", wanted, len(model.requests), recorded.events)
+	}
+}
+
+func TestLongOutagesAndLimitsAreWaitedOut(t *testing.T) {
+	outage := make([]answer, 30)
+	for index := range outage {
+		outage[index] = fail(testFailure{isRetryable: true})
+	}
+	limit := fail(testFailure{isRetryable: true, delay: 5 * time.Hour})
+	took, recorded := timeToAnswer(t, &scriptedModel{answers: append(outage, limit, say("done"))})
+	if eventsOf[TurnFinished](recorded)[0].Answer != "done" || took < 5*time.Hour {
+		t.Fatalf("took %s, got %+v", took, eventsOf[TurnFinished](recorded))
 	}
 }
 

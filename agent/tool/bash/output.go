@@ -2,69 +2,117 @@ package bash
 
 import (
 	"bytes"
-	"os"
-)
-
-const (
-	maxShownBytes = 64_000
-	maxSavedBytes = 16 << 20
+	"fmt"
+	"sync"
+	"unicode/utf8"
 )
 
 type output struct {
-	recent    []byte
-	total     int
-	file      *os.File
-	saveError error
+	lock     sync.Mutex
+	maxShown int
+	recent   []byte
+	total    int
+	read     int
+	parked   int
+	log      outputLog
+	isClosed bool
 }
 
 func (o *output) Write(data []byte) (int, error) {
+	o.lock.Lock()
+	defer o.lock.Unlock()
 	o.recent = append(o.recent, data...)
 	o.total += len(data)
-	o.save(data)
-	if len(o.recent) > 2*maxShownBytes {
-		kept := copy(o.recent, o.recent[len(o.recent)-maxShownBytes:])
+	if o.total > o.maxShown {
+		o.save(data)
+	}
+	if len(o.recent) > 2*o.maxShown {
+		kept := copy(o.recent, o.recent[len(o.recent)-o.maxShown:])
 		o.recent = o.recent[:kept]
 	}
 	return len(data), nil
 }
 
 func (o *output) save(data []byte) {
-	if o.total <= maxShownBytes || o.total > maxSavedBytes || o.saveError != nil {
-		return
-	}
-	if o.file == nil {
-		o.file, o.saveError = createOutputFile()
+	if o.log.isEmpty() {
 		data = o.recent
 	}
-	if o.saveError == nil {
-		_, o.saveError = o.file.Write(data)
-	}
+	o.log.append(data)
 }
 
 func (o *output) close() {
-	o.file.Close()
+	o.lock.Lock()
+	defer o.lock.Unlock()
+	o.isClosed = true
+	o.log.close()
 }
 
-func (o *output) text() string {
-	if o.total == 0 {
-		return "(no output)"
+func (o *output) take() string {
+	o.lock.Lock()
+	defer o.lock.Unlock()
+	text := o.unread()
+	o.read = o.total - o.unfinishedBytes()
+	if o.isClosed {
+		o.recent, o.parked = nil, 0
 	}
-	if o.total <= maxShownBytes {
-		return string(bytes.TrimRight(o.recent, "\n"))
+	return text
+}
+
+func (o *output) peek() string {
+	o.lock.Lock()
+	defer o.lock.Unlock()
+	return o.unread()
+}
+
+func (o *output) park() {
+	o.lock.Lock()
+	defer o.lock.Unlock()
+	if o.log.isEmpty() && o.total > o.read {
+		o.save(nil)
 	}
-	end := o.recent[len(o.recent)-maxShownBytes:]
+	size := min(o.total-o.read, o.maxShown, len(o.recent))
+	o.recent = bytes.Clone(o.recent[len(o.recent)-size:])
+	if size > 0 && o.log.finish(o.recent, o.total) == nil {
+		o.recent, o.parked = nil, size
+	}
+}
+
+func (o *output) unread() string {
+	recent, err := o.recent, error(nil)
+	if o.parked > 0 {
+		recent, err = o.log.end(o.parked)
+	}
+	if err != nil {
+		return fmt.Sprintf("[%d bytes of output are lost: %s]", o.total-o.read, err)
+	}
+	recent = recent[:len(recent)-o.unfinishedBytes()]
+	size := o.total - o.unfinishedBytes() - o.read
+	if size <= min(len(recent), o.maxShown) {
+		return string(bytes.TrimRight(recent[len(recent)-size:], "\n"))
+	}
+	end := lastLines(recent, o.maxShown)
+	notice := fmt.Sprintf("[%d bytes of output skipped; only the end is shown. %s]\n", size-len(end), o.log.describe(o.total))
+	return notice + string(bytes.TrimRight(bytes.ToValidUTF8(end, nil), "\n"))
+}
+
+func lastLines(text []byte, size int) []byte {
+	end := text[max(len(text)-size, 0):]
 	if _, wholeLines, found := bytes.Cut(end, []byte("\n")); found && len(wholeLines) > 0 {
-		end = wholeLines
+		return wholeLines
 	}
-	return o.cutNotice() + string(bytes.TrimRight(bytes.ToValidUTF8(end, nil), "\n"))
+	return end
 }
 
-func (o *output) cutNotice() string {
-	if o.saveError != nil {
-		return "[output cut; only the end is shown]\n"
+func (o *output) unfinishedBytes() int {
+	if o.isClosed || len(o.recent) == 0 {
+		return 0
 	}
-	if o.total > maxSavedBytes {
-		return "[output cut; only the end is shown. The first 16MB: " + o.file.Name() + "]\n"
+	start := len(o.recent) - 1
+	for start > 0 && !utf8.RuneStart(o.recent[start]) {
+		start--
 	}
-	return "[output cut; only the end is shown. Full output: " + o.file.Name() + "]\n"
+	if utf8.FullRune(o.recent[start:]) {
+		return 0
+	}
+	return len(o.recent) - start
 }

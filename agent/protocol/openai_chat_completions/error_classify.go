@@ -20,6 +20,8 @@ var quotaPhrases = []string{
 	"available balance",
 	"out of budget",
 	"out of credits",
+	"budget policy",
+	"budget exceeded",
 }
 
 var rateLimitPhrases = []string{"rate limit", "too many requests"}
@@ -28,6 +30,8 @@ var contextPhrases = []string{
 	"context length",
 	"context window",
 	"context size",
+	"context limit",
+	"configured input limit",
 	"prompt too long",
 	"prompt is too long",
 	"prompt exceeds max length",

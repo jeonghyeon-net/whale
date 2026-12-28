@@ -6,14 +6,16 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
 
 type arguments struct {
-	Command   string `json:"command"`
-	Workdir   string `json:"workdir"`
-	TimeoutMS int    `json:"timeout_ms"`
+	Command         string `json:"command"`
+	Workdir         string `json:"workdir"`
+	TimeoutMS       int    `json:"timeout_ms"`
+	RunInBackground bool   `json:"run_in_background"`
 }
 
 func parseArguments(data jsontext.Value) (arguments, error) {
@@ -33,10 +35,10 @@ func (a arguments) validate() error {
 
 const (
 	defaultTimeout = 2 * time.Minute
-	maxTimeout     = 10 * time.Minute
+	longestTime    = math.MaxInt64 / int(time.Millisecond)
 )
 
 func (a arguments) timeout() time.Duration {
-	milliseconds := min(max(a.TimeoutMS, 0), int(maxTimeout/time.Millisecond))
+	milliseconds := min(max(a.TimeoutMS, 0), longestTime)
 	return cmp.Or(time.Duration(milliseconds)*time.Millisecond, defaultTimeout)
 }

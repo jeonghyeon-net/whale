@@ -5,10 +5,7 @@ import (
 	"strings"
 )
 
-const (
-	excerptIntroduction = "[No model summary was available. These are excerpts of what the assistant said and did, newest last.]"
-	excerptTokens       = 300
-)
+const excerptIntroduction = "[No model summary was available. These are excerpts of what the assistant said and did, newest last.]"
 
 func (c *conversation) excerpt(split int, isMerge bool, maxTokens int) string {
 	var lines []string
@@ -16,7 +13,7 @@ func (c *conversation) excerpt(split int, isMerge bool, maxTokens int) string {
 		lines = c.summaryTexts(maxTokens / 2)
 	}
 	for _, message := range messagesOf[AssistantMessage](c.entries[:split]) {
-		lines = append(lines, message.excerpt())
+		lines = append(lines, message.excerpt(maxTokens/50))
 	}
 	return excerptIntroduction + "\n" + strings.Join(keepNewest(lines, maxTokens, maxTokens/2), "\n")
 }
@@ -44,10 +41,10 @@ func (c *conversation) summaryTexts(maxTokens int) []string {
 	return texts
 }
 
-func (m AssistantMessage) excerpt() string {
-	lines := []string{cutMiddle(m.Text, excerptTokens)}
+func (m AssistantMessage) excerpt(maxTokens int) string {
+	lines := []string{cutMiddle(m.Text, maxTokens)}
 	for _, call := range m.ToolCalls {
-		lines = append(lines, fmt.Sprintf("[called %s %s]", call.Name, cutMiddle(string(call.Arguments), excerptTokens)))
+		lines = append(lines, fmt.Sprintf("[called %s %s]", call.Name, cutMiddle(string(call.Arguments), maxTokens)))
 	}
 	return strings.Join(lines, "\n")
 }

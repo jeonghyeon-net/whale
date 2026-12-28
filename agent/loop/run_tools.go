@@ -11,8 +11,6 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-const maxParallelTools = 10
-
 func (a *Agent) runTools(ctx context.Context, calls []session.ToolCall) error {
 	var err error
 	for len(calls) > 0 && err == nil {
@@ -25,7 +23,7 @@ func (a *Agent) runTools(ctx context.Context, calls []session.ToolCall) error {
 
 func (a *Agent) countRunnableTogether(calls []session.ToolCall) int {
 	count := 0
-	for count < min(len(calls), maxParallelTools) && a.isParallel(calls[count]) {
+	for count < len(calls) && a.isParallel(calls[count]) {
 		count++
 	}
 	return max(count, 1)

@@ -70,5 +70,5 @@ func (s *Session) fitResult(result ToolResult) (Message, error) {
 	if !slices.Contains(s.conversation.unanswered, result.CallID) {
 		return nil, ErrUnexpectedResult
 	}
-	return result.shortened(s.limits.toolResults() - s.conversation.unreadTokens()), nil
+	return result.shortened(s.limits.toolResults()-s.conversation.unreadTokens(), s.limits.smallestResult()), nil
 }

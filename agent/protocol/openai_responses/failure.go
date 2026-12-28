@@ -18,7 +18,7 @@ type failedResponse struct {
 func decodeFailure(data []byte) *Error {
 	var payload failurePayload
 	if err := json.Unmarshal(data, &payload, acceptSloppyJSON); err != nil {
-		return newError(ErrorKindServer, err)
+		return errorInBrokenData(data, err)
 	}
 	failure := cmp.Or(payload.Response.Error, payload.Nested, payload.Error)
 	failure.Message = cmp.Or(failure.Message, string(data))

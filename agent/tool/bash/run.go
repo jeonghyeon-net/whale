@@ -5,22 +5,45 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"time"
 )
 
 func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 	arguments, err := parseArguments(data)
-	if err != nil {
+	if err := cmp.Or(err, ctx.Err()); err != nil {
 		return "", err
 	}
-	timeout := arguments.timeout()
-	limited, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	result, err := runCommand(limited, arguments.Command, t.resolve(arguments.Workdir))
-	if err := cmp.Or(ctx.Err(), err); err != nil {
+	started := t.Jobs.newJob(arguments.Command)
+	directory := t.resolve(arguments.Workdir)
+	if arguments.RunInBackground {
+		return t.Jobs.startInBackground(started, arguments.Command, directory)
+	}
+	started.readers = 1
+	if err := t.Jobs.start(started, arguments.Command, directory); err != nil {
+		t.Jobs.drop(started)
 		return "", err
 	}
-	if limited.Err() != nil {
-		return fmt.Sprintf("%s\n[timed out after %s]", result, timeout), nil
+	return t.Jobs.await(ctx, started, arguments.timeout())
+}
+
+func (j *Jobs) startInBackground(started *job, script, directory string) (string, error) {
+	j.keep(started)
+	if err := j.start(started, script, directory); err != nil {
+		j.drop(started)
+		return "", err
 	}
-	return result, nil
+	return "started background job " + started.id, nil
+}
+
+func (j *Jobs) await(ctx context.Context, started *job, timeout time.Duration) (string, error) {
+	select {
+	case <-started.finished:
+		return started.result(), nil
+	case <-ctx.Done():
+		started.stop()
+		return "", ctx.Err()
+	case <-time.After(timeout):
+		output := j.moveToBackground(started)
+		return fmt.Sprintf("%s[still running after %dms; moved to background job %s]", output, timeout.Milliseconds(), started.id), nil
+	}
 }

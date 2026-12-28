@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestClassify(t *testing.T) {
@@ -73,5 +74,37 @@ func TestCanceledStreamIsNotRetryable(t *testing.T) {
 	failure := streamError(ctx, server.URL)
 	if failure.Kind != ErrorKindCanceled || failure.Kind.Retryable() || !errors.Is(failure, context.Canceled) {
 		t.Fatal(failure)
+	}
+}
+
+func TestRefusalKeepsPlainErrorText(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		io.WriteString(w, `{"error":"weekly usage limit reached"}`)
+	}))
+	defer server.Close()
+	failure := streamError(t.Context(), server.URL)
+	if failure.Message != "weekly usage limit reached" || failure.Kind != ErrorKindQuotaExhausted {
+		t.Fatal(failure)
+	}
+}
+
+func TestRequestedWaitPrefersMilliseconds(t *testing.T) {
+	header := http.Header{"Retry-After": {"2"}, "Retry-After-Ms": {"1500"}}
+	if wait := requestedWait(header); wait != 1500*time.Millisecond {
+		t.Fatal(wait)
+	}
+}
+
+func TestFullContextAndEmptyBudgetAreRecognized(t *testing.T) {
+	cases := map[string]ErrorKind{
+		"Input tokens exceed the model context limit":      ErrorKindContextTooLong,
+		"too large for the model's configured input limit": ErrorKindContextTooLong,
+		"A budget policy for this model has been reached.": ErrorKindQuotaExhausted,
+		"Account budget exceeded":                          ErrorKindQuotaExhausted,
+	}
+	for message, want := range cases {
+		failure := errorInBrokenData([]byte(`{"error":"`+message+`"}`), io.EOF)
+		requireKind(t, failure, failure.Kind, want)
 	}
 }

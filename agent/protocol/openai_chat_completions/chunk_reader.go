@@ -42,7 +42,7 @@ func (r *chunkReader) next() bool {
 
 func (c *chunkOrError) decode(data []byte) *Error {
 	if err := json.Unmarshal(data, c, acceptSloppyJSON); err != nil {
-		return newError(ErrorKindServer, err)
+		return errorInBrokenData(data, err)
 	}
 	if c.Error == nil {
 		c.Error = c.interruption()

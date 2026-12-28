@@ -17,8 +17,9 @@ func newLimits(options Options) (limits, error) {
 func (l limits) startSummary() int   { return l.usableTokens / 2 }
 func (l limits) mustSummarize() int  { return l.usableTokens * 9 / 10 }
 func (l limits) mergeSummaries() int { return l.usableTokens / 4 }
-func (l limits) recentMessages() int { return min(20_000, l.usableTokens/10) }
-func (l limits) summary() int        { return min(40_000, l.usableTokens/5) }
-func (l limits) userMessages() int   { return min(12_000, l.usableTokens/20) }
+func (l limits) recentMessages() int { return l.usableTokens / 10 }
+func (l limits) summary() int        { return l.usableTokens / 5 }
+func (l limits) userMessages() int   { return l.usableTokens / 20 }
 func (l limits) toolResults() int    { return l.usableTokens / 4 }
+func (l limits) smallestResult() int { return l.usableTokens / 200 }
 func (l limits) unreadMessages() int { return l.usableTokens / 2 }

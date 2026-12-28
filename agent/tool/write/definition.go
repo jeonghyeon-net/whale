@@ -9,14 +9,15 @@ type Tool struct {
 func (Tool) Name() string               { return "write" }
 func (Tool) Description() string        { return description }
 func (Tool) Parameters() jsontext.Value { return jsontext.Value(parameters) }
+func (Tool) Parallel() bool             { return false }
 
-const description = `Create a text file or replace all of its content. Missing directories are created. Prefer edit for changing part of an existing file.`
+const description = `Create or fully replace a UTF-8 text file.`
 
 const parameters = `{
 	"type": "object",
 	"properties": {
-		"file_path": {"type": "string", "description": "Absolute path, or relative to the working directory."},
-		"content": {"type": "string", "description": "The complete content of the file."}
+		"file_path": {"type": "string", "description": "Path to write; a relative path resolves against the session workspace. Provide ` + "`file_path` before `content`" + ` in the arguments."},
+		"content": {"type": "string", "description": "Full UTF-8 text content to write."}
 	},
 	"required": ["file_path", "content"]
 }`

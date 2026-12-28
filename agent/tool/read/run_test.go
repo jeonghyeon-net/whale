@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestReadNumbersLines(t *testing.T) {
@@ -39,10 +40,15 @@ func TestReadStaysSmallOnHugeInput(t *testing.T) {
 	directory := t.TempDir()
 	save(t, directory, strings.Repeat("가", 5<<20)+"\nnext\n"+strings.Repeat("line of text\n", 1<<20))
 	got := mustRun(t, directory, `{"file_path": "file", "limit": 1000000}`)
-	wantContains(t, got, "... (line cut)\n2: next\n3: line of text")
-	wantContains(t, got, "Use offset=")
-	if len(got) > 60<<10 {
+	wantContains(t, got, "(Line 1 is cut after 49995 bytes. Read its rest with bash: sed -n 1p FILE | tail -c +49996. Use offset=2 to continue after it.)")
+	if len(got) > 51_000 || !utf8.ValidString(got) {
 		t.Fatalf("returned %d bytes", len(got))
+	}
+	rest := mustRun(t, directory, `{"file_path": "file", "offset": 2}`)
+	wantContains(t, rest, "2: next\n3: line of text\n")
+	wantContains(t, rest, "line of text\n\n(More lines follow. Use offset=")
+	if len(rest) > 51_000 {
+		t.Fatalf("returned %d bytes", len(rest))
 	}
 }
 

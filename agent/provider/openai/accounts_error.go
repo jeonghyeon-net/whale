@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +18,10 @@ type accountFailure struct {
 
 type accountsError []accountFailure
 
+func (f accountFailure) willPass() bool {
+	return f.cause.Retryable() || f.cause.RetryDelay() > 0
+}
+
 func (e accountsError) Error() string {
 	var lines []string
 	for _, failure := range e {
@@ -26,20 +31,17 @@ func (e accountsError) Error() string {
 }
 
 func (e accountsError) Retryable() bool {
-	return slices.ContainsFunc(e, func(failure accountFailure) bool { return failure.cause.Retryable() })
+	return slices.ContainsFunc(e, accountFailure.willPass)
 }
 
 func (e accountsError) RetryDelay() time.Duration {
-	var delays []time.Duration
-	for _, failure := range e {
-		if failure.cause.Retryable() {
-			delays = append(delays, failure.cause.RetryDelay())
-		}
-	}
-	if len(delays) == 0 {
+	isFinal := func(failure accountFailure) bool { return !failure.willPass() }
+	passing := slices.DeleteFunc(slices.Clone(e), isFinal)
+	if len(passing) == 0 {
 		return 0
 	}
-	return slices.Min(delays)
+	byDelay := func(a, b accountFailure) int { return cmp.Compare(a.cause.RetryDelay(), b.cause.RetryDelay()) }
+	return slices.MinFunc(passing, byDelay).cause.RetryDelay()
 }
 
 func (accountsError) ContextTooLong() bool { return false }

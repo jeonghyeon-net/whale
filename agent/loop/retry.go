@@ -8,22 +8,30 @@ import (
 )
 
 const (
-	maxRetries      = 10
-	maxEmptyRetries = 3
 	firstRetryWait  = 500 * time.Millisecond
-	maxRetryWait    = 30 * time.Second
-	maxAskedWait    = 5 * time.Minute
+	clockCheck      = time.Minute
+	maxEmptyAnswers = 3
 )
 
 func replyWithRetries(ctx context.Context, model Model, request Request, onRetry func(Retrying)) (Reply, error) {
+	started := time.Now()
 	reply, err := replyOnce(ctx, model, request)
-	for attempt := 0; isWorthRetrying(err, attempt); attempt++ {
-		retry := Retrying{Cause: err, After: retryWait(err, attempt)}
+	emptyAnswers := countEmpty(err)
+	for isWorthRetrying(err) && emptyAnswers <= maxEmptyAnswers {
+		retry := Retrying{Cause: err, After: retryWait(err, time.Since(started))}
 		onRetry(retry)
 		sleep(ctx, retry.After)
 		reply, err = replyOnce(ctx, model, request)
+		emptyAnswers += countEmpty(err)
 	}
 	return reply, err
+}
+
+func countEmpty(err error) int {
+	if err == (emptyReply{}) {
+		return 1
+	}
+	return 0
 }
 
 func replyOnce(ctx context.Context, model Model, request Request) (Reply, error) {
@@ -40,22 +48,25 @@ func replyOnce(ctx context.Context, model Model, request Request) (Reply, error)
 	return reply, err
 }
 
-func isWorthRetrying(err error, attempt int) bool {
-	if err == (emptyReply{}) {
-		return attempt < maxEmptyRetries
-	}
+func isWorthRetrying(err error) bool {
 	failure, isFailure := errors.AsType[Failure](err)
-	return isFailure && failure.Retryable() && failure.RetryDelay() <= maxAskedWait && attempt < maxRetries
+	return isFailure && failure.Retryable()
 }
 
-func retryWait(err error, attempt int) time.Duration {
-	wait := min(firstRetryWait<<attempt, maxRetryWait)
-	wait += rand.N(wait / 10)
+func retryWait(err error, failingFor time.Duration) time.Duration {
+	wait := firstRetryWait + failingFor/4
 	failure, _ := errors.AsType[Failure](err)
-	return max(wait, failure.RetryDelay())
+	return max(wait, failure.RetryDelay()) + rand.N(wait)
 }
 
 func sleep(ctx context.Context, duration time.Duration) {
+	end := time.Now().Add(duration).Round(0)
+	for left := duration; left > 0 && ctx.Err() == nil; left = time.Until(end) {
+		sleepOnce(ctx, min(left, clockCheck))
+	}
+}
+
+func sleepOnce(ctx context.Context, duration time.Duration) {
 	select {
 	case <-time.After(duration):
 	case <-ctx.Done():

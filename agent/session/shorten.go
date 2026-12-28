@@ -6,14 +6,12 @@ import (
 	"strings"
 )
 
-const minResultTokens = 500
-
-func (r ToolResult) shortened(maxTokens int) ToolResult {
-	maxTokens = max(maxTokens, minResultTokens)
+func (r ToolResult) shortened(maxTokens, minTokens int) ToolResult {
+	maxTokens = max(maxTokens, minTokens)
 	r.Content = slices.Clone(r.Content)
 	for index, part := range r.Content {
 		r.Content[index].Text = cutMiddle(part.Text, maxTokens)
-		maxTokens = max(maxTokens-textTokens(part.Text), minResultTokens/len(r.Content))
+		maxTokens = max(maxTokens-textTokens(part.Text), minTokens/len(r.Content))
 	}
 	return r
 }

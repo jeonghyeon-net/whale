@@ -23,7 +23,7 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	window := newWindow(arguments.Offset, arguments.Limit)
+	window := newWindow(arguments.Offset, arguments.Limit, t.MaxOutputBytes)
 	lines := bufio.NewReaderSize(file, readBufferBytes)
 	for err == nil && !window.isFull {
 		err = cmp.Or(ctx.Err(), window.readFrom(lines))

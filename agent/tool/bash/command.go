@@ -2,7 +2,7 @@ package bash
 
 import (
 	"context"
-	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"syscall"
@@ -11,40 +11,41 @@ import (
 
 const maxOutputWait = 3 * time.Second
 
-func runCommand(ctx context.Context, script, directory string) (string, error) {
-	watcher, err := startWatcher()
-	if err != nil {
-		return "", err
-	}
-	defer watcher.finish()
-	output := &output{}
-	defer output.close()
-	command := exec.CommandContext(ctx, "bash", "-c", script)
-	command.Dir = directory
-	command.Env = append(os.Environ(), "NO_COLOR=1", "TERM=dumb", "PAGER=cat", "GIT_PAGER=cat", "GIT_EDITOR=true", watcher.mark+"=1")
-	command.Stdout, command.Stderr = output, output
-	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	command.Cancel = watcher.killAll
-	command.WaitDelay = maxOutputWait
-	if err := command.Start(); err != nil {
-		return "", err
-	}
-	watcher.watch(command.Process.Pid)
-	command.Wait()
-	if ctx.Err() != nil {
-		watcher.killAll()
-		watcher.finish()
-		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-	}
-	return output.text() + exitMarker(command.ProcessState.Sys().(syscall.WaitStatus)), nil
+type command struct {
+	alive   context.Context
+	process *exec.Cmd
+	watcher *watcher
 }
 
-func exitMarker(status syscall.WaitStatus) string {
-	if status.Signaled() {
-		return fmt.Sprintf("\n[killed by signal: %s]", status.Signal())
+func startCommand(alive context.Context, script, directory string, output io.Writer) (*command, error) {
+	watcher, err := startWatcher()
+	if err != nil {
+		return nil, err
 	}
-	if status.ExitStatus() != 0 {
-		return fmt.Sprintf("\n[exit code: %d]", status.ExitStatus())
+	process := exec.CommandContext(alive, "bash", "-c", script)
+	process.Dir = directory
+	process.Env = append(os.Environ(), "NO_COLOR=1", "TERM=dumb", "PAGER=cat", "GIT_PAGER=cat", "GIT_EDITOR=true", watcher.mark+"=1")
+	process.Stdout, process.Stderr = output, output
+	process.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	process.Cancel = watcher.killAll
+	process.WaitDelay = maxOutputWait
+	if err := process.Start(); err != nil {
+		watcher.finish()
+		return nil, err
 	}
-	return ""
+	watcher.watch(process.Process.Pid)
+	return {alive: alive, process: process, watcher: watcher}, nil
+}
+
+func (c *command) wait() outcome {
+	err := c.process.Wait()
+	wasStopped := c.alive.Err() != nil
+	if wasStopped {
+		c.watcher.killAll()
+	}
+	c.watcher.finish()
+	if wasStopped {
+		syscall.Kill(-c.process.Process.Pid, syscall.SIGKILL)
+	}
+	return newOutcome(c.process.ProcessState, err, wasStopped)
 }

@@ -14,18 +14,42 @@ const maxErrorBytes = 64 << 10
 func readError(response *http.Response) *Error {
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
-	var payload struct {
-		Error Error `json:"error"`
-	}
-	if json.Unmarshal(body, &payload, acceptSloppyJSON) != nil {
-		payload.Error = {}
-	}
-	failure := payload.Error
+	failure := errorInBody(body)
 	failure.StatusCode = response.StatusCode
-	failure.RetryAfter = retryAfter(response.Header.Get("Retry-After"))
+	failure.RetryAfter = requestedWait(response.Header)
 	failure.Message = cmp.Or(failure.Message, string(body), response.Status)
 	failure.Kind = failure.classify()
 	return &failure
+}
+
+func errorInBody(body []byte) Error {
+	var detailed struct {
+		Error Error `json:"error"`
+	}
+	if json.Unmarshal(body, &detailed, acceptSloppyJSON) == nil {
+		return detailed.Error
+	}
+	var plain struct {
+		Error string `json:"error"`
+	}
+	json.Unmarshal(body, &plain, acceptSloppyJSON)
+	return {Message: plain.Error}
+}
+
+func errorInBrokenData(data []byte, cause error) *Error {
+	failure := errorInBody(data)
+	if failure.Message == "" {
+		return newError(ErrorKindServer, cause)
+	}
+	failure.Kind = failure.classify()
+	return &failure
+}
+
+func requestedWait(header http.Header) time.Duration {
+	if milliseconds, err := strconv.ParseFloat(header.Get("Retry-After-Ms"), 64); err == nil {
+		return time.Duration(milliseconds * float64(time.Millisecond))
+	}
+	return retryAfter(header.Get("Retry-After"))
 }
 
 func retryAfter(value string) time.Duration {

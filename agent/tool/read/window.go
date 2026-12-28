@@ -6,27 +6,25 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"strings"
-)
-
-const (
-	defaultLines  = 2000
-	maxShownBytes = 50 << 10
-	maxLineBytes  = 2000
+	"math"
+	"unicode/utf8"
 )
 
 type window struct {
 	firstLine    int
 	maxLines     int
+	maxBytes     int
 	currentLine  int
-	shownLines   int
+	lineStart    int
+	textStart    int
 	isInsideLine bool
 	isFull       bool
-	shown        strings.Builder
+	isLineCut    bool
+	shown        []byte
 }
 
-func newWindow(offset, limit int) *window {
-	return {firstLine: max(offset, 1), maxLines: cmp.Or(max(limit, 0), defaultLines)}
+func newWindow(offset, limit, maxBytes int) *window {
+	return {firstLine: max(offset, 1), maxLines: cmp.Or(max(limit, 0), math.MaxInt), maxBytes: maxBytes}
 }
 
 func (w *window) readFrom(lines *bufio.Reader) error {
@@ -38,39 +36,63 @@ func (w *window) readFrom(lines *bufio.Reader) error {
 		return errors.New("this is a binary file")
 	}
 	if !w.isInsideLine {
-		w.add(part)
+		w.startLine()
+	}
+	if w.currentLine >= w.firstLine && !w.isFull {
+		w.add(part, hasMore)
 	}
 	w.isInsideLine = hasMore
 	return nil
 }
 
-func (w *window) add(line []byte) {
+func (w *window) startLine() {
 	w.currentLine++
-	if w.currentLine < w.firstLine {
+	w.isFull = w.currentLine-w.firstLine >= w.maxLines
+	if w.currentLine < w.firstLine || w.isFull {
 		return
 	}
-	line = shorten(line)
-	if w.shownLines == w.maxLines || w.shown.Len()+len(line) > maxShownBytes {
-		w.isFull = true
-		return
-	}
-	fmt.Fprintf(&w.shown, "%d: %s\n", w.currentLine, line)
-	w.shownLines++
+	w.lineStart = len(w.shown)
+	w.shown = fmt.Appendf(w.shown, "%d: ", w.currentLine)
+	w.textStart = len(w.shown)
 }
 
-func shorten(line []byte) []byte {
-	if len(line) <= maxLineBytes {
-		return line
+func (w *window) add(part []byte, hasMore bool) {
+	w.shown = append(w.shown, part...)
+	if len(w.shown) > w.maxBytes {
+		w.isFull = true
+		w.dropLastLine()
+	} else if !hasMore {
+		w.shown = append(w.shown, '\n')
 	}
-	return append(bytes.ToValidUTF8(line[:maxLineBytes], nil), "... (line cut)"...)
+}
+
+func (w *window) dropLastLine() {
+	if w.lineStart > 0 {
+		w.shown = w.shown[:w.lineStart]
+		return
+	}
+	w.isLineCut = true
+	end := max(w.maxBytes, w.textStart)
+	for end > w.textStart && !utf8.RuneStart(w.shown[end]) {
+		end--
+	}
+	w.shown = w.shown[:end]
 }
 
 func (w *window) text() (string, error) {
+	if w.isLineCut {
+		return fmt.Sprintf("%s\n\n(%s)", w.shown, w.cutNotice()), nil
+	}
 	if w.isFull {
-		return fmt.Sprintf("%s\n(More lines follow. Use offset=%d to continue.)", w.shown.String(), w.currentLine), nil
+		return fmt.Sprintf("%s\n(More lines follow. Use offset=%d to continue.)", w.shown, w.currentLine), nil
 	}
 	if w.firstLine > max(w.currentLine, 1) {
 		return "", fmt.Errorf("offset %d is past the end of the file (%d lines)", w.firstLine, w.currentLine)
 	}
-	return fmt.Sprintf("%s\n(End of file, %d lines)", w.shown.String(), w.currentLine), nil
+	return fmt.Sprintf("%s\n(End of file, %d lines)", w.shown, w.currentLine), nil
+}
+
+func (w *window) cutNotice() string {
+	line, size := w.currentLine, len(w.shown)-w.textStart
+	return fmt.Sprintf("Line %d is cut after %d bytes. Read its rest with bash: sed -n %dp FILE | tail -c +%d. Use offset=%d to continue after it.", line, size, line, size+1, line+1)
 }
