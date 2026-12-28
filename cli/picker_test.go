@@ -12,9 +12,9 @@ func TestPickerFiltersAndChooses(t *testing.T) {
 	models := choosing("Model", []string{"a/small", "b/large", "b/huge"}, func(label string) { chosen = label })
 	pressAll(models, []key{{name: keyDown}, {name: keyDown}, {name: keyDown}})
 	models.press({name: keyText, text: "B/"})
-	want(t, models.current, 1)
+	want(t, models.current, 0)
 	want(t, models.press({name: keyEnter}), true)
-	want(t, chosen, "b/huge")
+	want(t, chosen, "b/large")
 	models.press({name: keyText, text: "nothing"})
 	want(t, models.press({name: keyEnter}), false)
 }
@@ -46,5 +46,28 @@ func TestQuestionAnswers(t *testing.T) {
 func pressAll(asked *picker, keys []key) {
 	for _, one := range keys {
 		asked.press(one)
+	}
+}
+
+func TestPickerFilterResetsSelectionToFirstMatch(t *testing.T) {
+	models := choosing("Model", []string{"a/small", "b/large", "b/huge"}, func(string) {})
+	pressAll(models, []key{{name: keyDown}, {name: keyDown}})
+	if models.current != 2 {
+		t.Fatalf("current = %d", models.current)
+	}
+	models.press({name: keyText, text: "b/"})
+	if models.current != 0 {
+		t.Fatalf("after filter current = %d, want 0", models.current)
+	}
+}
+
+func TestPickerHintsAreLocalized(t *testing.T) {
+	preserveLocale(t)
+	if err := configureLocale("ko", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	p := choosing("세션", []string{"a"}, func(string) {})
+	if got := p.hint(); got != "입력해서 검색 · enter 선택 · esc 취소" {
+		t.Fatalf("hint = %q", got)
 	}
 }

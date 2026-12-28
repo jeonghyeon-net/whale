@@ -4,6 +4,7 @@ var localeExtras = map[string]map[string]string{
 	"en": {
 		"placeholder": "Say what you need",
 		"app_name":    "Whale-chan", "footer_ctx_fmt": "ctx %s/%s",
+		"picker_hint_multi": "space to mark · type for another answer · enter to confirm · esc to skip", "picker_hint_confirm": "enter to confirm · esc to cancel", "picker_hint_text": "enter to choose · type for another answer · esc to skip", "picker_hint_filter": "type to filter · enter to choose · esc to cancel",
 		"question_answered_fmt": "User answered Whale-chan's question:",
 		"duration_seconds_fmt":  "%ds", "duration_minutes_fmt": "%dm", "duration_min_sec_fmt": "%dm %ds",
 		"mcp_reloaded":   "MCP servers reloaded",
@@ -35,6 +36,7 @@ var localeExtras = map[string]map[string]string{
 	"ko": {
 		"placeholder": "뭐 도와줄까?",
 		"app_name":    "딥식쟝", "footer_ctx_fmt": "컨텍스트 %s/%s",
+		"picker_hint_multi": "space 선택 · 다른 답 입력 · enter 확인 · esc 건너뛰기", "picker_hint_confirm": "enter 확인 · esc 취소", "picker_hint_text": "enter 선택 · 다른 답 입력 · esc 건너뛰기", "picker_hint_filter": "입력해서 검색 · enter 선택 · esc 취소",
 		"question_answered_fmt": "딥식쟝의 질문에 답했어요:",
 		"duration_seconds_fmt":  "%d초", "duration_minutes_fmt": "%d분", "duration_min_sec_fmt": "%d분 %d초",
 		"mcp_reloaded":   "MCP 설정을 다시 불러왔어요",
@@ -66,6 +68,7 @@ var localeExtras = map[string]map[string]string{
 	"ja": {
 		"placeholder": "何かお手伝いしようか？",
 		"app_name":    "ホエールチャン", "footer_ctx_fmt": "コンテキスト %s/%s",
+		"picker_hint_multi": "space 選択 · 別の回答を入力 · enter 確認 · esc スキップ", "picker_hint_confirm": "enter 確認 · esc キャンセル", "picker_hint_text": "enter 選択 · 別の回答を入力 · esc スキップ", "picker_hint_filter": "入力で絞り込み · enter 選択 · esc キャンセル",
 		"question_answered_fmt": "ホエールチャンの質問に答えたよ:",
 		"duration_seconds_fmt":  "%d秒", "duration_minutes_fmt": "%d分", "duration_min_sec_fmt": "%d分%d秒",
 		"mcp_reloaded":   "MCP 設定を再読み込みしたよ",
@@ -97,6 +100,7 @@ var localeExtras = map[string]map[string]string{
 	"zh-Hans": {
 		"placeholder": "有什么要我帮忙的吗？",
 		"app_name":    "鲸鱼娘", "footer_ctx_fmt": "上下文 %s/%s",
+		"picker_hint_multi": "space 标记 · 输入另一个回答 · enter 确认 · esc 跳过", "picker_hint_confirm": "enter 确认 · esc 取消", "picker_hint_text": "enter 选择 · 输入另一个回答 · esc 跳过", "picker_hint_filter": "输入筛选 · enter 选择 · esc 取消",
 		"question_answered_fmt": "回答了鲸鱼娘的问题：",
 		"duration_seconds_fmt":  "%d 秒", "duration_minutes_fmt": "%d 分钟", "duration_min_sec_fmt": "%d 分 %d 秒",
 		"mcp_reloaded":   "已重新加载 MCP 配置",
@@ -128,6 +132,7 @@ var localeExtras = map[string]map[string]string{
 	"zh-Hant": {
 		"placeholder": "有什麼要我幫忙的嗎？",
 		"app_name":    "鯨魚娘", "footer_ctx_fmt": "上下文 %s/%s",
+		"picker_hint_multi": "space 標記 · 輸入另一個回答 · enter 確認 · esc 跳過", "picker_hint_confirm": "enter 確認 · esc 取消", "picker_hint_text": "enter 選擇 · 輸入另一個回答 · esc 跳過", "picker_hint_filter": "輸入篩選 · enter 選擇 · esc 取消",
 		"question_answered_fmt": "回答了鯨魚娘的問題：",
 		"duration_seconds_fmt":  "%d 秒", "duration_minutes_fmt": "%d 分鐘", "duration_min_sec_fmt": "%d 分 %d 秒",
 		"mcp_reloaded":   "已重新載入 MCP 設定",

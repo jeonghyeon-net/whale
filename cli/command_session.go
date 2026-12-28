@@ -24,19 +24,28 @@ func (c *chat) startNew(string) { c.open(agent.Start, "") }
 func (c *chat) chooseSession(string) {
 	sessions, err := c.launch.sessionsHere()
 	sessions = slices.DeleteFunc(sessions, func(one session.Overview) bool { return one.Path == c.lead.SessionPath() })
-	if err != nil || len(sessions) == 0 {
-		c.feed.fail(errors.Join(errNoSession, err))
+	if err != nil {
+		c.feed.fail(err)
 		return
 	}
+	var resumable []session.Overview
 	var choices []choice
 	for _, one := range sessions {
 		description := clean(one.Title)
 		if description == "" {
 			description = clean(one.FirstMessage)
 		}
+		if description == "" {
+			continue
+		}
+		resumable = append(resumable, one)
 		choices = append(choices, {label: formatSessionTime(one.LastUsed), description: description})
 	}
-	resume := func(index int) { c.open(resuming(sessions[index].Path), "") }
+	if len(resumable) == 0 {
+		c.feed.fail(errNoSession)
+		return
+	}
+	resume := func(index int) { c.open(resuming(resumable[index].Path), "") }
 	c.pick(&picker{title: tr("picker_session"), choices: choices, done: func(answer picked) { answer.first(resume) }})
 }
 

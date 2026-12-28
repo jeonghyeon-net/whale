@@ -70,7 +70,11 @@ func (p *picker) press(pressed key) (isDone bool) {
 	case p.isMulti && pressed.text == " " && p.typed.String() == "" && len(matching) > 0:
 		p.toggle(matching[p.current])
 	default:
+		before := p.typed.String()
 		p.typed.press(pressed)
+		if p.typed.String() != before {
+			p.current = 0
+		}
 		p.current = max(0, min(p.current, len(p.matching())-1))
 	}
 	return false
@@ -146,11 +150,11 @@ func (c choice) row(mark string, isCurrent bool, columns int) string {
 func (p *picker) hint() string {
 	switch {
 	case p.isMulti:
-		return "space to mark, type for another answer, enter to confirm, esc to skip"
+		return tr("picker_hint_multi")
 	case p.takesText && len(p.choices) == 0:
-		return "enter to confirm, esc to cancel"
+		return tr("picker_hint_confirm")
 	case p.takesText:
-		return "enter to choose, type for another answer, esc to skip"
+		return tr("picker_hint_text")
 	}
-	return "type to filter, enter to choose, esc to cancel"
+	return tr("picker_hint_filter")
 }
