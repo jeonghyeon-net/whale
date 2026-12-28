@@ -85,7 +85,7 @@ func readSettings(home string) (settings, error) {
 	if err != nil {
 		return found, err
 	}
-	if err := json.Unmarshal(content, &found); err != nil {
+	if err := json.Unmarshal(content, &found, json.RejectUnknownMembers(true)); err != nil {
 		return found, fmt.Errorf("%s: %w", path, err)
 	}
 	if found.Limits.ContextTokens < 0 || found.Limits.OutputTokens < 0 {

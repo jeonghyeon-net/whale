@@ -67,7 +67,7 @@ func (c *chat) signIn(ctx context.Context, login func(ctx context.Context, show 
 	pasted := make(chan string, 1)
 	var isWaiting atomic.Bool
 	return login(ctx, func(address string) {
-		c.update(func() { c.feed.addRaw("Sign in on this page:\n" + address) })
+		c.update(func() { c.feed.addSignIn(address) })
 		openBrowser(address)
 		go c.waitForPaste(ctx, stop, pasted, &isWaiting)
 	}, pasted)
@@ -87,7 +87,7 @@ func (c *chat) waitForPaste(ctx context.Context, stop context.CancelFunc, pasted
 }
 
 func (c *chat) useProvider(signedIn login, opened loop.Provider) {
-	c.feed.note("Signed in to " + string(signedIn.provider) + " as " + string(signedIn.account))
+	c.feed.note(trf("signed_in_fmt", signedIn.provider, signedIn.account))
 	isNew := c.launch.options.Providers[signedIn.provider] != opened
 	c.launch.options.Providers = withProvider(c.launch.options.Providers, signedIn.provider, opened)
 	if c.lead == nil {

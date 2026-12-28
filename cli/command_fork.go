@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,7 +24,7 @@ type runningFork struct {
 
 func (c *chat) forkSession(argument string) {
 	if c.isClosed {
-		c.feed.fail(errors.New("whale is closing"))
+		c.feed.fail(errors.New(tr("fork_closing")))
 		return
 	}
 	prompt := strings.TrimSpace(argument)
@@ -37,7 +36,7 @@ func (c *chat) forkSession(argument string) {
 	name := strings.TrimSuffix(filepath.Base(path), ".jsonl")
 	short := shortSessionName(name)
 	if prompt == "" {
-		c.feed.note("Forked this conversation into session " + name + ". Continue it with /resume.")
+		c.feed.note(trf("fork_created_fmt", name))
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -74,7 +73,7 @@ func (c *chat) forkSession(argument string) {
 		opened, err := agent.Open(ctx, path, options)
 		if err != nil {
 			if ctx.Err() == nil {
-				c.update(func() { c.feed.fail(fmt.Errorf("forked session: %w", err)) })
+				c.update(func() { c.feed.fail(errors.New(trf("fork_failed_fmt", err))) })
 			}
 			return
 		}
@@ -84,7 +83,7 @@ func (c *chat) forkSession(argument string) {
 			err := opened.Wait(ctx)
 			if err != nil {
 				if !errors.Is(err, context.Canceled) {
-					c.update(func() { c.feed.fail(fmt.Errorf("forked session: %w", err)) })
+					c.update(func() { c.feed.fail(errors.New(trf("fork_failed_fmt", err))) })
 				}
 				return
 			}
@@ -103,7 +102,7 @@ func (c *chat) forkSession(argument string) {
 		if ctx.Err() != nil {
 			return
 		}
-		note := "Forked session " + short + " finished"
+		note := trf("fork_finished_fmt", short)
 		switch {
 		case failure != nil:
 			note += ": " + failure.Error()
@@ -112,7 +111,7 @@ func (c *chat) forkSession(argument string) {
 		}
 		c.update(func() { c.feed.note(note) })
 	}()
-	c.feed.note("Forked session " + short + " is running: " + shorten(prompt, 80))
+	c.feed.note(trf("fork_running_fmt", short, shorten(prompt, 80)))
 }
 
 func (c *chat) forksCommand(argument string) {
@@ -121,20 +120,20 @@ func (c *chat) forksCommand(argument string) {
 	switch action {
 	case "cancel", "stop":
 		if requested == "" {
-			c.feed.fail(errors.New("say which fork to cancel: /forks cancel <session>"))
+			c.feed.fail(errors.New(tr("fork_cancel_usage")))
 			return
 		}
 		for name, run := range c.forkRuns {
 			if name == requested || run.short == requested || strings.HasPrefix(name, requested) {
 				run.cancel()
-				c.feed.note("Canceling forked session " + run.short)
+				c.feed.note(trf("fork_canceling_fmt", run.short))
 				return
 			}
 		}
-		c.feed.fail(errors.New("no running fork named " + requested))
+		c.feed.fail(errors.New(trf("fork_not_found_fmt", requested)))
 	case "":
 		if len(c.forkRuns) == 0 {
-			c.feed.note("No forked sessions are running.")
+			c.feed.note(tr("fork_none"))
 			return
 		}
 		runs := make([]*runningFork, 0, len(c.forkRuns))
@@ -144,11 +143,11 @@ func (c *chat) forksCommand(argument string) {
 		slices.SortFunc(runs, func(a, b *runningFork) int { return a.started.Compare(b.started) })
 		lines := make([]string, len(runs))
 		for i, run := range runs {
-			lines[i] = fmt.Sprintf("%s running %s — %s", run.short, time.Since(run.started).Round(time.Second), shorten(run.prompt, 80))
+			lines[i] = trf("fork_list_fmt", run.short, time.Since(run.started).Round(time.Second).String(), shorten(run.prompt, 80))
 		}
 		c.feed.note(strings.Join(lines, "\n"))
 	default:
-		c.feed.fail(errors.New("use /forks or /forks cancel <session>"))
+		c.feed.fail(errors.New(tr("fork_usage")))
 	}
 }
 

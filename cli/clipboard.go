@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-var errNoImage = errors.New("there is no image in the clipboard")
-
 func readClipboardImage() ([]byte, error) {
 	image, err := firstOutput([][]string{
 		{"wl-paste", "--no-newline", "--type", "image/png"},
@@ -22,7 +20,7 @@ func readClipboardImage() ([]byte, error) {
 }
 
 func firstOutput(commands [][]string) (output []byte, err error) {
-	err = errors.New("the clipboard cannot be read; install wl-clipboard or xclip")
+	err = errors.New(tr("clipboard_read_failed"))
 	for at := 0; err != nil && at < len(commands); at++ {
 		output, err = exec.Command(commands[at][0], commands[at][1:]...).Output()
 	}
@@ -32,11 +30,11 @@ func firstOutput(commands [][]string) (output []byte, err error) {
 func readMacImage() ([]byte, error) {
 	output, err := exec.Command("osascript", "-e", "get the clipboard as «class PNGf»").Output()
 	if err != nil {
-		return nil, errNoImage
+		return nil, errors.New(tr("clipboard_no_image"))
 	}
 	digits, isImage := bytes.CutPrefix(bytes.TrimSpace(output), []byte("«data PNGf"))
 	if !isImage {
-		return nil, errNoImage
+		return nil, errors.New(tr("clipboard_no_image"))
 	}
 	return hex.DecodeString(strings.TrimSuffix(string(digits), "»"))
 }
@@ -47,7 +45,7 @@ func readClipboardText() (string, error) {
 }
 
 func writeClipboard(text string) error {
-	err := errors.New("no clipboard")
+	err := errors.New(tr("clipboard_missing"))
 	writers := [][]string{{"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"pbcopy"}}
 	for at := 0; err != nil && at < len(writers); at++ {
 		command := exec.Command(writers[at][0], writers[at][1:]...)
@@ -55,7 +53,7 @@ func writeClipboard(text string) error {
 		err = command.Run()
 	}
 	if err != nil {
-		return errors.New("the clipboard cannot be written; install wl-clipboard or xclip")
+		return errors.New(tr("clipboard_write_failed"))
 	}
 	return nil
 }

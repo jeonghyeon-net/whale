@@ -24,6 +24,7 @@ type Agent struct {
 	loop      *loop.Agent
 	jobs      *bash.Jobs
 	changes   sync.Mutex
+	reload    sync.Mutex
 }
 
 func (a *Agent) Send(content ...session.Content) {
@@ -43,23 +44,37 @@ func (a *Agent) Problems() []error              { return a.team.servers.Problems
 // the provider tool definitions and runtime tool map without restarting the
 // session. Call it while the agent is idle.
 func (a *Agent) ReloadMCPServers() error {
-	a.changes.Lock()
-	defer a.changes.Unlock()
+	a.reload.Lock()
+	defer a.reload.Unlock()
 	current := a.currentModel()
 	if current == nil {
 		return errors.New("no active model")
 	}
 	team := a.team
-	// Load and handshake new servers outside the loop lock so keyboard input
-	// and rendering stay responsive while a slow server starts.
+	// Load and handshake new servers outside the model/loop locks so keyboard
+	// input, rendering, and /model stay responsive while a slow server starts.
 	loaded := team.loadServers(current.maxOutputBytes)
-	var previous *mcp.Servers
-	var savedSetups map[Route]session.Setup
-	installed := false
-	err := a.loop.WithIdle(func() ([]loop.Tool, error) {
+	var (
+		previous  *mcp.Servers
+		installed bool
+		err       error
+	)
+	a.changes.Lock()
+	if a.currentModel() != current {
+		// The model changed while servers were starting. Reconnect once with the
+		// new model's output limit before installing tools.
+		loaded.Close()
+		current = a.currentModel()
+		if current == nil {
+			a.changes.Unlock()
+			return errors.New("no active model")
+		}
+		loaded = team.loadServers(current.maxOutputBytes)
+	}
+	err = a.loop.WithIdle(func() ([]loop.Tool, error) {
 		team.opening.Lock()
 		previous = team.servers
-		savedSetups = make(map[Route]session.Setup, len(team.models))
+		savedSetups := make(map[Route]session.Setup, len(team.models))
 		for route, known := range team.models {
 			savedSetups[route] = known.setup
 		}
@@ -85,6 +100,7 @@ func (a *Agent) ReloadMCPServers() error {
 		installed = true
 		return a.tools(a.currentModel()), nil
 	})
+	a.changes.Unlock()
 	if err != nil {
 		if !installed {
 			loaded.Close()
@@ -94,7 +110,7 @@ func (a *Agent) ReloadMCPServers() error {
 	if previous != nil {
 		previous.Close()
 	}
-	return errors.Join(team.servers.Problems()...)
+	return errors.Join(loaded.Problems()...)
 }
 
 func (a *Agent) ForkSessionPath() (string, error) {

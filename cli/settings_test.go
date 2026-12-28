@@ -87,6 +87,7 @@ func TestInvalidConfigurationIsRejected(t *testing.T) {
 		{`{"limits":{"output_tokens":-5}}`, nil},
 		{`{"sessions":{"keep":-3}}`, nil},
 		{`{"language":"klingon"}`, nil},
+		{`{"limits":{"context_token":50000}}`, nil},
 		{`{}`, []string{"--context-tokens", "-5"}},
 		{`{}`, []string{"--output-tokens", "-7"}},
 		{`{}`, []string{"--lang", "klingon"}},

@@ -225,6 +225,11 @@ func TestLocalizedFormatsRenderWithoutDiagnostics(t *testing.T) {
 		"change_added_fmt": {"2줄"}, "change_removed_fmt": {"2줄"}, "change_both_fmt": {"2줄", "1줄"},
 		"duration_seconds_fmt": {2}, "duration_minutes_fmt": {2}, "duration_min_sec_fmt": {1, 2},
 		"count_line_one": {1}, "count_line_many": {2}, "count_file_one": {1}, "count_file_many": {2},
+		"fork_created_fmt": {"abc"}, "fork_failed_fmt": {"boom"}, "fork_finished_fmt": {"abc"},
+		"fork_running_fmt": {"abc", "prompt"}, "fork_canceling_fmt": {"abc"}, "fork_not_found_fmt": {"abc"},
+		"fork_list_fmt": {"abc", "2s", "prompt"}, "signed_in_fmt": {"provider", "main"},
+		"login_no_login_fmt": {"provider", "/tmp/settings.json"}, "notice_agent_fmt": {"one", "finished"},
+		"notice_job_fmt": {"ls", "completed", "exit code: 0"}, "job_exit_fmt": {"0"},
 	}
 	for _, language := range []string{"en", "ko", "ja", "zh-Hans", "zh-Hant"} {
 		if err := configureLocale(language, "UTC"); err != nil {

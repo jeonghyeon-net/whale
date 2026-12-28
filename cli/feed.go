@@ -63,6 +63,12 @@ func (f *feed) addRaw(text string) {
 	f.add(replyEntry, func(frame) []string { return strings.Split(text, "\n") })
 }
 
+func (f *feed) addSignIn(address string) {
+	f.add(replyEntry, func(shown frame) []string {
+		return replyLines(wrapWords(tr("sign_in_page")+"\n"+address, max(1, shown.columns-replyWidth)))
+	})
+}
+
 const replyWidth = 2
 
 func replyLines(lines []string) []string { return hang(lines, "  ", "  ") }

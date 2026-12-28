@@ -23,11 +23,25 @@ func (f *feed) showNotice(text string) {
 
 func shortNotice(text string) (style, string) {
 	if found := agentNotice.FindStringSubmatch(text); found != nil {
-		return endStyle(found[2] == "finished" || found[2] == "ended its turn"), "Agent " + found[1] + " " + found[2]
+		statusKey := "notice_agent_" + strings.ReplaceAll(found[2], " ", "_")
+		status := tr(statusKey)
+		if status == statusKey {
+			status = found[2]
+		}
+		return endStyle(found[2] == "finished" || found[2] == "ended its turn"), trf("notice_agent_fmt", found[1], status)
 	}
 	if found := jobNotice.FindStringSubmatch(text); found != nil {
 		isGood := found[2] == "completed" && strings.HasPrefix(found[3], "exit code: 0")
-		return endStyle(isGood), `Background command "` + found[1] + `" ` + found[2] + " (" + found[3] + ")"
+		statusKey := "job_status_" + found[2]
+		status := tr(statusKey)
+		if status == statusKey {
+			status = found[2]
+		}
+		extra := found[3]
+		if code, ok := strings.CutPrefix(extra, "exit code: "); ok {
+			extra = trf("job_exit_fmt", code)
+		}
+		return endStyle(isGood), trf("notice_job_fmt", found[1], status, extra)
 	}
 	lines := strings.Split(text, "\n")
 	index := slices.IndexFunc(lines, func(line string) bool { return line != "" && !strings.HasPrefix(line, "<") })
