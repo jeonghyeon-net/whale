@@ -59,7 +59,7 @@ func TestPlaceholderRotatesNaturalChoices(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Contains(placeholdersAt(23), "아직 안 자고 있어?") {
+	if !slices.Contains(placeholdersAt(23), "아직 안 자고 계세요?") {
 		t.Fatalf("night placeholders = %v", placeholdersAt(23))
 	}
 	now := time.Unix(1_800_000_000, 0)

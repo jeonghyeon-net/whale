@@ -50,6 +50,12 @@ func (t *team) openServers(maxOutputBytes int) {
 	t.servers = mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)
 }
 
+func (t *team) loadServers(maxOutputBytes int) *mcp.Servers {
+	forAll := filepath.Join(t.options.Home, ".whale", "mcp.json")
+	forProject := filepath.Join(t.options.Directory, ".mcp.json")
+	return mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)
+}
+
 func (t *team) newAgent(name Name, model *model) *Agent {
 	return t.newAgentWith(bash.NewJobs(), name, model)
 }

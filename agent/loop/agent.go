@@ -53,6 +53,13 @@ func (a *Agent) setTools(tools []Tool) {
 	}
 }
 
+func (a *Agent) UpdateTools(tools []Tool) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	a.options.Tools = tools
+	a.setTools(tools)
+}
+
 func (a *Agent) ChangeModel(change func() (Model, []Tool, error)) error {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()

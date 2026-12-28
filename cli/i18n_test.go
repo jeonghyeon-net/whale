@@ -140,3 +140,22 @@ func containsText(text, part string) bool {
 	}
 	return false
 }
+
+func TestHumanDurationLocalized(t *testing.T) {
+	preserveLocale(t)
+	if err := configureLocale("en", "UTC"); err != nil {
+		t.Fatal(err)
+	}
+	if got := humanDuration(11 * time.Second); got != "11s" {
+		t.Fatalf("en got %q", got)
+	}
+	if err := configureLocale("ko", "Asia/Seoul"); err != nil {
+		t.Fatal(err)
+	}
+	if got := humanDuration(11 * time.Second); got != "11초" {
+		t.Fatalf("ko got %q", got)
+	}
+	if got := humanDuration(65 * time.Second); got != "1분 5초" {
+		t.Fatalf("ko minutes got %q", got)
+	}
+}

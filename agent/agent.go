@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -34,6 +35,35 @@ func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
 func (a *Agent) SessionTitle() string           { return a.session.Title() }
 func (a *Agent) Problems() []error              { return a.team.servers.Problems() }
+
+// ReloadMCPServers re-reads MCP configuration, reconnects servers, and updates
+// the provider tool definitions and runtime tool map without restarting the
+// session. Call it while the agent is idle.
+func (a *Agent) ReloadMCPServers() error {
+	current := a.currentModel()
+	if current == nil {
+		return errors.New("no active model")
+	}
+	team := a.team
+	team.opening.Lock()
+	previous := team.servers
+	team.servers = team.loadServers(current.maxOutputBytes)
+	for _, known := range team.models {
+		known.setup = session.Setup{
+			System: team.systemPrompt(known),
+			Tools:  loop.Definitions(team.newAgent("", known).tools(known)),
+		}
+	}
+	team.opening.Unlock()
+	if previous != nil {
+		previous.Close()
+	}
+	if err := a.session.Configure(a.currentModel().setup); err != nil {
+		return err
+	}
+	a.loop.UpdateTools(a.tools(a.currentModel()))
+	return errors.Join(team.servers.Problems()...)
+}
 
 func (a *Agent) ForkSessionPath() (string, error) {
 	forked, err := a.session.ForkSession(a.sessionOptions(a.currentModel()))

@@ -16,33 +16,36 @@ import (
 )
 
 type chat struct {
-	launch      launch
-	display     display
-	mutex       sync.Mutex
-	lead        *agent.Agent
-	feed        *feed
-	editor      editor
-	suggested   suggestions
-	pickers     []*picker
-	busy        string
-	isLeaving   bool
-	asking      chan struct{}
-	changed     chan struct{}
-	stopBusy    context.CancelFunc
-	pressed     keyName
-	showsKeys   bool
-	attached    attachments
-	shellNotes  []session.Content
-	size        windowSizes
-	resizedAt   time.Time
-	needsRedraw bool
-	quit        context.CancelFunc
-	forks       sync.WaitGroup
-	cancelForks []context.CancelFunc
-	forkRuns    map[string]*runningFork
-	isClosed    bool
-	notifies    []string
-	seed        uint64
+	launch       launch
+	display      display
+	mutex        sync.Mutex
+	lead         *agent.Agent
+	feed         *feed
+	editor       editor
+	suggested    suggestions
+	pickers      []*picker
+	busy         string
+	isLeaving    bool
+	asking       chan struct{}
+	changed      chan struct{}
+	stopBusy     context.CancelFunc
+	pressed      keyName
+	showsKeys    bool
+	attached     attachments
+	shellNotes   []session.Content
+	size         windowSizes
+	resizedAt    time.Time
+	needsRedraw  bool
+	quit         context.CancelFunc
+	forks        sync.WaitGroup
+	cancelForks  []context.CancelFunc
+	forkRuns     map[string]*runningFork
+	isClosed     bool
+	notifies     []string
+	seed         uint64
+	mcpStamp     string
+	mcpReloading bool
+	mcpChecked   time.Time
 }
 
 func runChat(ctx context.Context, launch launch) error {
@@ -133,6 +136,8 @@ func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
 	}
 	c.needsRedraw = c.lead != nil
 	c.lead, c.feed = opened, next
+	c.mcpStamp = mcpConfigStamp(c.launch.options.Home, c.launch.options.Directory)
+	c.mcpReloading = false
 	for _, problem := range opened.Problems() {
 		next.fail(problem)
 	}
@@ -210,6 +215,12 @@ func (c *chat) draw() {
 	}
 	notifies := c.notifies
 	c.notifies = nil
+	checkMCP := false
+	lead := c.lead
+	if lead != nil && !c.mcpReloading && time.Since(c.mcpChecked) >= time.Second && !lead.IsAnyoneBusy() {
+		c.mcpChecked = time.Now()
+		checkMCP = true
+	}
 	live := c.view(size.columns-1, size.rows)
 	c.mutex.Unlock()
 	if c.display.draw(finished, live, isRedraw) != nil {
@@ -219,6 +230,9 @@ func (c *chat) draw() {
 		c.writeTerminalTitle(title)
 	}
 	c.sendNotifications(notifies)
+	if checkMCP {
+		c.reloadMCPIfChanged(lead)
+	}
 }
 
 func (c *chat) close() error {
