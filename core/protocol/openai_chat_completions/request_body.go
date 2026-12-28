@@ -6,21 +6,27 @@ import (
 	"net/http"
 )
 
-func attachBody(post *http.Request, request Request) error {
-	var length byteCounter
-	if err := json.MarshalWrite(&length, request); err != nil {
+func setBody(httpRequest *http.Request, request Request) error {
+	length, err := encodedLength(request)
+	if err != nil {
 		return err
 	}
-	post.ContentLength = int64(length)
-	post.GetBody = func() (io.ReadCloser, error) { return streamBody(request), nil }
-	post.Body = streamBody(request)
+	httpRequest.ContentLength = length
+	httpRequest.Body = encodeWhileSending(request)
+	httpRequest.GetBody = func() (io.ReadCloser, error) { return encodeWhileSending(request), nil }
 	return nil
 }
 
-func streamBody(request Request) io.ReadCloser {
+func encodeWhileSending(request Request) io.ReadCloser {
 	reader, writer := io.Pipe()
 	go func() { writer.CloseWithError(json.MarshalWrite(writer, request)) }()
 	return reader
+}
+
+func encodedLength(request Request) (int64, error) {
+	var counter byteCounter
+	err := json.MarshalWrite(&counter, request)
+	return int64(counter), err
 }
 
 type byteCounter int64

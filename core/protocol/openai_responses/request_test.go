@@ -1,6 +1,8 @@
 package openai_responses
 
 import (
+	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"testing"
 )
@@ -22,5 +24,12 @@ func TestRequestMatchesWireFormat(t *testing.T) {
 	got, err := json.Marshal(Request{Model: "m", Input: input, Tools: tools})
 	if err != nil || string(got) != want {
 		t.Fatalf("%v\n got %s\nwant %s", err, got, want)
+	}
+}
+
+func TestRequestCarriesProviderSpecificFields(t *testing.T) {
+	data, err := json.Marshal(Request{OtherFields: jsontext.Value(`{"thinking":{"type":"enabled"}}`)})
+	if err != nil || !bytes.Contains(data, []byte(`"thinking":{"type":"enabled"}`)) {
+		t.Fatalf("%v %s", err, data)
 	}
 }

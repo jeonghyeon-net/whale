@@ -1,5 +1,7 @@
 package openai_chat_completions
 
+import "encoding/json/jsontext"
+
 type ModelID string
 
 type Request struct {
@@ -18,6 +20,7 @@ type Request struct {
 	ServiceTier         ServiceTier     `json:"service_tier,omitzero"`
 	Stream              alwaysTrue      `json:"stream"`
 	StreamOptions       StreamOptions   `json:"stream_options"`
+	OtherFields         jsontext.Value  `json:",embed"`
 }
 
 type StreamOptions struct {

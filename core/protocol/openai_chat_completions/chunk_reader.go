@@ -12,13 +12,14 @@ const maxLineBytes = 64 << 20
 
 type chunkReader struct {
 	lines    *bufio.Scanner
-	payload  chunkPayload
+	received chunkOrError
 	finished bool
+	err      error
 }
 
-type chunkPayload struct {
+type chunkOrError struct {
 	Chunk
-	Error Error `json:"error"`
+	Error *Error `json:"error"`
 }
 
 func newChunkReader(body io.Reader) *chunkReader {
@@ -27,23 +28,30 @@ func newChunkReader(body io.Reader) *chunkReader {
 	return &chunkReader{lines: lines}
 }
 
-func (r *chunkReader) sendNext(yield func(Chunk, error) bool) bool {
-	chunk, err := r.next()
-	return err != io.EOF && yield(chunk, err) && err == nil
+func (r *chunkReader) next() bool {
+	data := r.nextData()
+	if data == nil {
+		r.err = r.endError()
+		return false
+	}
+	r.received = {}
+	r.err = json.Unmarshal(data, &r.received)
+	if r.err == nil && r.received.Error != nil {
+		r.err = r.received.Error
+	}
+	r.finished = r.finished || r.received.hasFinishReason()
+	return r.err == nil
 }
 
-func (r *chunkReader) next() (Chunk, error) {
+func (r *chunkReader) nextData() []byte {
 	var data []byte
 	for data == nil && r.lines.Scan() {
-		data = chunkData(r.lines.Bytes())
+		data = dataInLine(r.lines.Bytes())
 	}
-	if data == nil {
-		return {}, r.end()
-	}
-	return r.decode(data)
+	return data
 }
 
-func chunkData(line []byte) []byte {
+func dataInLine(line []byte) []byte {
 	data, isData := bytes.CutPrefix(line, []byte("data:"))
 	data = bytes.TrimSpace(data)
 	if !isData || string(data) == "[DONE]" {
@@ -52,23 +60,9 @@ func chunkData(line []byte) []byte {
 	return data
 }
 
-func (r *chunkReader) decode(data []byte) (Chunk, error) {
-	r.payload = {}
-	if err := json.Unmarshal(data, &r.payload); err != nil {
-		return {}, err
-	}
-	if r.payload.Error.Message != "" {
-		return {}, &r.payload.Error
-	}
-	for _, choice := range r.payload.Choices {
-		r.finished = r.finished || choice.FinishReason != ""
-	}
-	return r.payload.Chunk, nil
-}
-
-func (r *chunkReader) end() error {
+func (r *chunkReader) endError() error {
 	if r.finished {
-		return cmp.Or(r.lines.Err(), io.EOF)
+		return r.lines.Err()
 	}
 	return cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF)
 }

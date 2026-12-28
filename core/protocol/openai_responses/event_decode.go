@@ -2,11 +2,7 @@ package openai_responses
 
 import "encoding/json/v2"
 
-func (r *eventReader) decode(data []byte) (Event, error) {
-	name, err := r.takeName(data)
-	if err != nil {
-		return nil, err
-	}
+func decodeEvent(name, data []byte) (Event, error) {
 	switch string(name) {
 	case "response.output_text.delta":
 		return decodeAs[TextDelta](data)
@@ -19,7 +15,6 @@ func (r *eventReader) decode(data []byte) (Event, error) {
 	case "response.output_item.done":
 		return decodeAs[OutputItemDone](data)
 	case "response.completed", "response.incomplete":
-		r.finished = true
 		return decodeAs[ResponseDone](data)
 	case "response.failed", "error":
 		return nil, decodeFailure(data)
@@ -27,12 +22,7 @@ func (r *eventReader) decode(data []byte) (Event, error) {
 	return nil, nil
 }
 
-func (r *eventReader) takeName(data []byte) ([]byte, error) {
-	name := r.name
-	r.name = r.name[:0]
-	if len(name) > 0 || string(data) == "[DONE]" {
-		return name, nil
-	}
+func typeInData(data []byte) ([]byte, error) {
 	var payload struct {
 		Type string `json:"type"`
 	}
