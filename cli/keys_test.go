@@ -12,9 +12,9 @@ func TestKeysAreDecoded(t *testing.T) {
 		"\r":                       {name: keyEnter},
 		"\x1b\r":                   {name: keyNewline},
 		"\x1b[13;2u":               {name: keyNewline},
-		"\x1b[13;5u":               {name: keySendNow},
-		"\x1b[13;6u":               {name: keySendNow},
-		"\x1b[27;5;13~":            {name: keySendNow},
+		"\x1b[13;5u":               {name: keySteer},
+		"\x1b[27;5;13~":            {name: keySteer},
+		"\x1b[13;6u":               {},
 		"\x03":                     {name: keyInterrupt},
 		"\x1b[99;5u":               {name: keyInterrupt},
 		"\x1b[99;133u":             {name: keyInterrupt},
@@ -38,21 +38,34 @@ func TestKeysAreDecoded(t *testing.T) {
 	}
 }
 
-func TestControlXControlSSendsQueuedMessagesNow(t *testing.T) {
+func TestRemovedShortcutsAreIgnored(t *testing.T) {
+	for _, input := range []string{"\x18", "\x13", "\x0a"} {
+		got, size := decodeKey([]byte(input))
+		want(t, size, 1)
+		want(t, got.name, keyName(""))
+	}
 	synctest.Test(t, func(t *testing.T) {
 		input, typing := io.Pipe()
 		keys := readKeys(input)
-		go func() {
-			typing.Write([]byte("\x18"))
-			typing.Write([]byte("\x13"))
-		}()
-		want(t, (<-keys).name, keySendNow)
-		go typing.Write([]byte("\x18a"))
+		go typing.Write([]byte("\x18\x13\x0aa"))
 		want(t, (<-keys).text, "a")
 		typing.Close()
 		_, isOpen := <-keys
 		want(t, isOpen, false)
 	})
+}
+
+func TestSteerKeySendsEditorText(t *testing.T) {
+	c := &chat{feed: newFeed(".")}
+	c.launch.options.Home, c.launch.options.Directory = t.TempDir(), t.TempDir()
+	c.editor.set("change course")
+	c.press(key{name: keySteer})
+	if c.editor.String() != "" {
+		t.Fatalf("editor still has %q", c.editor.String())
+	}
+	if len(c.feed.entries) == 0 {
+		t.Fatal("steering did not submit the editor text")
+	}
 }
 
 func TestSplitKeysAreJoinedAndLoneEscapeIsAKey(t *testing.T) {

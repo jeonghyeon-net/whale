@@ -8,20 +8,16 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func (c *chat) submit() {
+func (c *chat) submit() (sentToLead bool) {
 	if strings.HasPrefix(c.editor.String(), "/") {
 		c.acceptSuggestion()
 	}
 	text := strings.TrimSpace(c.editor.String())
 	if text == "" || c.busy == startingUp {
-		return
+		return false
 	}
 	if c.consumeSubmittedPath(text) {
-		return
-	}
-	if before, isContinued := strings.CutSuffix(c.editor.String(), `\`); isContinued {
-		c.editor.set(before + "\n")
-		return
+		return false
 	}
 	c.suggested = {}
 	c.editor.take()
@@ -33,8 +29,12 @@ func (c *chat) submit() {
 	switch {
 	case isShell:
 		c.runShell(strings.TrimSpace(command))
+		return false
 	case !c.runCommand(text, content):
 		c.send(content)
+		return true
+	default:
+		return false
 	}
 }
 

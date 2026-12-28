@@ -1,5 +1,7 @@
 package main
 
+import "strings"
+
 func (c *chat) press(pressed key) {
 	if last := len(c.pickers) - 1; last >= 0 {
 		c.pressPicker(c.pickers[last], pressed)
@@ -39,15 +41,26 @@ func (c *chat) press(pressed key) {
 		c.feed.hidesTodos = !c.feed.hidesTodos
 	case keyRedraw:
 		c.needsRedraw = true
-	case keySendNow:
-		c.sendQueuedNow()
+	case keySteer:
+		c.steerNow()
 	default:
 		c.edit(pressed)
 	}
 }
 
-func (c *chat) sendQueuedNow() {
-	if c.lead != nil && len(c.feed.waiting) > 0 && c.lead.IsRunning() {
+func (c *chat) steerNow() {
+	if c.busy == startingUp {
+		return
+	}
+	text := strings.TrimSpace(c.editor.String())
+	if text == "" {
+		if c.lead != nil && len(c.feed.waiting) > 0 && c.lead.IsRunning() {
+			c.lead.Interrupt()
+		}
+		return
+	}
+	wasRunning := c.lead != nil && c.lead.IsRunning()
+	if c.submit() && wasRunning && c.lead != nil {
 		c.lead.Interrupt()
 	}
 }

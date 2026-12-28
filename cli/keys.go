@@ -36,9 +36,7 @@ const (
 	keySearch        keyName = "search"
 	keyRedraw        keyName = "redraw"
 	keyTodos         keyName = "todos"
-	keySendNow       keyName = "send queued now"
-	keyControlX      keyName = "control x"
-	keyControlS      keyName = "control s"
+	keySteer         keyName = "send and steer"
 )
 
 type key struct {
@@ -48,10 +46,9 @@ type key struct {
 
 var controlKeys = map[byte]keyName{
 	'a' & 31: keyHome, 'b' & 31: keyLeft, 'c' & 31: keyInterrupt, 'd' & 31: keyEndOfInput, 'e' & 31: keyEnd,
-	'f' & 31: keyRight, 'h' & 31: keyBackspace, 'i' & 31: keyTab, 'j' & 31: keyNewline, 'k' & 31: keyDeleteToEnd,
+	'f' & 31: keyRight, 'h' & 31: keyBackspace, 'i' & 31: keyTab, 'k' & 31: keyDeleteToEnd,
 	'l' & 31: keyRedraw, 'o' & 31: keyExpand, 'r' & 31: keySearch, 't' & 31: keyTodos, 'v' & 31: keyPasteImage,
 	'm' & 31: keyEnter, 'n' & 31: keyDown, 'p' & 31: keyUp, 'u' & 31: keyDeleteToStart, 'w' & 31: keyDeleteWord,
-	's' & 31: keyControlS, 'x' & 31: keyControlX,
 	127: keyBackspace,
 }
 
@@ -60,8 +57,8 @@ var escapedKeys = map[string]keyName{
 	"[H": keyHome, "OH": keyHome, "[1~": keyHome, "[7~": keyHome, "[F": keyEnd, "OF": keyEnd, "[4~": keyEnd, "[8~": keyEnd,
 	"[3~": keyDelete, "[27u": keyEscape, "\x1b": keyEscape, "\r": keyNewline, "\x7f": keyDeleteWord, "b": keyWordLeft, "f": keyWordRight,
 	"[1;3D": keyWordLeft, "[1;5D": keyWordLeft, "[1;3C": keyWordRight, "[1;5C": keyWordRight, "[127;3u": keyDeleteWord, "[127;5u": keyDeleteWord,
-	"[13;2u": keyNewline, "[13;3u": keyNewline, "[13;5u": keySendNow, "[13;6u": keySendNow,
-	"[27;2;13~": keyNewline, "[27;5;13~": keySendNow, "[27;6;13~": keySendNow,
+	"[13;2u": keyNewline, "[13;3u": keyNewline, "[13;5u": keySteer,
+	"[27;2;13~": keyNewline, "[27;5;13~": keySteer,
 }
 
 var (

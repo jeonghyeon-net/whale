@@ -27,28 +27,18 @@ func readChunks(input io.Reader, chunks chan<- []byte) {
 func decodeKeys(chunks <-chan []byte, keys chan<- key) {
 	defer close(keys)
 	var waiting []byte
-	pendingControlX := false
 	for isOpen := true; isOpen; {
-		waiting = sendKeys(waiting, keys, &pendingControlX)
+		waiting = sendKeys(waiting, keys)
 		waiting, isOpen = readMore(waiting, chunks, keys)
 	}
 }
 
-func sendKeys(waiting []byte, keys chan<- key, pendingControlX *bool) (rest []byte) {
+func sendKeys(waiting []byte, keys chan<- key) (rest []byte) {
 	for pressed, size := decodeKey(waiting); size > 0; pressed, size = decodeKey(waiting) {
 		waiting = waiting[size:]
-		if *pendingControlX {
-			*pendingControlX = false
-			if pressed.name == keyControlS {
-				keys <- key{name: keySendNow}
-				continue
-			}
+		if pressed.name != "" {
+			keys <- pressed
 		}
-		if pressed.name == keyControlX {
-			*pendingControlX = true
-			continue
-		}
-		keys <- pressed
 	}
 	return waiting
 }

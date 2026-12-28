@@ -140,7 +140,9 @@ func (f *feed) finishTurn(err error) {
 	f.tools, f.problem, f.turn = nil, "", turn{}
 	switch {
 	case errors.Is(err, context.Canceled):
-		f.addReply("Interrupted · What should Whale-chan do instead?", dim)
+		if len(f.waiting) == 0 {
+			f.addReply("Interrupted · What should Whale-chan do instead?", dim)
+		}
 	case err != nil:
 		f.fail(err)
 	case worked >= noticeableTurn:
