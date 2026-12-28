@@ -1,5 +1,5 @@
-// Package llm은 모든 프로바이더가 함께 쓰는 공용 타입이다.
-package llm
+// Package protocol은 모든 프로토콜과 프로바이더가 함께 쓰는 공용 타입이다.
+package protocol
 
 import (
 	"context"
