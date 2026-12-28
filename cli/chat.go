@@ -41,6 +41,7 @@ type chat struct {
 	cancelForks []context.CancelFunc
 	forkRuns    map[string]*runningFork
 	isClosed    bool
+	notifies    []string
 }
 
 func runChat(ctx context.Context, launch launch) error {
@@ -100,7 +101,17 @@ type opener func(ctx context.Context, options agent.Options) (*agent.Agent, erro
 func (c *chat) open(open opener, firstMessage string) {
 	next, options, previous := newFeed(c.launch.options.Directory), c.launch.options, c.lead
 	options.User = c
-	options.Show = func(from agent.Name, event loop.Event) { c.update(func() { next.show(from, event) }) }
+	options.Show = func(from agent.Name, event loop.Event) {
+		c.update(func() {
+			started := next.turn.started
+			next.show(from, event)
+			if from == agent.LeadName {
+				if finished, isFinished := event.(loop.TurnFinished); isFinished && !errors.Is(finished.Err, context.Canceled) {
+					c.queueTurnNotification(started, finished.Err)
+				}
+			}
+		})
+	}
 	c.inBackground(startingUp, func(ctx context.Context) (report func(), err error) {
 		opened, err := open(context.WithoutCancel(ctx), options)
 		closeReplaced(previous, err)
@@ -198,6 +209,8 @@ func (c *chat) draw() {
 		title = terminalWindowTitle(c.lead.SessionTitle())
 		showTitle = true
 	}
+	notifies := c.notifies
+	c.notifies = nil
 	live := c.view(size.columns-1, size.rows)
 	c.mutex.Unlock()
 	if c.display.draw(finished, live, isRedraw) != nil {
@@ -206,6 +219,7 @@ func (c *chat) draw() {
 	if showTitle {
 		c.writeTerminalTitle(title)
 	}
+	c.sendNotifications(notifies)
 }
 
 func (c *chat) close() error {

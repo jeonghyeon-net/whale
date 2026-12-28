@@ -15,10 +15,11 @@ import (
 var errNoSession = errors.New("there is no earlier session in this directory")
 
 type launch struct {
-	options      agent.Options
-	isContinued  bool
-	firstMessage string
-	sessionKeep  int
+	options       agent.Options
+	isContinued   bool
+	firstMessage  string
+	sessionKeep   int
+	notifications bool
 }
 
 func readLaunch(home, directory string, arguments []string) (launch, error) {
@@ -40,7 +41,7 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 		return {}, err
 	}
 	options.Route, err = modelChoice{*model, loop.Effort(*effort)}.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
-	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " "), sessionKeep: saved.sessionKeep()}, err
+	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " "), sessionKeep: saved.sessionKeep(), notifications: saved.notificationsEnabled()}, err
 }
 
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {

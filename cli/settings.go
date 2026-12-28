@@ -19,6 +19,15 @@ type settings struct {
 	Subagents      subagentSettings      `json:"subagents"`
 	SearchServices []*web_search.Service `json:"search_services"`
 	Sessions       sessionSettings       `json:"sessions"`
+	Notifications  notificationSettings  `json:"notifications"`
+}
+
+type notificationSettings struct {
+	Disabled bool `json:"disabled"`
+}
+
+func (s settings) notificationsEnabled() bool {
+	return !s.Notifications.Disabled
 }
 
 type sessionSettings struct {
