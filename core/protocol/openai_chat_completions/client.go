@@ -1,4 +1,3 @@
-// Package openai_chat_completions는 OpenAI Chat Completions 규격이다.
 package openai_chat_completions
 
 import (

@@ -1,23 +1,31 @@
 package openai_chat_completions
 
-import "encoding/json/jsontext"
+type Message interface{ isMessage() }
 
-type Message struct {
-	Role       string     `json:"role"`             // system, user, assistant, tool
-	Content    any        `json:"content,omitzero"` // string 또는 []Part
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string     `json:"tool_call_id,omitzero"`
-
-	// Extra는 받은 그대로 돌려줘야 하는 추론 기록이다.
-	Extra map[string]jsontext.Value `json:",embed"`
+type SystemMessage struct {
+	Role    systemRole `json:"role"`
+	Content string     `json:"content"`
 }
 
-type Part struct {
-	Type     string   `json:"type"` // text, image_url
-	Text     string   `json:"text,omitzero"`
-	ImageURL ImageURL `json:"image_url,omitzero"`
+type UserMessage struct {
+	Role    userRole      `json:"role"`
+	Content []UserContent `json:"content"`
 }
 
-type ImageURL struct {
-	URL string `json:"url"`
+type AssistantMessage struct {
+	Role             assistantRole `json:"role"`
+	Content          string        `json:"content"`
+	ReasoningContent string        `json:"reasoning_content,omitzero"`
+	ToolCalls        []ToolCall    `json:"tool_calls,omitempty"`
 }
+
+type ToolMessage struct {
+	Role       toolRole `json:"role"`
+	ToolCallID string   `json:"tool_call_id"`
+	Content    string   `json:"content"`
+}
+
+func (SystemMessage) isMessage()    {}
+func (UserMessage) isMessage()      {}
+func (AssistantMessage) isMessage() {}
+func (ToolMessage) isMessage()      {}

@@ -1,0 +1,29 @@
+package openai_chat_completions
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+)
+
+type Delta struct {
+	Content          string          `json:"content"`
+	ReasoningContent string          `json:"reasoning_content"`
+	Reasoning        string          `json:"reasoning"`
+	ToolCalls        []ToolCallDelta `json:"tool_calls"`
+}
+
+func (d Delta) ReasoningText() string {
+	return cmp.Or(d.ReasoningContent, d.Reasoning)
+}
+
+type ToolCallDelta struct {
+	Index        int               `json:"index"`
+	ID           string            `json:"id"`
+	Function     FunctionCallDelta `json:"function"`
+	ExtraContent jsontext.Value    `json:"extra_content"`
+}
+
+type FunctionCallDelta struct {
+	Name              string `json:"name"`
+	ArgumentsFragment string `json:"arguments"`
+}

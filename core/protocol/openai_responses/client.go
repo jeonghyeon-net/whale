@@ -1,4 +1,3 @@
-// Package openai_responses는 OpenAI Responses 규격이다.
 package openai_responses
 
 import (
