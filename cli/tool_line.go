@@ -34,6 +34,8 @@ func describeCall(call session.ToolCall) string {
 		return named(arguments, "pattern", "path", "include")
 	case "web_search":
 		return `"` + arguments["queries"] + `"`
+	case "sessions":
+		return named(arguments, "action", "id", "query")
 	case "read":
 		return arguments["file_path"] + shownRange(arguments["offset"], arguments["limit"])
 	}

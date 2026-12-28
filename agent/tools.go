@@ -27,6 +27,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/read_mcp_resource"
 	"github.com/jeonghyeon-net/whale/agent/tool/send_message"
 	sessiontitletool "github.com/jeonghyeon-net/whale/agent/tool/session_title"
+	sessionstool "github.com/jeonghyeon-net/whale/agent/tool/sessions"
 	"github.com/jeonghyeon-net/whale/agent/tool/skill"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent_fork"
@@ -58,6 +59,12 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		wait_agent.Tool{Inbox: a},
 		todo_write.Tool{},
 		sessiontitletool.Tool{Sessions: sessionTitles{team: a.team}},
+		sessionstool.Tool{Home: a.team.options.Home, Directory: directory, MaxOutputBytes: maxBytes, Current: func() string {
+			if a.team.lead == nil || a.team.lead.session == nil {
+				return ""
+			}
+			return a.team.lead.session.Path()
+		}},
 		memorytool.Tool{Home: a.team.options.Home},
 		create_goal.Tool{Goals: goals{a}},
 		get_goal.Tool{Goals: goals{a}},
