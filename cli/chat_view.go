@@ -24,6 +24,10 @@ func (c *chat) view(columns, rows int) block {
 	if len(c.feed.entries) > 0 {
 		view.add("")
 	}
+	if preview := c.attached.previewLines(c.editor.String(), columns); len(preview) > 0 {
+		view.add("")
+		view.add(preview...)
+	}
 	if last := len(c.pickers) - 1; last >= 0 {
 		view.add(accent.paint(strings.Repeat("─", columns)))
 		view.addWithCursor(c.pickers[last].view(columns, rows/2))
@@ -65,11 +69,9 @@ func (c *chat) addInput(view *block, columns, rows int) {
 func (c *chat) placeholder() string {
 	switch {
 	case len(c.feed.waiting) > 0:
-		return "Up edits queued messages · ctrl+enter sends now"
-	case c.lead != nil && c.feed.tokens.context == 0:
-		return "Ask whale to do something · ? for shortcuts"
+		return "↑ edit queue · ctrl+enter send now · ? shortcuts"
 	}
-	return ""
+	return "Message whale · ? shortcuts"
 }
 
 func (c *chat) status(columns int) []string {

@@ -54,6 +54,9 @@ func (c *chat) sendQueuedNow() {
 
 func (c *chat) edit(pressed key) {
 	c.editor.press(pressed)
+	if pressed.name == keyText && c.takePathInput() {
+		return
+	}
 	c.suggested = c.suggest()
 }
 

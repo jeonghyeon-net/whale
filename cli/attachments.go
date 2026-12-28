@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,6 +16,8 @@ import (
 type attachments struct {
 	count   int
 	content map[string]session.Content
+	order   []string
+	preview map[string][]string
 }
 
 var placeholder = regexp.MustCompile(`\[(Image|Pasted text) #\d+[^\]]*\]`)
@@ -29,6 +29,7 @@ func (a *attachments) add(kind, detail string, content session.Content) string {
 	a.count++
 	name := fmt.Sprintf("[%s #%d%s]", kind, a.count, detail)
 	a.content[name] = content
+	a.order = append(a.order, name)
 	return name
 }
 
@@ -43,8 +44,7 @@ func (a *attachments) expand(text string) []session.Content {
 }
 
 func (c *chat) paste(text string) {
-	if path, isImage := imagePath(c.launch.options.Home, text); isImage {
-		c.attachImage(func() ([]byte, error) { return os.ReadFile(path) }, nil)
+	if c.handlePaths(text) {
 		return
 	}
 	_, rows := windowSize()
@@ -58,17 +58,11 @@ func (c *chat) paste(text string) {
 var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 func imagePath(home, text string) (path string, isImage bool) {
-	path = strings.Trim(strings.TrimSpace(text), `'"`)
-	if address, err := url.Parse(path); err == nil && address.Scheme == "file" {
-		path = address.Path
-	}
-	path = strings.ReplaceAll(path, `\ `, " ")
-	path = resolve(home, "/", path)
-	if !slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path))) || strings.Contains(path, "\n") {
+	path, info, ok := localFilePath(home, "/", text)
+	if !ok || !info.Mode().IsRegular() || !slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path))) || strings.Contains(path, "\n") {
 		return "", false
 	}
-	info, err := os.Stat(path)
-	return path, err == nil && info.Mode().IsRegular()
+	return path, true
 }
 
 func (c *chat) pasteFromClipboard() {
@@ -87,14 +81,18 @@ func (c *chat) pasteText(text string, err error) {
 }
 
 func (c *chat) attachImage(read func() ([]byte, error), otherwise func()) {
+	c.attachImageNamed("", read, otherwise)
+}
+
+func (c *chat) attachImageNamed(name string, read func() ([]byte, error), otherwise func()) {
 	if c.lead != nil && !c.lead.ReadsImages() {
 		c.feed.fail(fmt.Errorf("%s cannot read images; choose another model with /model", c.lead.Route().Path()))
 		return
 	}
-	go c.readImage(read, otherwise)
+	go c.readImage(name, read, otherwise)
 }
 
-func (c *chat) readImage(read func() ([]byte, error), otherwise func()) {
+func (c *chat) readImage(name string, read func() ([]byte, error), otherwise func()) {
 	data, err := read()
 	if err != nil && otherwise != nil {
 		otherwise()
@@ -102,13 +100,15 @@ func (c *chat) readImage(read func() ([]byte, error), otherwise func()) {
 	}
 	picture, prepareErr := read_image.Prepare(data)
 	image := session.File{MediaType: session.MediaType(picture.MediaType), Data: picture.Content}
-	c.update(func() { c.insertImage(image, errors.Join(err, prepareErr)) })
+	c.update(func() { c.insertImage(image, errors.Join(err, prepareErr), name) })
 }
 
-func (c *chat) insertImage(image session.File, err error) {
+func (c *chat) insertImage(image session.File, err error, label string) {
 	if err != nil {
 		c.feed.fail(err)
 		return
 	}
-	c.edit({name: keyText, text: c.attached.add("Image", "", {File: image}) + " "})
+	name := c.attached.add("Image", "", {File: image})
+	c.attached.previewImage(name, label, image)
+	c.edit({name: keyText, text: name + " "})
 }

@@ -16,6 +16,9 @@ func (c *chat) submit() {
 	if text == "" || c.busy == startingUp {
 		return
 	}
+	if c.consumeSubmittedPath(text) {
+		return
+	}
 	if before, isContinued := strings.CutSuffix(c.editor.String(), `\`); isContinued {
 		c.editor.set(before + "\n")
 		return

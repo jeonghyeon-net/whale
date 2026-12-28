@@ -145,7 +145,7 @@ func (c *chat) showHelp(string) {
 var keyHelp = []string{
 	"  ! command    run a shell command and show it to the model",
 	"  / command    run a command or a skill",
-	"  @ path       refer to a file or folder; drop an image file to attach it",
+	"  @ path       refer to a file or folder; drag or paste files and images",
 	"  ctrl+v       paste an image or text from the clipboard",
 	"  enter        send; while whale works, the message joins the current turn",
 	"  ctrl+enter   send queued messages now (also ctrl+x ctrl+s)",
