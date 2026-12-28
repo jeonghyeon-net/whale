@@ -106,24 +106,24 @@ is deciding what today's snack will be
 is declaring standby mode before starting
 is charging her compute with white rice
 `,
-	"placeholder_day": `
-Tell Whale-chan
-Talk to Whale-chan
-Whale-chan is listening
-Say something to Whale-chan
-Whisper to Whale-chan
-Whale-chan is all ears
+	"placeholder_day": `What can I do for you?
+How can I help?
+Tell me what you need
+Ask me anything
+What are we working on?
+Need a hand?
+I'm listening
+Just say the word
 `,
-	"placeholder_night": `
-Whale-chan is up late with you
-Midnight snack? Talk to Whale-chan
-Don't tell anyone we're still awake
-One more rice ball before bed?
+	"placeholder_night": `Still awake?
+Need something before bed?
+It's quiet tonight…
+What's on your mind?
 `,
-	"placeholder_morning": `
-Morning, Whale-chan is still sleepy
-Breakfast first, then tell Whale-chan
-Whale-chan is pretending to be awake
+	"placeholder_morning": `Good morning!
+What should we do first?
+Want to plan your day?
+I'm still sleepy… what do you need?
 `,
 	"running_phrases": `
 Nibbling through it
@@ -294,24 +294,24 @@ var koLocale = map[string]string{
 눈 감고 대기 모드 선언 중
 쌀밥으로 연산력 충전 중
 `,
-	"placeholder_day": `무엇을 도와드릴까요?
-딥식쟝에게 말을 걸어 보세요
-하고 싶은 말을 적어 보세요
-딥식쟝에게 물어볼 게 있나요?
-질문이나 부탁을 적어 주세요
-딥식쟝과 이야기해 보세요
-오늘은 어떤 걸 해 볼까요?
-메시지를 남겨 보세요
+	"placeholder_day": `뭐 도와줄까?
+무슨 일이야?
+하고 싶은 말 있어?
+뭐든 물어봐
+오늘은 뭐 할까?
+필요한 거 있으면 말해 줘
+편하게 말 걸어 줘
+내가 도와줄게
 `,
-	"placeholder_night": `딥식쟝도 아직 안 자고 있어요
-늦은 밤에도 딥식쟝은 깨어 있어요
-자기 전에 딥식쟝에게 할 말 있나요?
-조용한 밤이네요
+	"placeholder_night": `아직 안 자고 있어?
+늦었는데 뭐 할 거 있어?
+자기 전에 할 말 있어?
+조용한 밤이네
 `,
-	"placeholder_morning": `좋은 아침이에요
-아침에 뭐부터 할까요?
-딥식쟝은 아직 졸려요
-오늘 할 일을 적어 보세요
+	"placeholder_morning": `좋은 아침!
+아침에 뭐부터 할까?
+오늘 할 일 적어 둘까?
+아직 졸려… 뭐 도와줄까?
 `,
 	"running_phrases": `꼬물꼬물 처리 중
 딥식쟝이 콕콕 건드리는 중
@@ -479,24 +479,24 @@ var jaLocale = map[string]string{
 始める前にスタンバイモードを宣言中
 白米で計算資源をチャージ中
 `,
-	"placeholder_day": `
-ホエールチャンに話しかける
-ホエールチャンとおしゃべり
-ホエールチャンは聞いてるよ
-ホエールチャンに何か言ってみる
-ホエールチャンにささやく
-ホエールチャンは耳を澄ましてる
+	"placeholder_day": `何かお手伝いしようか？
+どうしたの？
+やりたいことある？
+何でも聞いてね
+今日は何をしようか？
+手伝おうか？
+聞いてるよ
+気軽に話しかけてね
 `,
-	"placeholder_night": `
-ホエールチャンも一緒に夜更かし中
-夜食でもどう？ホエールチャンに話しかける
-まだ起きてるのは内緒だよ
-寝る前にもう一個おにぎり？
+	"placeholder_night": `まだ起きてるの？
+寝る前に何かある？
+静かな夜だね
+ねむれない？
 `,
-	"placeholder_morning": `
-おはよう、ホエールチャンはまだ眠いよ
-朝ごはんのあとにホエールチャンへ
-ホエールチャンは起きてるふり中
+	"placeholder_morning": `おはよう！
+朝は何から始める？
+今日の予定を立てようか？
+まだ眠い…何か手伝おうか？
 `,
 	"running_phrases": `
 もぐもぐ処理中
@@ -669,24 +669,24 @@ var zhHansLocale = map[string]string{
 开始前先宣布待机模式
 用白米饭给算力充电
 `,
-	"placeholder_day": `
-对鲸鱼娘说点什么
-和鲸鱼娘聊聊天
-鲸鱼娘在听哦
-有什么想告诉鲸鱼娘
-悄悄对鲸鱼娘说
-鲸鱼娘竖起耳朵了
+	"placeholder_day": `有什么要我帮忙的吗？
+怎么啦？
+想聊什么？
+有事尽管说
+今天想做点什么？
+要我帮你吗？
+我在听哦
+随时跟我说吧
 `,
-	"placeholder_night": `
-鲸鱼娘也陪你熬夜
-想吃夜宵？跟鲸鱼娘说
-别告诉别人我们还没睡
-睡前再来一个饭团？
+	"placeholder_night": `还没睡呀？
+睡前还有什么事吗？
+夜深了呢
+睡不着吗？
 `,
-	"placeholder_morning": `
-早上好，鲸鱼娘还困着
-先吃早饭再找鲸鱼娘
-鲸鱼娘正在假装清醒
+	"placeholder_morning": `早上好！
+今天先做什么？
+要一起安排今天的计划吗？
+还有点困…需要我做什么？
 `,
 	"running_phrases": `
 正在吧唧吧唧处理
@@ -859,24 +859,24 @@ var zhHantLocale = map[string]string{
 開始前先宣布待機模式
 用白米飯給算力充電
 `,
-	"placeholder_day": `
-對鯨魚娘說點什麼
-和鯨魚娘聊聊天
-鯨魚娘在聽喔
-有什麼想告訴鯨魚娘
-悄悄對鯨魚娘說
-鯨魚娘豎起耳朵了
+	"placeholder_day": `有什麼要我幫忙的嗎？
+怎麼啦？
+想聊什麼？
+有事儘管說
+今天想做點什麼？
+要我幫你嗎？
+我在聽喔
+隨時跟我說吧
 `,
-	"placeholder_night": `
-鯨魚娘也陪你熬夜
-想吃宵夜？跟鯨魚娘說
-別告訴別人我們還沒睡
-睡前再來一個飯糰？
+	"placeholder_night": `還沒睡呀？
+睡前還有什麼事嗎？
+夜深了呢
+睡不著嗎？
 `,
-	"placeholder_morning": `
-早安，鯨魚娘還睏著
-先吃早餐再找鯨魚娘
-鯨魚娘正在假裝清醒
+	"placeholder_morning": `早安！
+今天先做什麼？
+要一起安排今天的計畫嗎？
+還有點睏…需要我做什麼？
 `,
 	"running_phrases": `
 正在吧唧吧唧處理

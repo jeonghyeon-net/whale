@@ -2,7 +2,7 @@ package main
 
 var localeExtras = map[string]map[string]string{
 	"en": {
-		"placeholder": "Tell Whale-chan",
+		"placeholder": "Say what you need",
 		"app_name":    "whale", "footer_ctx_fmt": "ctx %s/%s",
 		"picker_session": "Session", "picker_model": "Model", "picker_effort": "Reasoning effort",
 		"picker_search_prompts": "Search prompts", "picker_provider": "Provider", "picker_account_name": "Name for this account",
@@ -30,7 +30,7 @@ var localeExtras = map[string]map[string]string{
 		"tool_send_message": "Send Message", "tool_interrupt_agent": "Stop Agent", "tool_ask_user_question": "Ask", "tool_skill": "Skill",
 	},
 	"ko": {
-		"placeholder": "딥식쟝에게 메시지",
+		"placeholder": "뭐 도와줄까?",
 		"app_name":    "딥식쟝", "footer_ctx_fmt": "컨텍스트 %s/%s",
 		"picker_session": "세션", "picker_model": "모델", "picker_effort": "추론 강도",
 		"picker_search_prompts": "프롬프트 검색", "picker_provider": "제공자", "picker_account_name": "이 계정의 이름",
@@ -58,7 +58,7 @@ var localeExtras = map[string]map[string]string{
 		"tool_send_message": "메시지 보내기", "tool_interrupt_agent": "에이전트 중지", "tool_ask_user_question": "질문", "tool_skill": "스킬",
 	},
 	"ja": {
-		"placeholder": "ホエールチャンにメッセージ",
+		"placeholder": "何かお手伝いしようか？",
 		"app_name":    "ホエールチャン", "footer_ctx_fmt": "コンテキスト %s/%s",
 		"picker_session": "セッション", "picker_model": "モデル", "picker_effort": "推論の強さ",
 		"picker_search_prompts": "プロンプトを検索", "picker_provider": "プロバイダー", "picker_account_name": "このアカウントの名前",
@@ -86,7 +86,7 @@ var localeExtras = map[string]map[string]string{
 		"tool_send_message": "メッセージ送信", "tool_interrupt_agent": "エージェント停止", "tool_ask_user_question": "質問", "tool_skill": "スキル",
 	},
 	"zh-Hans": {
-		"placeholder": "给鲸鱼娘发消息",
+		"placeholder": "有什么要我帮忙的吗？",
 		"app_name":    "鲸鱼娘", "footer_ctx_fmt": "上下文 %s/%s",
 		"picker_session": "会话", "picker_model": "模型", "picker_effort": "推理强度",
 		"picker_search_prompts": "搜索历史输入", "picker_provider": "服务商", "picker_account_name": "这个账号的名称",
@@ -114,7 +114,7 @@ var localeExtras = map[string]map[string]string{
 		"tool_send_message": "发送消息", "tool_interrupt_agent": "停止子代理", "tool_ask_user_question": "提问", "tool_skill": "技能",
 	},
 	"zh-Hant": {
-		"placeholder": "對鯨魚娘說點什麼",
+		"placeholder": "有什麼要我幫忙的嗎？",
 		"app_name":    "鯨魚娘", "footer_ctx_fmt": "上下文 %s/%s",
 		"picker_session": "工作階段", "picker_model": "模型", "picker_effort": "推理強度",
 		"picker_search_prompts": "搜尋歷史輸入", "picker_provider": "服務商", "picker_account_name": "這個帳號的名稱",

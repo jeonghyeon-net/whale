@@ -48,20 +48,22 @@ func TestPlaceholderRotatesNaturalChoices(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &chat{feed: newFeed("."), seed: 42}
-	choices := placeholdersAt(12)
-	if len(choices) < 5 {
-		t.Fatalf("too few placeholders: %v", choices)
-	}
-	for _, text := range choices {
-		if text == "" || strings.Contains(text, "단축키") || strings.Contains(text, "야식") || strings.Contains(text, "안 잤") {
-			t.Fatalf("unexpected placeholder %q", text)
+	for _, hour := range []int{9, 14, 23} {
+		choices := placeholdersAt(hour)
+		if len(choices) < 4 {
+			t.Fatalf("hour %d too few placeholders: %v", hour, choices)
+		}
+		for _, text := range choices {
+			if text == "" || strings.Contains(text, "딥식쟝") || strings.Contains(text, "단축키") || strings.Contains(text, "야식") || strings.Contains(text, "안 잤") {
+				t.Fatalf("unexpected placeholder %q", text)
+			}
 		}
 	}
-	night := placeholdersAt(23)
-	if len(night) == 0 || !slices.Contains(night, "딥식쟝도 아직 안 자고 있어요") {
-		t.Fatalf("night placeholders = %v", night)
+	if !slices.Contains(placeholdersAt(23), "아직 안 자고 있어?") {
+		t.Fatalf("night placeholders = %v", placeholdersAt(23))
 	}
 	now := time.Unix(1_800_000_000, 0)
+	choices := placeholdersAt(12)
 	first := placeholderIndex(now, c.seed, len(choices))
 	second := placeholderIndex(now.Add(15*time.Second), c.seed, len(choices))
 	if first == second {
@@ -72,14 +74,13 @@ func TestPlaceholderRotatesNaturalChoices(t *testing.T) {
 		t.Fatalf("queued placeholder got %q", got)
 	}
 }
-
 func TestPlaceholderIsLocalizedWithoutShortcutSuffix(t *testing.T) {
 	preserveLocale(t)
 	if err := configureLocale("en", "UTC"); err != nil {
 		t.Fatal(err)
 	}
 	c := &chat{feed: newFeed(".")}
-	if got := c.placeholder(); !strings.Contains(got, "Whale-chan") || strings.Contains(got, "shortcuts") {
+	if got := c.placeholder(); got == "" || strings.Contains(got, "Whale-chan") || strings.Contains(got, "shortcuts") {
 		t.Fatalf("got %q", got)
 	}
 }
