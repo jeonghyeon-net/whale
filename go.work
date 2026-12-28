@@ -1,6 +1,7 @@
 go 1.28rc1
 
 use (
+	./cli
 	./core
 	./provider/ollama
 	./provider/opencode
