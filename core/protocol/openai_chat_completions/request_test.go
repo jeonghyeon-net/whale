@@ -6,14 +6,11 @@ import (
 )
 
 func TestRequestMatchesWireFormat(t *testing.T) {
-	request := Request{
-		Model: "m",
-		Messages: {
-			SystemMessage{Content: "s"},
-			UserMessage{Content: {TextContent{Text: "u"}, ImageContent{ImageURL: {URL: "i"}}}},
-			AssistantMessage{ToolCalls: {{ID: "a", Function: {Name: "bash", Arguments: "{}"}}}},
-			ToolMessage{ToolCallID: "a"},
-		},
+	messages := []Message{
+		SystemMessage{Content: "s"},
+		UserMessage{Content: {TextContent{Text: "u"}, ImageContent{ImageURL: {URL: "i"}}}},
+		AssistantMessage{ToolCalls: {{ID: "a", Function: {Name: "bash", Arguments: "{}"}}}},
+		ToolMessage{ToolCallID: "a"},
 	}
 	want := `{"model":"m","messages":[` +
 		`{"role":"system","content":"s"},` +
@@ -22,7 +19,7 @@ func TestRequestMatchesWireFormat(t *testing.T) {
 		`{"role":"tool","tool_call_id":"a","content":""}` +
 		`],"stream":true,"stream_options":{"include_usage":true}}`
 
-	got, err := json.Marshal(request)
+	got, err := json.Marshal(Request{Model: "m", Messages: messages})
 	if err != nil || string(got) != want {
 		t.Fatalf("%v\n got %s\nwant %s", err, got, want)
 	}
