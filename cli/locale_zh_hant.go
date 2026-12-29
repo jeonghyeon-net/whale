@@ -46,7 +46,7 @@ var traditionalChinese = locale{
 	feedInterrupted:       "已中斷 · 接下來要鯨魚娘做什麼？",
 	feedRetry:             "鯨魚娘將在 %s後重試：%v",
 	feedAnswerRestarts:    "重新開始回答囉",
-	finish:                "✻ 鯨魚娘用 %s搞定啦",
+	finish:                "鯨魚娘用 %s搞定啦",
 	finishFlavors: {
 		"白米飯入帳", "尾巴搖搖", "想吃零食了", "一次盹都沒打", "離飯糰又近了一步", "也許該誇誇她", "可以回去躺平了", "快得可疑",
 		"偷睡次數：0", "已經盡力了", "進入待機模式",

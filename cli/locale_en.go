@@ -51,7 +51,7 @@ var english = locale{
 	feedInterrupted:       "Interrupted · What should Whale-chan do instead?",
 	feedRetry:             "Whale-chan will retry in %s: %v",
 	feedAnswerRestarts:    "Starting the answer again",
-	finish:                "✻ Whale-chan finished in %s",
+	finish:                "Whale-chan finished in %s",
 	finishFlavors: {
 		"rice earned", "tail wagging", "wants a snack", "no nap yet", "one rice ball closer", "praise her, maybe", "back to lounging",
 		"suspiciously efficient", "zero naps taken", "did her best", "standby mode unlocked",

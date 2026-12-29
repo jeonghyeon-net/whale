@@ -46,7 +46,7 @@ var simplifiedChinese = locale{
 	feedInterrupted:       "已中断 · 接下来要鲸鱼娘做什么？",
 	feedRetry:             "鲸鱼娘将在 %s后重试：%v",
 	feedAnswerRestarts:    "重新开始回答啦",
-	finish:                "✻ 鲸鱼娘用 %s搞定啦",
+	finish:                "鲸鱼娘用 %s搞定啦",
 	finishFlavors: {
 		"白米饭到账", "尾巴摇摇", "想吃零食了", "一次盹都没打", "离饭团又近了一步", "也许该夸夸她", "可以回去躺平了", "快得可疑",
 		"偷睡次数：0", "已经尽力了", "进入待机模式",

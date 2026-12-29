@@ -30,7 +30,7 @@ func TestPlaceholderFollowsTheHourAndTheQueue(t *testing.T) {
 }
 
 func TestTheEndOfATurnIsAnnounced(t *testing.T) {
-	want(t, strings.HasPrefix(finishLine(12*time.Second), "✻ Whale-chan finished in 12s · "), true)
+	want(t, strings.HasPrefix(finishLine(12*time.Second), "Whale-chan finished in 12s · "), true)
 	want(t, strings.HasPrefix(endNotice(1500*time.Millisecond, nil), "Finished in 2s · "), true)
 	want(t, strings.HasPrefix(endNotice(time.Millisecond, nil), "Finished · "), true)
 }
