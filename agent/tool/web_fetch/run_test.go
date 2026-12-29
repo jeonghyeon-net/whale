@@ -40,8 +40,13 @@ func TestFetchDecodesCharsets(t *testing.T) {
 		{"text/plain", "\xeb\xac\xb8서", "문서"},
 		{"text/html", "<meta charset=windows-1252>\x93a\x94", "“a”"},
 		{"text/plain; charset=euc-kr", "really UTF-8 문서", "really UTF-8 문서"},
-		{"text/html", "<meta charset='EUC-KR'><p>\xb9\xae\xbc\xad", `encoded as "euc-kr", which web_fetch cannot decode`},
-		{"text/plain", "\xff\xfea\x00", `encoded as "utf-16"`},
+		{"text/html", "<meta charset='EUC-KR'><p>\xb9\xae\xbc\xad", "문서"},
+		{"text/html; charset=euc-kr", "<p>" + strings.Repeat("\xb9\xae\xbc\xad", 50_000), "문서문서"},
+		{"text/html; charset=EUC-KR", "<p>\x8c\x63\xb9\xe6\xb0\xa2\xc7\xcf", "똠방각하"},
+		{"text/plain; charset=Shift_JIS", "\x93\xfa\x96\x7b", "日本"},
+		{"text/plain", "\xff\xfea\x00", "\n\na"},
+		{"text/plain; charset=nonsense", "\xb9\xae", `encoded as "nonsense", which web_fetch cannot decode`},
+		{"text/plain; charset=--help", "\xb9\xae", `encoded as "--help"`},
 	} {
 		wantContains(t, mustRun(t, serve(t, page[0], page[1])), page[2])
 	}

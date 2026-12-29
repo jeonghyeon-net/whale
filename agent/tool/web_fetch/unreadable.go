@@ -17,9 +17,6 @@ func (p *page) unreadable() string {
 	if kind := http.DetectContentType(p.beginning); !strings.HasPrefix(kind, "text/") {
 		return fmt.Sprintf("[Not text: %s%s. Download it with curl to use it.]", kind, p.size())
 	}
-	if charset := p.charset(); !isDecodable(charset) && !isUTF8(p.beginning) {
-		return fmt.Sprintf("[The text is encoded as %.40q, which web_fetch cannot decode. Download it with curl and convert it with iconv.]", charset)
-	}
 	return ""
 }
 
