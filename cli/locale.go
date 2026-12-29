@@ -133,6 +133,16 @@ type locale struct {
 	stopped                   string
 	subagentThoughts          []string
 	subagentRetrying          string
+	durationHours             string
+	changedFiles              string
+	patchActions              map[string]string
+	pickerHintName            string
+	usageWindows              map[string]string
+	goalNone                  string
+	goalStatus                string
+	goalPhases                map[string]string
+	jobsNone                  string
+	listStates                map[string]string
 	waitHelpers               string
 	durationHourMin           string
 

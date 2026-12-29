@@ -25,7 +25,7 @@ func newEventReader(body io.Reader) *eventReader {
 
 func (r *eventReader) next() bool {
 	r.event = nil
-	for r.event == nil && r.err == nil && r.lines.Scan() {
+	for r.event == nil && r.err == nil && !r.finished && r.lines.Scan() {
 		r.readLine(r.lines.Bytes())
 	}
 	if r.event == nil && r.err == nil {
@@ -63,7 +63,7 @@ func (r *eventReader) readData(data []byte) {
 }
 
 func (r *eventReader) endError() *Error {
-	if r.finished && r.lines.Err() == nil {
+	if r.finished {
 		return nil
 	}
 	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))

@@ -18,7 +18,7 @@ func (f *feed) patchedLines(patch string) change {
 		reader.read(line)
 	}
 	reader.endHunk()
-	if reader.result.count(headerLine) == 1 {
+	if reader.result.count(headerLine) == 1 && len(reader.result) > 1 {
 		return slices.DeleteFunc(reader.result, func(line changedLine) bool { return line.mark == headerLine })
 	}
 	return reader.result
@@ -30,7 +30,7 @@ func (r *patchReader) read(line string) {
 	case isFile && strings.HasPrefix(header, "*** "):
 		r.endHunk()
 		r.path = strings.TrimSpace(path)
-		r.result = append(r.result, {mark: headerLine, text: strings.TrimPrefix(header, "*** ") + " " + r.path})
+		r.result = append(r.result, {mark: headerLine, text: say.patchActions[strings.TrimPrefix(header, "*** ")] + " " + r.path})
 	case strings.HasPrefix(line, "*** Move to: "):
 		r.path = strings.TrimSpace(strings.TrimPrefix(line, "*** Move to: "))
 		r.result = append(r.result, {mark: headerLine, text: "  → " + r.path})

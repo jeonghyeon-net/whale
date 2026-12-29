@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -44,15 +43,14 @@ func openProviders(home string) (map[loop.ProviderName]loop.Provider, error) {
 		opened[name], err = openProvider(home, name)
 		problems = append(problems, err)
 	}
-	maps.DeleteFunc(opened, func(name loop.ProviderName, provider loop.Provider) bool { return !isSetUp(home, name, provider) })
+	maps.DeleteFunc(opened, func(_ loop.ProviderName, provider loop.Provider) bool { return !isSetUp(provider) })
 	problems = slices.DeleteFunc(problems, func(err error) bool { return errors.Is(err, fs.ErrNotExist) })
 	return opened, errors.Join(problems...)
 }
 
-func isSetUp(home string, name loop.ProviderName, provider loop.Provider) bool {
-	_, needsLogin := provider.(browserLogin)
-	_, err := os.Stat(settingsPath(home, name))
-	return provider != nil && (err == nil || !needsLogin)
+func isSetUp(provider loop.Provider) bool {
+	signedIn, needsLogin := provider.(browserLogin)
+	return provider != nil && (!needsLogin || signedIn.HasAccounts())
 }
 
 func settingsPath(home string, name loop.ProviderName) string {

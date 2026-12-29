@@ -64,14 +64,18 @@ func (c *chat) paste(text string) {
 	if c.insertDropped(text) {
 		return
 	}
-	_, rows := windowSize()
-	if lines := strings.Count(text, "\n") + 1; lines > rows/3 {
+	columns, rows := windowSize()
+	if lines := len(wrapLines(clean(text), columns)); lines > rows/3 {
 		text = c.attached.add("Pasted text", fmt.Sprintf(" +%d lines", lines), {content: {Text: clean(text)}})
 	}
 	c.insert(text)
 }
 
 func (c *chat) pasteText(text string, err error) {
+	if errors.Is(err, errNoClipboard) {
+		c.feed.fail(errors.New(say.clipboardReadFailed))
+		return
+	}
 	if err != nil || text == "" {
 		c.feed.fail(errors.New(say.clipboardEmpty))
 		return

@@ -11,6 +11,8 @@ import (
 type history struct {
 	model  session.ModelID
 	origin origin
+
+	readsImages bool
 }
 
 type assistantText struct {
@@ -34,10 +36,10 @@ func (h *history) convert(messages []session.Message) []responses.InputItem {
 func (h *history) convertMessage(message session.Message) []responses.InputItem {
 	switch message := message.(type) {
 	case session.UserMessage:
-		return {responses.UserMessage{Content: convertContent(message.Content)}}
+		return {responses.UserMessage{Content: h.convertContent(message.Content)}}
 	case session.ToolResult:
 		id := responses.CallID(acceptedName(string(message.CallID)))
-		return {responses.FunctionCallOutput{CallID: id, Output: convertContent(message.Content)}}
+		return {responses.FunctionCallOutput{CallID: id, Output: h.convertContent(message.Content)}}
 	case session.AssistantMessage:
 		return h.convertAnswer(message)
 	}

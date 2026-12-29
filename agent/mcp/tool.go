@@ -10,9 +10,10 @@ import (
 )
 
 type Tool struct {
-	name       string
-	server     *server
-	definition toolDefinition
+	name           string
+	server         *server
+	definition     toolDefinition
+	maxOutputBytes int
 }
 
 var emptySchema = jsontext.Value(`{"type":"object","properties":{}}`)
@@ -22,17 +23,20 @@ func withProperties(schema jsontext.Value) jsontext.Value {
 	if json.Unmarshal(schema, &fields, acceptSloppyJSON) != nil || fields == nil {
 		return emptySchema
 	}
-	if _, hasProperties := fields["properties"]; hasProperties {
+	if fields["properties"].Kind() == '{' && fields["type"] != nil {
 		return schema
 	}
-	fields["type"], fields["properties"] = jsontext.Value(`"object"`), jsontext.Value(`{}`)
+	if fields["properties"].Kind() != '{' {
+		fields["properties"] = jsontext.Value(`{}`)
+	}
+	fields["type"] = jsontext.Value(`"object"`)
 	completed, _ := json.Marshal(fields, json.Deterministic(true), acceptSloppyJSON)
 	return completed
 }
 
 func newTool(server *server, definition toolDefinition) *Tool {
 	definition.InputSchema = withProperties(definition.InputSchema)
-	return &Tool{name: publicToolName(server.name, definition.Name), server: server, definition: definition}
+	return &Tool{name: publicToolName(server.name, definition.Name), server: server, definition: definition, maxOutputBytes: server.place.maxOutputBytes}
 }
 
 func (t *Tool) Name() string               { return t.name }
@@ -55,11 +59,10 @@ func (t *Tool) RunWithFiles(ctx context.Context, arguments jsontext.Value) (text
 	if ctx.Err() != nil {
 		return "", nil, ctx.Err()
 	}
-	maxBytes := t.server.place.maxOutputBytes
 	if err != nil {
-		return "", nil, errors.New(limitText(err.Error(), maxBytes))
+		return "", nil, errors.New(limitText(err.Error(), t.maxOutputBytes))
 	}
-	return limitText(result.text(t.definition.Name), maxBytes), result.images(), nil
+	return limitText(result.text(t.definition.Name), t.maxOutputBytes), result.images(), nil
 }
 
 func (t *Tool) run(ctx context.Context, arguments jsontext.Value) (callResult, error) {

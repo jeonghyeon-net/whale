@@ -7,7 +7,8 @@ type Message interface {
 }
 
 type UserMessage struct {
-	Content []Content `json:"content"`
+	Content  []Content `json:"content"`
+	IsNotice bool      `json:"is_notice,omitzero"`
 }
 
 type AssistantMessage struct {

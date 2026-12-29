@@ -44,7 +44,8 @@ func (j *Jobs) report(ended *job) {
 		notice = ended.notice(j.maxOutputBytes / noticeShare)
 	}
 	j.untold++
-	j.tasks.Go(func() { j.tell(j.listener, notice) })
+	listener := j.listener
+	j.tasks.Go(func() { j.tell(listener, notice) })
 	ended.isKnown = true
 	ended.output.park()
 }

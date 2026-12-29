@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"path/filepath"
+	"unicode/utf8"
 )
 
 func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
@@ -24,6 +25,9 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 	content, err := readContent(file)
 	if err != nil {
 		return "", err
+	}
+	if !utf8.ValidString(content) && !isASCII(*arguments.NewString) {
+		return "", errNotUTF8
 	}
 	edited, count, err := arguments.replaceIn(content)
 	if err != nil {

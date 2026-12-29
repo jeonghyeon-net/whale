@@ -44,7 +44,6 @@ var contextPhrases = []string{
 	"model token limit",
 	"token limit exceeded",
 	"too many tokens",
-	"request too large",
 	"decoded body exceeds",
 }
 
@@ -55,6 +54,8 @@ func (e *Error) classify() ErrorKind {
 		return ErrorKindAuthentication
 	case status == http.StatusPaymentRequired || e.mentions(quotaPhrases):
 		return ErrorKindQuotaExhausted
+	case e.mentions([]string{"request too large"}):
+		return ErrorKindContextTooLong
 	case status == http.StatusTooManyRequests || e.mentions(rateLimitPhrases):
 		return ErrorKindRateLimited
 	case status == http.StatusRequestEntityTooLarge || e.mentions(contextPhrases):

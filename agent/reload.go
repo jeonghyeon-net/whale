@@ -13,7 +13,7 @@ func (a *Agent) ReloadMCPServers() error {
 	if a.loop.IsRunning() || a.team.isAnyMemberBusy() {
 		return loop.ErrRunning
 	}
-	previous, loaded := a.currentModel().servers, a.team.openServers(a.currentModel().maxOutputBytes)
+	previous, loaded := a.currentModel().servers, a.team.openServers()
 	if err := a.team.replaceServers(loaded); err != nil {
 		loaded.Close()
 		return err
@@ -23,6 +23,8 @@ func (a *Agent) ReloadMCPServers() error {
 }
 
 func (t *team) replaceServers(loaded *mcp.Servers) error {
+	t.opening.Lock()
+	defer t.opening.Unlock()
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	if len(t.awakeMembers()) > 0 {
@@ -32,14 +34,12 @@ func (t *team) replaceServers(loaded *mcp.Servers) error {
 }
 
 func (t *team) install(loaded *mcp.Servers) (loop.Model, []loop.Tool, error) {
-	t.opening.Lock()
-	defer t.opening.Unlock()
 	models := t.modelsWith(loaded)
-	next := models[t.lead.currentModel().route]
+	next := t.renewed(t.lead.currentModel(), models, loaded)
 	if err := t.lead.session.Configure(next.setup); err != nil {
 		return nil, nil, err
 	}
-	t.use(loaded, models)
+	t.use(next, loaded, models)
 	return next, t.lead.tools(next), nil
 }
 
@@ -51,10 +51,17 @@ func (t *team) modelsWith(loaded *mcp.Servers) map[Route]*model {
 	return models
 }
 
-func (t *team) use(servers *mcp.Servers, models map[Route]*model) {
+func (t *team) renewed(held *model, models map[Route]*model, loaded *mcp.Servers) *model {
+	if known := models[held.route]; known != nil {
+		return known
+	}
+	return t.equip(*held, loaded)
+}
+
+func (t *team) use(next *model, servers *mcp.Servers, models map[Route]*model) {
 	t.servers, t.models = servers, models
-	t.lead.model.Store(models[t.lead.currentModel().route])
+	t.lead.model.Store(next)
 	for _, asleep := range t.members {
-		asleep.model = models[asleep.model.route]
+		asleep.model = t.renewed(asleep.model, models, servers)
 	}
 }

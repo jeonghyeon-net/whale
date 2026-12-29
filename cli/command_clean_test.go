@@ -23,9 +23,9 @@ func TestOldSessionsAreCleaned(t *testing.T) {
 	for _, directory := range []string{here, here, here, "/other", "/other"} {
 		storeSession(t, c.launch.options.Home, directory)
 	}
-	wantCleaned(t, c, "here 2", "Cleaned 1 old session across 1 directory (in this directory, keeping the newest 2).", 4)
-	wantCleaned(t, c, "", "Cleaned 3 old sessions across 2 directories (overall, keeping the newest 1).", 1)
-	wantCleaned(t, c, "", "No old sessions to clean (overall, keeping the newest 1).", 1)
+	wantCleaned(t, c, "here 2", "Deleted 1 old session from 1 directory (keeping the newest 2 in this directory).", 4)
+	wantCleaned(t, c, "", "Deleted 3 old sessions from 2 directories (keeping the newest 1 overall).", 1)
+	wantCleaned(t, c, "", "No old sessions to delete (keeping the newest 1 overall).", 1)
 	for _, argument := range []string{"0", "x", "here x", "1 2"} {
 		wantCleaned(t, c, argument, "say how many recent sessions to keep", 1)
 	}

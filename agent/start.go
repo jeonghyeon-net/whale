@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -39,7 +38,7 @@ func Start(ctx context.Context, options Options) (*Agent, error) {
 
 func Resume(ctx context.Context, path string, options Options) (*Agent, error) {
 	return start(ctx, options, func(lead *Agent) (*session.Session, error) {
-		return lead.open(path, session.UserMessage{Content: {{Text: restartNotice}}})
+		return lead.reopen(path)
 	})
 }
 
@@ -49,6 +48,7 @@ func Open(ctx context.Context, path string, options Options) (*Agent, error) {
 
 func start(ctx context.Context, options Options, open func(lead *Agent) (*session.Session, error)) (*Agent, error) {
 	created := newTeam(options)
+	created.loading.Go(func() { created.servers = created.openServers() })
 	model, err := created.openModel(ctx, options.Route)
 	if err != nil {
 		created.close()
@@ -60,24 +60,29 @@ func start(ctx context.Context, options Options, open func(lead *Agent) (*sessio
 		created.close()
 		return nil, err
 	}
-	if err := created.goal.load(opened.GoalPath()); err != nil {
-		created.close()
-		return nil, errors.Join(err, opened.Close())
-	}
+	created.goal.load(opened.GoalPath())
 	created.lead.run(opened, newSessionID(opened))
 	return created.lead, nil
 }
 
-func (a *Agent) open(path string, notices ...session.Message) (*session.Session, error) {
+func (a *Agent) reopen(path string) (*session.Session, error) {
+	opened, err := a.open(path)
+	if err != nil {
+		return nil, err
+	}
+	err = opened.Append(session.UserMessage{Content: {{Text: restartNotice}}, IsNotice: true})
+	if err != nil && !errors.Is(err, session.ErrMessageTooLarge) {
+		return nil, errors.Join(err, opened.Close())
+	}
+	return opened, nil
+}
+
+func (a *Agent) open(path string) (*session.Session, error) {
 	opened, err := session.Open(path, a.sessionOptions(a.currentModel()))
 	if err != nil {
 		return nil, err
 	}
-	err = opened.Configure(a.currentModel().setup)
-	for _, notice := range notices {
-		err = cmp.Or(err, opened.Append(notice))
-	}
-	if err != nil {
+	if err := opened.Configure(a.currentModel().setup); err != nil {
 		return nil, errors.Join(err, opened.Close())
 	}
 	return opened, nil

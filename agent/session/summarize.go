@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -16,6 +17,12 @@ const (
 
 type Summarize func(ctx context.Context, request SummaryRequest) (string, error)
 
+type modelFailure interface {
+	error
+	Retryable() bool
+	ContextTooLong() bool
+}
+
 type SummaryRequest struct {
 	Context   Context
 	MaxTokens int
@@ -23,6 +30,7 @@ type SummaryRequest struct {
 
 type summaryWork struct {
 	done    chan struct{}
+	cancel  context.CancelFunc
 	split   int
 	isMerge bool
 	text    string
@@ -38,20 +46,23 @@ func (s *Session) startSummary() (started bool) {
 		return false
 	}
 	isMerge := split == 0 || s.conversation.summaryTokens() >= s.limits.mergeSummaries()
-	s.work = &summaryWork{done: make(chan struct{}), split: split, isMerge: isMerge}
+	background, cancel := context.WithCancel(s.background)
+	s.work = &summaryWork{done: make(chan struct{}), cancel: cancel, split: split, isMerge: isMerge}
 	if s.failures >= maxSummaryFailures {
 		s.work.text = s.conversation.excerpt(split, isMerge, s.limits.summary())
+		cancel()
 		close(s.work.done)
 		return true
 	}
 	request := SummaryRequest{Context: s.contextUntil(split), MaxTokens: s.limits.summary()}
 	request.Context.Messages = append(request.Context.Messages, userText(summaryInstruction(isMerge)))
-	go s.work.run(s.background, s.options.Summarize, request, time.Duration(s.failures)*summaryRetryDelay)
+	go s.work.run(background, s.options.Summarize, request, time.Duration(s.failures)*summaryRetryDelay)
 	return true
 }
 
 func (w *summaryWork) run(ctx context.Context, summarize Summarize, request SummaryRequest, delay time.Duration) {
 	defer close(w.done)
+	defer w.cancel()
 	select {
 	case <-ctx.Done():
 		w.err = ctx.Err()
@@ -65,12 +76,26 @@ func (w *summaryWork) run(ctx context.Context, summarize Summarize, request Summ
 
 func (s *Session) waitForSummary(ctx context.Context) error {
 	if !s.startSummary() {
+		s.isOverflowed = false
 		return ErrContextFull
 	}
-	if err := s.waitUnlocked(ctx, s.work.done); err != nil {
+	work := s.work
+	if err := s.waitUnlocked(ctx, work.done); err != nil {
 		return err
 	}
-	return s.applyFinishedSummary()
+	err := cmp.Or(s.applyFinishedSummary(), hopeless(work.err))
+	if err != nil {
+		s.failures = 0
+	}
+	return err
+}
+
+func hopeless(err error) error {
+	failure, isFailure := errors.AsType[modelFailure](err)
+	if !isFailure || failure.Retryable() || failure.ContextTooLong() {
+		return nil
+	}
+	return err
 }
 
 func (s *Session) waitUnlocked(ctx context.Context, done <-chan struct{}) error {
@@ -91,7 +116,7 @@ func (s *Session) applyFinishedSummary() error {
 	work := s.work
 	s.work = nil
 	if work.err != nil {
-		s.failures++
+		s.countFailure(work.err)
 		return nil
 	}
 	written, err := s.write(record{Summary: s.newSummary(work)})
@@ -101,6 +126,14 @@ func (s *Session) applyFinishedSummary() error {
 	s.failures, s.isOverflowed = 0, false
 	s.conversation.applySummary(*written.Summary, work)
 	return nil
+}
+
+func (s *Session) countFailure(err error) {
+	if hopeless(err) == nil {
+		s.failures++
+		return
+	}
+	s.failures = min(s.failures+1, maxEarlyFailures)
 }
 
 func (w *summaryWork) isDone() bool {

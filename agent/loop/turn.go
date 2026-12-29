@@ -7,8 +7,8 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func (a *Agent) run() {
-	for ctx, found := a.nextTurn(); found; ctx, found = a.nextTurn() {
+func (a *Agent) run(ctx context.Context) {
+	for hasTurn := true; hasTurn; ctx, hasTurn = a.nextTurn() {
 		a.show(TurnStarted{})
 		answer, err := a.turn(ctx)
 		a.show(TurnFinished{Answer: answer, Err: err})
@@ -24,21 +24,30 @@ func (a *Agent) nextTurn() (ctx context.Context, found bool) {
 		close(a.idle)
 		return nil, false
 	}
-	a.isReading = true
-	ctx, a.stopTurn = context.WithCancel(context.Background())
-	return ctx, true
+	return a.startTurn(), true
+}
+
+func (a *Agent) startTurn() context.Context {
+	ctx, stop := context.WithCancel(context.Background())
+	a.isReading, a.stopTurn = true, stop
+	for index := range a.inbox {
+		a.inbox[index].startsTheRun = true
+	}
+	return ctx
 }
 
 func (a *Agent) turn(ctx context.Context) (answer string, err error) {
 	var last session.AssistantMessage
-	for hasWork := true; hasWork && err == nil; hasWork = len(last.ToolCalls) > 0 || a.claimInput() {
-		last, err = a.readInboxAndStep(ctx, len(last.ToolCalls) > 0)
+	hasUnread := !a.hasPostponed && a.options.Session.HasUnread()
+	for hasWork := true; hasWork && err == nil; hasWork = hasUnread || a.claimInput() {
+		last, err = a.readInboxAndStep(ctx, hasUnread)
+		hasUnread = len(last.ToolCalls) > 0
 	}
 	return last.Text, err
 }
 
 func (a *Agent) readInboxAndStep(ctx context.Context, hasUnread bool) (session.AssistantMessage, error) {
-	if err := a.readInbox(hasUnread); err != nil {
+	if err := a.readInbox(ctx, hasUnread); err != nil {
 		return {}, err
 	}
 	if err := a.remind(); err != nil {
@@ -52,7 +61,7 @@ func (a *Agent) remind() error {
 	if text == "" {
 		return nil
 	}
-	err := a.options.Session.Append(session.UserMessage{Content: {{Text: text}}})
+	err := a.options.Session.Append(session.UserMessage{Content: {{Text: text}}, IsNotice: true})
 	if errors.Is(err, session.ErrMessageTooLarge) {
 		return nil
 	}

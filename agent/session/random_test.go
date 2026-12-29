@@ -27,6 +27,7 @@ func TestRandomUseSurvivesReload(t *testing.T) {
 func useRandomly(t *testing.T, seed uint64) {
 	t.Parallel()
 	use := &randomUse{T: t, random: rand.New(rand.NewPCG(seed, 1)), session: mustCreate(t, testOptions(instantSummary))}
+	mustAppend(t, use.session, userText("start"))
 	use.run(400)
 }
 

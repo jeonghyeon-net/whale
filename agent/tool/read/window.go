@@ -80,6 +80,14 @@ func (w *window) dropLastLine() {
 }
 
 func (w *window) text() (string, error) {
+	text, err := w.plainText()
+	if err == nil && !utf8.Valid(w.shown) {
+		text += "\n(This file is not UTF-8, so some letters are broken here. Read it with iconv in bash, and keep its encoding when writing.)"
+	}
+	return text, err
+}
+
+func (w *window) plainText() (string, error) {
 	if w.isLineCut {
 		return fmt.Sprintf("%s\n\n(%s)", w.shown, w.cutNotice()), nil
 	}

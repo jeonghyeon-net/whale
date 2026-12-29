@@ -54,6 +54,9 @@ func (o *operation) readUpdate(line string) error {
 		o.hunks = append(o.hunks, &hunk{anchor: strings.TrimPrefix(anchor, " ")})
 		return nil
 	}
+	if len(o.hunks) == 0 && strings.TrimSpace(line) == "" {
+		return nil
+	}
 	if len(o.hunks) == 0 {
 		o.hunks = append(o.hunks, &hunk{})
 	}

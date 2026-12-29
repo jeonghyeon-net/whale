@@ -10,6 +10,8 @@ func humanDuration(duration time.Duration) string {
 	switch {
 	case seconds < 60:
 		return fmt.Sprintf(say.durationSeconds, seconds)
+	case seconds >= 60*60 && seconds/60%60 == 0:
+		return fmt.Sprintf(say.durationHours, seconds/3600)
 	case seconds >= 60*60:
 		return fmt.Sprintf(say.durationHourMin, seconds/3600, seconds/60%60)
 	case seconds%60 == 0:

@@ -14,7 +14,7 @@ func (Tool) Description() string        { return description }
 func (Tool) Parameters() jsontext.Value { return jsontext.Value(parameters) }
 func (Tool) Parallel() bool             { return true }
 
-const description = "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns the most recently modified paths first; a result that is too long is cut and says so."
+const description = "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files but not symbolic links. Returns the most recently modified paths first; a result that is too long is cut and says so."
 
 const parameters = `{
 	"type": "object",

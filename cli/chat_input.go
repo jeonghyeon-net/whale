@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/jeonghyeon-net/whale/agent"
 )
 
 func (c *chat) press(pressed key) {
@@ -29,7 +31,7 @@ func (c *chat) press(pressed key) {
 	case keyTab:
 		c.acceptSuggestion()
 	case keyEnter:
-		c.submit()
+		c.submit((*agent.Agent).Send)
 	case keyUp, keyDown:
 		c.move(pressed)
 	case keyText:
@@ -57,10 +59,11 @@ func (c *chat) steerNow() {
 	if c.isStarting() {
 		return
 	}
-	wasRunning := c.lead != nil && c.lead.IsRunning()
-	hasInput := strings.TrimSpace(c.editor.String()) != ""
-	isSteering := hasInput && c.submit() || !hasInput && len(c.feed.waiting) > 0
-	if wasRunning && isSteering {
+	if strings.TrimSpace(c.editor.String()) != "" {
+		c.submit((*agent.Agent).Steer)
+		return
+	}
+	if len(c.feed.waiting) > 0 {
 		c.lead.Interrupt()
 	}
 }
@@ -101,6 +104,9 @@ func (c *chat) interrupt(isSecond bool) {
 	switch {
 	case c.isStarting() && !isSecond:
 		c.stopWork()
+	case c.lead == nil && isSecond:
+		c.stopWork()
+		c.quit()
 	case c.editor.String() != "":
 		c.editor.set("")
 		c.pressed = ""

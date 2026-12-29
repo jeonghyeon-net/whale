@@ -62,9 +62,23 @@ func (s *Session) ChangeModel(options Options, setup Setup) error {
 	}
 	s.mutex.Lock()
 	s.options, s.limits = options, limits
+	s.forgetLastModel()
 	s.conversation.forgetReport()
 	s.mutex.Unlock()
 	return s.Configure(setup)
+}
+
+func (s *Session) forgetLastModel() {
+	if s.work != nil {
+		s.work.cancel()
+	}
+	s.work, s.failures, s.isOverflowed = nil, 0, false
+}
+
+func (s *Session) HasUnread() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.conversation.unreadUserTokens() > 0
 }
 
 func (s *Session) Messages() []Message {
@@ -88,7 +102,16 @@ func (s *Session) Close() error {
 	if s.work != nil {
 		<-s.work.done
 	}
-	return s.log.close()
+	return errors.Join(s.removeIfUnused(), s.log.close())
+}
+
+func (s *Session) removeIfUnused() error {
+	files, err := os.ReadDir(s.folder)
+	isUsed := len(s.conversation.entries)+len(s.conversation.summaries) > 0
+	if isUsed || len(files) != 1 {
+		return err
+	}
+	return errors.Join(s.log.waitUntilSaved(), os.Remove(s.Path()), os.Remove(s.folder))
 }
 
 func create(folder string, name fileName, options Options, records ...record) (*Session, error) {

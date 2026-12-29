@@ -33,6 +33,9 @@ func (p *page) writeTo(output *output) (notice string) {
 		return problem
 	}
 	hasText := p.writeContent(output)
+	if output.err != nil {
+		return ""
+	}
 	if p.body.err != nil {
 		return fmt.Sprintf("\n\n(The answer is incomplete: %s.)", p.body.err)
 	}

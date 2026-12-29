@@ -152,3 +152,14 @@ func TestCreateDoesNotReplaceExistingFile(t *testing.T) {
 	wantFile(t, path, "old")
 	wantOnlyFile(t, directory)
 }
+
+func TestWriteFollowsALinkFromItsRealFolder(t *testing.T) {
+	directory := t.TempDir()
+	err := errors.Join(os.MkdirAll(filepath.Join(directory, "real/deep"), 0o700),
+		os.Symlink("real/deep", filepath.Join(directory, "folder")), os.Symlink("../new", filepath.Join(directory, "real/deep/link")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, directory, `{"file_path": "folder/link", "content": "hello"}`)
+	wantFile(t, filepath.Join(directory, "real/new"), "hello")
+}

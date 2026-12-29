@@ -5,14 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"strings"
 )
 
 func (t Tool) search(ctx context.Context, options ...string) (string, error) {
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
 	command := exec.CommandContext(ctx, ripgrep(), options...)
 	command.Dir = t.Directory
 	complaint := beginning{size: t.MaxOutputBytes}
@@ -24,13 +21,11 @@ func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 	if err := command.Start(); err != nil {
 		return "", err
 	}
-	found, _ := io.ReadAll(io.LimitReader(output, int64(t.MaxOutputBytes)+1))
-	if len(found) > t.MaxOutputBytes {
-		stop()
-		command.Wait()
+	found := t.newestFirst(output)
+	err = errors.Join(command.Wait(), ctx.Err())
+	if len(found) > t.MaxOutputBytes && ctx.Err() == nil {
 		return cut(found[:t.MaxOutputBytes]), nil
 	}
-	err = errors.Join(command.Wait(), ctx.Err())
 	return describe(found, string(complaint.text), err)
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jeonghyeon-net/whale/agent/tool/ask_user_question"
@@ -66,5 +67,13 @@ func TestPickerHintsAreLocalized(t *testing.T) {
 	p := choosing("세션", []string{"a"}, func(string) {})
 	if got := p.hint(); got != "입력해서 검색 · enter 선택 · esc 취소" {
 		t.Fatalf("hint = %q", got)
+	}
+}
+
+func TestChoicesFitNarrowTerminals(t *testing.T) {
+	option := ask_user_question.Option{Label: strings.Repeat("긴 이름 ", 20), Description: strings.Repeat("긴 설명 ", 20)}
+	asked := askingFor({ID: "q", Text: "which?", Options: {option, option}, MultiSelect: true})
+	for _, columns := range []int{20, 40, 80} {
+		wantFits(t, columns, asked.view(columns, 30).lines...)
 	}
 }

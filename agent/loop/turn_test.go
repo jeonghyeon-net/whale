@@ -159,3 +159,24 @@ func TestMessageTooLargeIsReportedAndDropped(t *testing.T) {
 		t.Fatalf("got %+v", turns)
 	}
 }
+
+func TestInterruptRightAfterSendStopsTheTurn(t *testing.T) {
+	waits := func(ctx context.Context, _ Request) (Reply, error) {
+		<-ctx.Done()
+		return {}, ctx.Err()
+	}
+	for range 200 {
+		agent, recorded := startAgent(t, &scriptedModel{answers: []answer{waits}})
+		agent.Send({Text: "go"})
+		agent.Interrupt()
+		agent.Wait(t.Context())
+		wantOneCanceledTurn(t, eventsOf[TurnFinished](recorded))
+	}
+}
+
+func wantOneCanceledTurn(t *testing.T, turns []TurnFinished) {
+	t.Helper()
+	if len(turns) != 1 || !errors.Is(turns[0].Err, context.Canceled) {
+		t.Fatalf("got %+v", turns)
+	}
+}

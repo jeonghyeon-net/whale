@@ -14,7 +14,7 @@ func (Tool) Description() string        { return description }
 func (Tool) Parameters() jsontext.Value { return jsontext.Value(parameters) }
 func (Tool) Parallel() bool             { return true }
 
-const description = "Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. A result that is too long is cut and says so."
+const description = "Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Hidden and gitignored files are searched only when path names the file. A result that is too long is cut and says so."
 
 const parameters = `{
 	"type": "object",

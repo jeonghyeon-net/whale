@@ -15,6 +15,8 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
+var errInterrupted = errors.New("interrupted")
+
 type pipe struct {
 	isMidLine bool
 	failure   error
@@ -43,7 +45,10 @@ func runPipe(ctx context.Context, launch launch) error {
 	for lead.IsAnyoneBusy() && ctx.Err() == nil {
 		time.Sleep(frameInterval)
 	}
-	return errors.Join(lead.Close(), output.failure)
+	if err := lead.Close(); ctx.Err() != nil {
+		return errors.Join(errInterrupted, err)
+	}
+	return output.failure
 }
 
 func (l launch) pipedMessage() (string, error) {
@@ -75,6 +80,7 @@ func (p *pipe) show(from agent.Name, event loop.Event) {
 	case loop.Retrying:
 		fmt.Fprintf(os.Stderr, "%s: retrying in %s: %v\n", from, event.After.Round(time.Second), event.Cause)
 	case loop.Shown:
+		p.restart(from, event.Restarted)
 		p.write(from, event.Text)
 	case loop.TurnFinished:
 		p.finish(from, event.Err)
@@ -85,6 +91,13 @@ func (p *pipe) finish(from agent.Name, err error) {
 	if from == agent.LeadName {
 		p.endLine()
 		p.failure = err
+	}
+}
+
+func (p *pipe) restart(from agent.Name, isRestarted bool) {
+	if from == agent.LeadName && isRestarted && p.isMidLine {
+		p.endLine()
+		fmt.Fprintln(os.Stderr, "whale: the answer was cut off; it starts again")
 	}
 }
 

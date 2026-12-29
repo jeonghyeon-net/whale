@@ -55,6 +55,12 @@ func pastedLines() <-chan string {
 
 func sendLines(lines *bufio.Scanner, pasted chan<- string) {
 	for lines.Scan() {
-		pasted <- lines.Text()
+		sendLine(strings.TrimSpace(lines.Text()), pasted)
+	}
+}
+
+func sendLine(line string, pasted chan<- string) {
+	if line != "" {
+		pasted <- line
 	}
 }

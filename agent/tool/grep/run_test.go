@@ -22,7 +22,7 @@ func TestMatchesCarryTheirLineNumbers(t *testing.T) {
 	cases := map[string]string{
 		`{"pattern":"^b"}`:                    "./a.go\n2:bee",
 		`{"pattern":"bee","path":"a.go"}`:     "2:bee",
-		`{"pattern":"bee","include":"*.txt"}`: "No matches found",
+		`{"pattern":"bee","include":"*.txt"}`: "No matches found (hidden and gitignored files are skipped unless path names the file)",
 		`{"pattern":"-x"}`:                    "./a.go\n3:-x",
 	}
 	for arguments, want := range cases {

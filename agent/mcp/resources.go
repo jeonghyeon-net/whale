@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -45,9 +46,9 @@ func (s *Servers) listPage(ctx context.Context, name serverName, list method, pa
 	}
 	found, err := server.ask[resourcePage](ctx, question)
 	if err != nil {
-		return "", err
+		return "", errors.New(limitText(err.Error(), s.maxOutputBytes))
 	}
-	return limitText(string(encode(found)), server.place.maxOutputBytes), nil
+	return limitText(string(encode(found)), s.maxOutputBytes), nil
 }
 
 func (s *Servers) ReadResource(ctx context.Context, name, uri string) (string, error) {
@@ -57,9 +58,9 @@ func (s *Servers) ReadResource(ctx context.Context, name, uri string) (string, e
 	}
 	found, err := server.ask[resourceContents](ctx, {Method: methodReadResource, Params: {URI: uri}})
 	if err != nil {
-		return "", err
+		return "", errors.New(limitText(err.Error(), s.maxOutputBytes))
 	}
-	return limitText(found.text(), server.place.maxOutputBytes), nil
+	return limitText(found.text(), s.maxOutputBytes), nil
 }
 
 func (s *Servers) findWithResources(name serverName) (*server, error) {

@@ -122,3 +122,11 @@ func TestEditNoticesOutsideChange(t *testing.T) {
 	wantFile(t, path, "changed outside")
 	wantOnlyFile(t, filepath.Dir(path))
 }
+
+func TestEditDoesNotMixEncodings(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "\xb9\xae one")
+	wantContains(t, mustFail(t, directory, `{"file_path": "file", "old_string": "one", "new_string": "하나"}`), "UTF-8")
+	mustRun(t, directory, `{"file_path": "file", "old_string": "one", "new_string": "two"}`)
+	wantFile(t, path, "\xb9\xae two")
+}

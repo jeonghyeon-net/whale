@@ -30,6 +30,9 @@ func linkTarget(path string) string {
 	if err != nil {
 		return path
 	}
+	if folder, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
+		path = filepath.Join(folder, filepath.Base(path))
+	}
 	if filepath.IsAbs(link) {
 		return linkTarget(link)
 	}

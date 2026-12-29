@@ -48,6 +48,7 @@ type position struct {
 var acceptBrokenText = json.JoinOptions(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
 
 func (r record) encode() ([]byte, error) {
+	r.Time = time.Now()
 	line, err := json.Marshal(r, acceptBrokenText)
 	return append(line, '\n'), err
 }

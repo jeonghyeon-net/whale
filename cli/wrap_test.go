@@ -24,7 +24,7 @@ func TestStylesSurviveCuttingAndWrapping(t *testing.T) {
 
 func TestEmojiStayWhole(t *testing.T) {
 	family := "👨‍👩‍👧‍👦"
-	for text, width := range map[string]int{"👍🏽": 2, family: 2, "1️⃣": 2, "🇰🇷": 2, "🇰🇷🇯🇵": 4, "a": 1, "é": 1, "한": 2} {
+	for text, width := range map[string]int{"👍🏽": 2, family: 2, "1️⃣": 2, "🇰🇷": 2, "🇰🇷🇯🇵": 4, "a": 1, "é": 1, "🫩": 2, "🟰": 2, "☰": 2, "한": 2} {
 		want(t, textWidth(text), width)
 	}
 	wantLines(t, wrap("👍🏽👍🏽", 2), "👍🏽", "👍🏽")

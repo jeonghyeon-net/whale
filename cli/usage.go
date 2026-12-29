@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -42,7 +43,7 @@ func describeUsage(usage loop.AccountUsage) string {
 }
 
 func describeWindow(window loop.UsageWindow) string {
-	text := fmt.Sprintf(say.usageUsed, window.Name, window.UsedPercent)
+	text := fmt.Sprintf(say.usageUsed, cmp.Or(say.usageWindows[window.Name], window.Name), window.UsedPercent)
 	if window.RemainingUSD > 0 {
 		text += " " + fmt.Sprintf(say.usageLeft, window.RemainingUSD)
 	}

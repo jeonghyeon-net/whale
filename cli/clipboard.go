@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -20,12 +21,21 @@ func readClipboardImage() ([]byte, error) {
 }
 
 func firstOutput(commands [][]string) (output []byte, err error) {
-	err = errors.New(say.clipboardReadFailed)
+	var problems []error
+	err = exec.ErrNotFound
 	for at := 0; err != nil && at < len(commands); at++ {
 		output, err = exec.Command(commands[at][0], commands[at][1:]...).Output()
+		problems = append(problems, err)
+	}
+	if !slices.ContainsFunc(problems, isNotMissing) {
+		return nil, errNoClipboard
 	}
 	return output, err
 }
+
+var errNoClipboard = errors.New("no clipboard program")
+
+func isNotMissing(err error) bool { return !errors.Is(err, exec.ErrNotFound) }
 
 func readMacImage() ([]byte, error) {
 	output, err := exec.Command("osascript", "-e", "get the clipboard as «class PNGf»").Output()

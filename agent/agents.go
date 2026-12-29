@@ -35,7 +35,7 @@ func (t *team) deliver(name Name, text string) error {
 	if err := t.wake(member); err != nil {
 		return err
 	}
-	member.awake.loop.Notify(text)
+	member.awake.loop.Send({Text: text})
 	return nil
 }
 

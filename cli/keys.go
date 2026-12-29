@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"regexp"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -119,6 +121,9 @@ func escapedKey(sequence string) keyName {
 	modifiers := (pressed - 1) &^ lockKeys
 	if parts[3] == "u" && modifiers == 4 && code >= 'a' && code <= 'z' {
 		return controlKeys[byte(code)&31]
+	}
+	if parts[3] == "u" && modifiers == 2 && code < 127 {
+		return cmp.Or(escapedKeys["["+sequence[1:strings.Index(sequence, ";")]+";3u"], escapedKeys[string(rune(code))])
 	}
 	if modifiers > 0 {
 		return escapedKeys["["+parts[1]+";"+strconv.Itoa(modifiers+1)+parts[3]]

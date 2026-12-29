@@ -14,21 +14,24 @@ import (
 )
 
 type modelDetails struct {
-	Capabilities []capability              `json:"capabilities"`
-	ModelInfo    map[string]jsontext.Value `json:"model_info"`
-	Thinking     struct {
+	Capabilities []capability `json:"capabilities"`
+	Details      struct {
+		Format string `json:"format"`
+	} `json:"details"`
+	ModelInfo map[string]jsontext.Value `json:"model_info"`
+	Thinking  struct {
 		Values []jsontext.Value `json:"values"`
 	} `json:"thinking"`
 }
 
 type capability string
 
-func (p *Provider) modelDetails(ctx context.Context, id session.ModelID) (modelDetails, error) {
+func (p *Provider) modelDetails(ctx context.Context, id session.ModelID) ([]answered[modelDetails], error) {
 	body, err := json.Marshal(map[string]session.ModelID{"model": id})
 	if err != nil {
-		return {}, err
+		return nil, err
 	}
-	return p.askAnyAccount[modelDetails](ctx, {method: http.MethodPost, path: "/api/show", body: body})
+	return p.askAll[modelDetails](ctx, {method: http.MethodPost, path: "/api/show", body: body})
 }
 
 func (d modelDetails) contextTokens() int {

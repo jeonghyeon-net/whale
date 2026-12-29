@@ -9,10 +9,10 @@ import (
 
 const pdf session.MediaType = "application/pdf"
 
-func convertContent(parts []session.Content) []responses.InputContent {
+func (h *history) convertContent(parts []session.Content) []responses.InputContent {
 	var converted []responses.InputContent
 	for _, part := range parts {
-		converted = append(converted, convertPart(part)...)
+		converted = append(converted, h.convertPart(part)...)
 	}
 	if len(converted) == 0 {
 		return {responses.TextContent{Text: "(empty)"}}
@@ -20,18 +20,18 @@ func convertContent(parts []session.Content) []responses.InputContent {
 	return converted
 }
 
-func convertPart(part session.Content) []responses.InputContent {
+func (h *history) convertPart(part session.Content) []responses.InputContent {
 	var converted []responses.InputContent
 	if part.Text != "" {
 		converted = append(converted, responses.TextContent{Text: part.Text})
 	}
 	if part.File.MediaType != "" {
-		converted = append(converted, convertFile(part.File))
+		converted = append(converted, h.convertFile(part.File))
 	}
 	return converted
 }
 
-func convertFile(file session.File) responses.InputContent {
+func (h *history) convertFile(file session.File) responses.InputContent {
 	image := responses.Image{Format: responses.ImageFormat(file.MediaType), Data: file.Data}
 	switch {
 	case len(file.Data) == 0:
@@ -39,7 +39,7 @@ func convertFile(file session.File) responses.InputContent {
 	case file.MediaType == pdf:
 		data := responses.File{MediaType: responses.MediaType(pdf), Data: file.Data}
 		return responses.FileContent{Filename: "document.pdf", FileData: data}
-	case isSupported(image.Format):
+	case h.readsImages && isSupported(image.Format):
 		return responses.ImageContent{ImageURL: image}
 	}
 	return responses.TextContent{Text: fmt.Sprintf("(a %s file that this model cannot read)", file.MediaType)}

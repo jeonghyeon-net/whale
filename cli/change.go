@@ -60,7 +60,7 @@ func editedLines(old, new []string) change {
 func marked(mark mark, lines []string) change {
 	var changed change
 	for _, line := range lines {
-		changed = append(changed, {mark: mark, text: line})
+		changed = append(changed, {mark: mark, text: strings.Clone(line)})
 	}
 	return changed
 }
@@ -75,6 +75,8 @@ func splitLines(text string) []string {
 func (c change) summary() string {
 	added, removed := c.count(addedLine), c.count(removedLine)
 	switch {
+	case added+removed == 0:
+		return fmt.Sprintf(say.changedFiles, say.files.of(max(1, c.count(headerLine))))
 	case removed == 0:
 		return fmt.Sprintf(say.changeAdded, say.lines.of(added))
 	case added == 0:

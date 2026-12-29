@@ -54,21 +54,21 @@ func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
 	opened := model{
 		Model: found, route: route,
 		contextTokens: contextTokens, outputTokens: outputTokens,
-		maxOutputBytes: contextTokens * bytesPerToken / shareOfToolText,
+		maxOutputBytes: outputBytes(contextTokens),
 	}
 	opened.skills = skill.New(t.options.Home, t.options.Directory, opened.maxOutputBytes)
-	if t.servers == nil {
-		t.servers = t.openServers(opened.maxOutputBytes)
-	}
+	t.loading.Wait()
 	t.models[route] = t.equip(opened, t.servers)
 	return t.models[route], nil
 }
 
 func (t *team) equip(bare model, servers *mcp.Servers) *model {
-	bare.servers = servers
+	bare.servers = servers.LimitedTo(bare.maxOutputBytes)
 	bare.setup = {System: t.systemPrompt(&bare), Tools: loop.Definitions(t.newAgent("", &bare).tools(&bare))}
 	return &bare
 }
+
+func outputBytes(contextTokens int) int { return contextTokens * bytesPerToken / shareOfToolText }
 
 func (o Options) budgets(found loop.Model) (contextTokens, outputTokens int) {
 	contextTokens = atMost(cmp.Or(o.ContextTokens, DefaultContextTokens), found.ContextTokens())

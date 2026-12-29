@@ -15,11 +15,12 @@ func (f *feed) view(columns int) []string {
 	for _, tool := range slices.DeleteFunc(slices.Clone(f.tools), runningTool.isQuestion) {
 		lines = append(lines, blankAfter(lines)...)
 		lines = append(lines, toolHeader(blinking(), toolTitle(tool.call.Name), f.describe(tool.call), columns, false)...)
-		lines = append(lines, replyLines([]string{dim.paint(runningToolText(time.Since(tool.started)) + elapsed(tool.started))})...)
+		progress := runningToolText(time.Since(tool.started)) + elapsed(tool.started)
+		lines = append(lines, replyLines([]string{dim.paint(cut(progress, columns-replyWidth))})...)
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.subagents)) {
-		status := shorten(f.subagents[name], columns-textWidth(string(name))-4)
-		lines = append(lines, blinking().paint("●")+" "+bold.paint(string(name))+" "+dim.paint(status))
+		line := blinking().paint("●") + " " + bold.paint(string(name)) + " " + dim.paint(shorten(f.subagents[name], columns))
+		lines = append(lines, cut(line, columns))
 	}
 	return lines
 }

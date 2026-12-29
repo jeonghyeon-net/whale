@@ -95,10 +95,11 @@ func TestEarlierMessagesAreShownAgain(t *testing.T) {
 	shown.replay([]session.Message{
 		session.UserMessage{Content: {{Text: "fix it"}}},
 		session.UserMessage{Content: {{Text: "<system-reminder>\nThe time is now 1.\n</system-reminder>"}}},
+		session.UserMessage{Content: {{Text: "some notice"}}, IsNotice: true},
 		session.AssistantMessage{Text: "sure", ToolCalls: {{ID: "1", Name: "read", Arguments: `{"file_path":"a"}`}}},
 		session.ToolResult{CallID: "1", Content: {{Text: "1: x\n2: y"}}},
 	})
-	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\nsure\n\nRead(a)\n  Read 2 lines (ctrl+o to expand)")
+	want(t, visible(shown.takeNew(60, false)), "❯ fix it\n\nsome notice\n\nsure\n\nRead(a)\n  Read 2 lines (ctrl+o to expand)")
 }
 
 func TestOnlyTheEndOfALongThoughtIsKept(t *testing.T) {

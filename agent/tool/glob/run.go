@@ -28,14 +28,14 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 		return "", err
 	}
 	t.Directory = directory
-	options := []string{"--no-config", "--color=never", "--files", "--hidden", "--no-ignore", "--sortr=modified",
+	options := []string{"--no-config", "--color=never", "--files", "--hidden", "--no-ignore",
 		"--glob=" + pattern, "--glob=!.git"}
 	if arguments.Path != "" {
 		options = append(options, "--", t.Directory)
 	}
 	found, err := t.search(ctx, options...)
 	if found == "" && err == nil {
-		return "No files found" + hintFor(pattern), nil
+		return "No files found (symbolic links are not listed)" + hintFor(pattern), nil
 	}
 	return found, err
 }

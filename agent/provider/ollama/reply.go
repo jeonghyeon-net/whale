@@ -15,7 +15,7 @@ type turn struct {
 
 func (m *Model) Reply(ctx context.Context, request loop.Request) (loop.Reply, error) {
 	turn := turn{model: m, request: m.convertRequest(request), draft: &draft{model: m.choice.ID, show: request.Show}}
-	return turn.tryAccounts(ctx, m.provider.rotation.order(), nil)
+	return turn.tryAccounts(ctx, m.order(), nil)
 }
 
 func (t turn) tryAccounts(ctx context.Context, accounts []int, failures accountsError) (loop.Reply, error) {

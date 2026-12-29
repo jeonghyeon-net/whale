@@ -10,21 +10,33 @@ import (
 )
 
 type Servers struct {
-	servers       []*server
-	tools         []*Tool
-	instructions  []string
-	withResources []serverName
-	problems      []error
+	servers        []*server
+	tools          []*Tool
+	instructions   []string
+	withResources  []serverName
+	problems       []error
+	maxOutputBytes int
 }
 
 func Open(ctx context.Context, directory string, maxOutputBytes int, paths ...string) *Servers {
-	opened := &Servers{}
+	opened := &Servers{maxOutputBytes: maxOutputBytes}
 	settings := opened.readSettings(paths)
 	for _, name := range slices.Sorted(maps.Keys(settings)) {
 		opened.add(ctx, name, settings[name], {directory: directory, maxOutputBytes: maxOutputBytes})
 	}
 	opened.start(ctx)
 	return opened
+}
+
+func (s *Servers) LimitedTo(maxOutputBytes int) *Servers {
+	limited := *s
+	limited.maxOutputBytes, limited.tools = maxOutputBytes, nil
+	for _, one := range s.tools {
+		tool := *one
+		tool.maxOutputBytes = maxOutputBytes
+		limited.tools = append(limited.tools, &tool)
+	}
+	return &limited
 }
 
 func (s *Servers) Tools() []*Tool    { return s.tools }

@@ -47,6 +47,9 @@ func (c *chat) reloadChangedServers() {
 
 func (c *chat) reloadServers(lead *agent.Agent, stamp string) {
 	err := lead.ReloadMCPServers()
+	if err != nil && !errors.Is(err, loop.ErrRunning) {
+		err = lead.ReloadMCPServers()
+	}
 	c.update(func() { c.finishReload(lead, stamp, err) })
 }
 

@@ -51,6 +51,14 @@ func (l *log) prepare() error {
 		return err
 	}
 	l.savedSize = l.size
+	return l.cutBrokenEnd()
+}
+
+func (l *log) cutBrokenEnd() error {
+	info, err := l.file.Stat()
+	if err != nil || info.Size() == l.size {
+		return err
+	}
 	return l.file.Truncate(l.size)
 }
 

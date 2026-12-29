@@ -93,7 +93,7 @@ func (p *Provider) offers(ctx context.Context, accounts []*account) []offer {
 
 func (p *Provider) ask(ctx context.Context, account *account) offer {
 	answer := offer{account: account}
-	answer.failure = account.use(ctx, func(settings accountSettings) *responses.Error {
+	answer.failure, _ = account.use(ctx, func(settings accountSettings) *responses.Error {
 		list, failure := p.listModels(ctx, settings)
 		answer.models = list.offered()
 		answer.isPlan = settings.ChatGPT != nil

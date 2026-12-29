@@ -11,7 +11,7 @@ func (c *conversation) userMessages(work *summaryWork, maxTokens int) []string {
 		texts = c.summarizedUserMessages()
 	}
 	for _, message := range messagesOf[UserMessage](c.entries[:work.split]) {
-		texts = append(texts, message.text())
+		texts = append(texts, message.writtenByUser()...)
 	}
 	return keepFirstAndNewest(texts, maxTokens)
 }
@@ -22,6 +22,13 @@ func (c *conversation) summarizedUserMessages() []string {
 		texts = append(texts, one.summary.UserMessages...)
 	}
 	return texts
+}
+
+func (m UserMessage) writtenByUser() []string {
+	if m.IsNotice {
+		return nil
+	}
+	return {m.text()}
 }
 
 func (m UserMessage) text() string {

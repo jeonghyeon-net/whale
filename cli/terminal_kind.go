@@ -20,6 +20,8 @@ const (
 func currentTerminal() terminalKind {
 	program, term := strings.ToLower(os.Getenv("TERM_PROGRAM")), strings.ToLower(os.Getenv("TERM"))
 	switch {
+	case os.Getenv("TMUX") != "" || os.Getenv("STY") != "":
+		return otherTerminal
 	case program == "apple_terminal":
 		return appleTerminal
 	case program == "ghostty" || strings.Contains(term, "ghostty") || os.Getenv("GHOSTTY_RESOURCES_DIR") != "":

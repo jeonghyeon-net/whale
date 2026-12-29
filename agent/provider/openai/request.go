@@ -28,7 +28,7 @@ func (a attempt) convertRequest() (responses.Request, error) {
 
 func (a attempt) history() *history {
 	if a.startsFresh {
-		return {}
+		return {readsImages: a.model.readsImages}
 	}
-	return {model: a.model.choice.ID, origin: a.settings.origin()}
+	return {model: a.model.choice.ID, origin: a.settings.origin(), readsImages: a.model.readsImages}
 }

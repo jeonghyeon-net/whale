@@ -38,7 +38,7 @@ func newOutcome(state *os.ProcessState, err error, wasStopped, hasLeftProcess bo
 		return {status: completed, detail: fmt.Sprintf("exit code: %d", exit.ExitStatus()), marker: fmt.Sprintf("\n[exit code: %d]", exit.ExitStatus())}
 	}
 	if hasLeftProcess {
-		return {status: completed, detail: leftProcess}
+		return {status: completed, detail: leftProcess, marker: "\n[" + leftProcess + "]"}
 	}
 	return {status: completed, detail: "exit code: 0"}
 }

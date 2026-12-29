@@ -38,7 +38,7 @@ func (c *chat) completeLogin(ctx context.Context, asked login) (login, error) {
 		return asked, err
 	}
 	if asked.account == "" {
-		answer, problem := c.wait(ctx, &picker{title: say.pickerAccountName, choices: {{label: "main"}}, takesText: true})
+		answer, problem := c.wait(ctx, &picker{title: say.pickerAccountName, choices: {{label: "main"}}, takesText: true, isNaming: true})
 		asked.account, err = loop.AccountName(cmp.Or(answer.text, "main")), problem
 	}
 	return asked, err

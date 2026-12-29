@@ -1,8 +1,9 @@
 package session
 
 import (
+	"bytes"
+	"encoding/json/v2"
 	"errors"
-	"reflect"
 	"slices"
 )
 
@@ -25,11 +26,17 @@ func (s *Session) Append(message Message) error {
 func (s *Session) Configure(setup Setup) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	if reflect.DeepEqual(s.conversation.setup, setup) {
+	if s.conversation.setup.isSame(setup) {
 		return nil
 	}
 	_, err := s.write(record{Setup: &setup})
 	return err
+}
+
+func (s Setup) isSame(other Setup) bool {
+	mine, myError := json.Marshal(s, acceptBrokenText)
+	theirs, theirError := json.Marshal(other, acceptBrokenText)
+	return myError == nil && theirError == nil && bytes.Equal(mine, theirs)
 }
 
 func (s *Session) write(written record) (record, error) {
@@ -60,7 +67,7 @@ func (s *Session) fit(message Message) (Message, error) {
 }
 
 func (s *Session) checkSize(message UserMessage) error {
-	if messageTokens(message)+s.conversation.unreadTokens() > s.limits.unreadMessages() {
+	if messageTokens(message)+s.conversation.unreadUserTokens() > s.limits.unreadMessages() {
 		return ErrMessageTooLarge
 	}
 	return nil
@@ -70,5 +77,8 @@ func (s *Session) fitResult(result ToolResult) (Message, error) {
 	if !slices.Contains(s.conversation.unanswered, result.CallID) {
 		return nil, ErrUnexpectedResult
 	}
-	return result.shortened(s.limits.toolResults()-s.conversation.unreadTokens(), s.limits.smallestResult()), nil
+	left := max(0, s.limits.toolResults()-s.conversation.unreadTokens())
+	waiting := len(s.conversation.unanswered)
+	reserved := min(left/waiting, s.limits.smallestResult())
+	return result.shortened(left-reserved*(waiting-1), reserved), nil
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
@@ -26,7 +27,7 @@ func (t Tool) read(ctx context.Context, sessions []session.Overview, asked argum
 	index, end := 0, asked.Offset+cmp.Or(asked.Limit, defaultMessages)
 	for said, problem := range session.Transcript(one.Path) {
 		err = cmp.Or(err, problem, ctx.Err())
-		text.WriteString(shownIf(index >= asked.Offset && index < end, index, said))
+		text.WriteString(t.shownIf(index >= asked.Offset && index < end, index, said))
 		index++
 	}
 	if end < index {
@@ -52,11 +53,18 @@ func find(sessions []session.Overview, id string) (session.Overview, error) {
 	return matching[0], nil
 }
 
-func shownIf(isWanted bool, index int, said session.Said) string {
+func (t Tool) shownIf(isWanted bool, index int, said session.Said) string {
 	if !isWanted {
 		return ""
 	}
-	return fmt.Sprintf("\n[%d] %s\n", index, describeSaid(said))
+	return fmt.Sprintf("\n[%d%s] %s\n", index, t.saidAt(said.Time), describeSaid(said))
+}
+
+func (t Tool) saidAt(when time.Time) string {
+	if when.IsZero() {
+		return ""
+	}
+	return when.In(t.Location).Format(" · 2006-01-02 15:04")
 }
 
 func describeSaid(said session.Said) string {

@@ -32,6 +32,8 @@ type Agent struct {
 	isRunning bool
 	isReading bool
 	isClosed  bool
+
+	hasPostponed bool
 }
 
 func New(options Options) *Agent {

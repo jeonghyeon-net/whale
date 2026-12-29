@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -20,7 +21,7 @@ func (f *feed) replay(messages []session.Message) {
 func (f *feed) replayMessage(message session.Message, results map[session.ToolCallID]string) {
 	switch message := message.(type) {
 	case session.UserMessage:
-		f.replayInput(textIn(message))
+		f.replayInput(textIn(message), message.IsNotice)
 	case session.AssistantMessage:
 		f.replayAnswer(message, results)
 	}
@@ -35,8 +36,10 @@ func resultsIn(messages []session.Message) map[session.ToolCallID]string {
 	return results
 }
 
-func (f *feed) replayInput(text string) {
-	if strings.HasPrefix(text, "<") {
+var noticeStart = regexp.MustCompile(`^(<(system-reminder|goal_round|earlier_conversation)>|The goal |Agent \S+ sent a message: )`)
+
+func (f *feed) replayInput(text string, isNotice bool) {
+	if isNotice || noticeStart.MatchString(text) || agentNotice.MatchString(text) || jobNotice.MatchString(text) {
 		f.showNotice(text)
 		return
 	}

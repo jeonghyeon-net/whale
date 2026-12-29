@@ -3,6 +3,8 @@ package ollama
 import (
 	"context"
 	"fmt"
+	"math"
+	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
@@ -10,6 +12,7 @@ import (
 type Model struct {
 	provider      *Provider
 	choice        loop.ModelChoice
+	accounts      []int
 	contextTokens int
 	efforts       []loop.Effort
 	seesImages    bool
@@ -18,21 +21,25 @@ type Model struct {
 var _ loop.Model = (*Model)(nil)
 
 func (p *Provider) Model(ctx context.Context, choice loop.ModelChoice) (loop.Model, error) {
-	details, err := p.modelDetails(ctx, choice.ID)
+	offers, err := p.modelDetails(ctx, choice.ID)
 	if err != nil {
 		return nil, err
 	}
-	model := &Model{
-		provider:      p,
-		choice:        choice,
-		contextTokens: details.contextTokens(),
-		efforts:       details.efforts(),
-		seesImages:    details.seesImages(),
+	first := offers[0].answer
+	model := &Model{provider: p, choice: choice, contextTokens: math.MaxInt, efforts: first.efforts(), seesImages: first.seesImages()}
+	for _, offer := range offers {
+		model.accounts = append(model.accounts, offer.account)
+		model.contextTokens = min(model.contextTokens, p.contextTokens(ctx, choice.ID, offer))
 	}
 	if model.OutputTokens() <= 0 {
 		return nil, fmt.Errorf("Ollama did not report the context length of %s", choice.ID)
 	}
 	return model, nil
+}
+
+func (m *Model) order() []int {
+	isUseless := func(account int) bool { return !slices.Contains(m.accounts, account) }
+	return slices.DeleteFunc(m.provider.rotation.order(), isUseless)
 }
 
 func (m *Model) ContextTokens() int     { return m.contextTokens }

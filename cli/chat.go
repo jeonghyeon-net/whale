@@ -101,12 +101,13 @@ type opener func(ctx context.Context, options agent.Options) (*agent.Agent, erro
 
 func (c *chat) open(open opener, firstMessage string) {
 	next, options, previous := newFeed(c.launch.options.Directory), c.launch.options, c.lead
+	stamp := serverStamp(options.Home, options.Directory)
 	options.User = c
 	options.Show = func(from agent.Name, event loop.Event) { c.showEvent(next, from, event) }
 	c.inBackground(say.busyStarting, func(ctx context.Context) (report func(), err error) {
 		opened, err := open(ctx, options)
-		closeReplaced(previous, err)
-		return func() { c.begin(opened, next, firstMessage) }, err
+		closeReplaced(previous, opened, err)
+		return func() { c.begin(opened, next, stamp, firstMessage) }, err
 	})
 }
 
@@ -124,20 +125,24 @@ func (c *chat) showEvent(shown *feed, from agent.Name, event loop.Event) {
 	})
 }
 
-func closeReplaced(previous *agent.Agent, openingFailed error) {
-	if previous != nil && openingFailed == nil {
-		previous.Close()
+func closeReplaced(previous, opened *agent.Agent, openingFailed error) {
+	if previous == nil || openingFailed != nil {
+		return
+	}
+	previous.Close()
+	if opened.HasBrokenServers() {
+		opened.ReloadMCPServers()
 	}
 }
 
-func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
+func (c *chat) begin(opened *agent.Agent, next *feed, stamp, firstMessage string) {
 	next.hasNewTitle = true
 	if c.lead == nil {
 		next.entries = append(next.entries, c.feed.entries...)
 	}
 	c.needsRedraw = c.lead != nil
 	c.lead, c.feed = opened, next
-	c.servers = {stamp: serverStamp(c.launch.options.Home, c.launch.options.Directory)}
+	c.servers = {stamp: stamp}
 	for _, problem := range opened.Problems() {
 		next.fail(problem)
 	}

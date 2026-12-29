@@ -20,7 +20,7 @@ const (
 	goalComplete goalPhase = "complete"
 )
 
-type goal struct {
+type Goal struct {
 	Objective     string    `json:"objective"`
 	Phase         goalPhase `json:"phase"`
 	RoundsStarted int       `json:"roundsStarted"`
@@ -31,26 +31,26 @@ type goal struct {
 type savedGoal struct {
 	mutex   sync.Mutex
 	path    string
-	current goal
+	current Goal
+	problem error
 }
 
-func (s *savedGoal) load(path string) error {
+func (s *savedGoal) load(path string) {
 	s.path = path
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return
+	}
+	if err == nil {
+		err = json.Unmarshal(content, &s.current)
 	}
 	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(content, &s.current); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		s.current, s.problem = {}, fmt.Errorf("the goal could not be read: %s: %w", path, err)
 	}
 	s.pause()
-	return nil
 }
 
-func (s *savedGoal) change(edit func(*goal) error) (goal, error) {
+func (s *savedGoal) change(edit func(*Goal) error) (Goal, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	next := s.current
@@ -61,18 +61,26 @@ func (s *savedGoal) change(edit func(*goal) error) (goal, error) {
 	if err != nil {
 		return next, err
 	}
-	temporary := s.path + ".new"
-	if err := os.WriteFile(temporary, content, 0o600); err != nil {
-		return next, err
-	}
-	if err := os.Rename(temporary, s.path); err != nil {
+	if err := s.save(content); err != nil {
 		return next, err
 	}
 	s.current = next
 	return next, nil
 }
 
-func (s *savedGoal) read() goal {
+func (s *savedGoal) save(content []byte) error {
+	file, err := os.Create(s.path + ".new")
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), s.path)
+}
+
+func (s *savedGoal) read() Goal {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	return s.current
@@ -88,7 +96,7 @@ func (s *savedGoal) pause() {
 	}
 }
 
-func (g *goal) start(objective string, maxRounds int) error {
+func (g *Goal) start(objective string, maxRounds int) error {
 	if g.Phase == goalActive {
 		return errors.New("there is already an active goal; edit it or mark it complete")
 	}
@@ -96,14 +104,14 @@ func (g *goal) start(objective string, maxRounds int) error {
 	return nil
 }
 
-func (g *goal) replace(objective string) error {
+func (g *Goal) replace(objective string) error {
 	if g.Objective != "" && g.Phase != goalComplete {
 		return fmt.Errorf("there is already a goal, and it is %s; edit or clear it first", g.Phase)
 	}
 	return g.start(objective, 0)
 }
 
-func (g *goal) update(update update_goal.Update) error {
+func (g *Goal) update(update update_goal.Update) error {
 	if g.Objective == "" || g.Phase == goalComplete {
 		return errors.New("there is no unfinished goal")
 	}
@@ -124,7 +132,7 @@ func (g *goal) update(update update_goal.Update) error {
 	return nil
 }
 
-func (g *goal) edit(update update_goal.Update) {
+func (g *Goal) edit(update update_goal.Update) {
 	if update.Objective != "" {
 		g.Objective = update.Objective
 	}
@@ -133,7 +141,7 @@ func (g *goal) edit(update update_goal.Update) {
 	}
 }
 
-func (g *goal) resume() error {
+func (g *Goal) resume() error {
 	if g.isOutOfRounds() {
 		return fmt.Errorf("all %d rounds are used; raise max_goal_rounds with action edit first", g.MaxRounds)
 	}
@@ -143,7 +151,7 @@ func (g *goal) resume() error {
 
 const roundsBeforeBlocked = 3
 
-func (g *goal) block(reason string) error {
+func (g *Goal) block(reason string) error {
 	if g.RoundsStarted < roundsBeforeBlocked {
 		return fmt.Errorf("blocked requires at least %d consecutive goal rounds; current round is %d", roundsBeforeBlocked, g.RoundsStarted)
 	}
@@ -151,6 +159,13 @@ func (g *goal) block(reason string) error {
 	return nil
 }
 
-func (g *goal) isOutOfRounds() bool {
+func (g *Goal) isOutOfRounds() bool {
 	return g.MaxRounds > 0 && g.RoundsStarted >= g.MaxRounds
+}
+
+func (g Goal) Rounds() string {
+	if g.MaxRounds == 0 {
+		return fmt.Sprint(g.RoundsStarted)
+	}
+	return fmt.Sprintf("%d/%d", g.RoundsStarted, g.MaxRounds)
 }

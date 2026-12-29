@@ -8,6 +8,7 @@ import (
 	"io"
 	"os/exec"
 	"regexp"
+	"unicode/utf8"
 )
 
 var (
@@ -21,7 +22,7 @@ var (
 
 func (p *page) convert() (problem string) {
 	charset := p.charset()
-	if isDecodable(charset) || isUTF8(p.beginning) {
+	if isDecodable(charset) || isUTF8(p.beginning) && !p.mayStillNeedConversion() {
 		return ""
 	}
 	p.beginning = bytes.Clone(p.beginning)
@@ -31,9 +32,14 @@ func (p *page) convert() (problem string) {
 	return fmt.Sprintf("[The text is encoded as %.40q, which web_fetch cannot decode. Download it with curl and convert it with iconv.]", charset)
 }
 
+func (p *page) mayStillNeedConversion() bool {
+	isPlain := !bytes.ContainsFunc(p.beginning, func(letter rune) bool { return letter >= utf8.RuneSelf })
+	return isPlain && (len(p.beginning) == bufferBytes || bytes.IndexByte(p.beginning, '\x1b') >= 0)
+}
+
 func (p *page) convertFrom(charset string) (hasText bool) {
 	reader, writer := io.Pipe()
-	command := exec.CommandContext(p.body.patience.context, "iconv", "-c", "-f", charset, "-t", "utf-8")
+	command := exec.Command("iconv", "-c", "-f", charset, "-t", "utf-8")
 	command.Stdin, command.Stdout = p.content, writer
 	go func() {
 		command.Run()

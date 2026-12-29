@@ -67,3 +67,68 @@ func wantIdleOrDone(t *testing.T, err error) {
 		t.Error(err)
 	}
 }
+
+func TestReloadAfterSigningInAgain(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"start", use("subagent", `{"description":"d","name":"helper","prompt":"work","provider":"other","model":"small"}`)},
+		{"again", use("send_message", `{"agent":"helper","message":"more"}`)},
+		{"", sayAbout(lastText)},
+	})
+	other := fakeProvider{"small": fakeModel{{"", say("small ok")}}}
+	options.Providers["other"] = other
+	lead := mustStart(t, options)
+	send(t, lead, "start")
+	eventually(t, func() bool { return seen.has("helper finished") && !lead.IsAnyoneBusy() })
+	lead.AddProvider("other", other)
+	lead.AddProvider("test", options.Providers["test"])
+	eventually(t, func() bool { return lead.ReloadMCPServers() == nil })
+	send(t, lead, "again")
+}
+
+func TestReloadAndSignInTakeTurns(t *testing.T) {
+	options, _ := testOptions(t, {{"", say("ok")}})
+	lead := mustStart(t, options)
+	var changes sync.WaitGroup
+	for range 4 {
+		changes.Go(func() { signInOften(lead, options) })
+		changes.Go(func() { reloadOften(lead) })
+	}
+	changes.Wait()
+}
+
+func signInOften(lead *Agent, options Options) {
+	for range 500 {
+		lead.AddProvider("test", options.Providers["test"])
+	}
+}
+
+func reloadOften(lead *Agent) {
+	for range 500 {
+		lead.ReloadMCPServers()
+	}
+}
+
+func TestAStoppedGoalStartsNoRound(t *testing.T) {
+	stopped := Goal{Objective: "objective", Phase: goalPaused}
+	if err := stopped.startRound(); err != errGoalStopped || stopped.RoundsStarted != 0 {
+		t.Fatalf("got %v, %+v", err, stopped)
+	}
+}
+
+func TestResumeWithABrokenGoal(t *testing.T) {
+	options, _ := testOptions(t, {{"", say("ok")}})
+	lead := mustStart(t, options)
+	send(t, lead, "hello")
+	path, goalPath := lead.SessionPath(), lead.session.GoalPath()
+	if err := errors.Join(lead.Close(), os.WriteFile(goalPath, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := Resume(t.Context(), path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resumed.Close()
+	if len(resumed.Problems()) != 1 || resumed.Goal() != (Goal{}) {
+		t.Fatalf("got %v, %+v", resumed.Problems(), resumed.Goal())
+	}
+}

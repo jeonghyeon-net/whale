@@ -13,6 +13,14 @@ func (c *conversation) unreadTokens() int {
 	return entryTokens(c.entries[c.lastAssistant()+1:])
 }
 
+func (c *conversation) unreadUserTokens() int {
+	tokens := 0
+	for _, message := range messagesOf[UserMessage](c.entries[c.lastAssistant()+1:]) {
+		tokens += messageTokens(message)
+	}
+	return tokens
+}
+
 func (c *conversation) splitForSummary(recentTokens int) int {
 	latest := c.unreadStart()
 	split := latest

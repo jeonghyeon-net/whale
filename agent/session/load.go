@@ -31,30 +31,23 @@ func (l lineage) loadSummaries(target *conversation) (from position, err error) 
 		return {}, err
 	}
 	setup, err := l.readAt(latest.summary.Setup)
-	if err != nil {
-		return {}, err
-	}
-	if setup.Setup != nil {
+	if err == nil && setup.Setup != nil {
 		target.configure(*setup.Setup, latest.summary.Setup)
 	}
-	target.summaries, err = l.withEarlierSummaries(*latest)
-	return latest.summary.CoveredUntil, err
+	target.summaries = l.withEarlierSummaries(*latest)
+	return latest.summary.CoveredUntil, nil
 }
 
-func (l lineage) withEarlierSummaries(latest placedSummary) ([]placedSummary, error) {
+func (l lineage) withEarlierSummaries(latest placedSummary) []placedSummary {
 	at := latest.summary.PreviousSummary
 	if at == (position{}) {
-		return []placedSummary{latest}, nil
+		return {latest}
 	}
 	previous, err := l.readAt(at)
-	if err != nil {
-		return nil, err
+	if err != nil || previous.Summary == nil {
+		return {latest}
 	}
-	if previous.Summary == nil {
-		return nil, errors.New("the session log points to a missing summary")
-	}
-	earlier, err := l.withEarlierSummaries({summary: *previous.Summary, at: at})
-	return append(earlier, latest), err
+	return append(l.withEarlierSummaries({summary: *previous.Summary, at: at}), latest)
 }
 
 func (a ancestor) loadInto(target *conversation, from int64) error {

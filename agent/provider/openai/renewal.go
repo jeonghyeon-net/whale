@@ -60,6 +60,7 @@ func (a *account) refresh(saved accountSettings) (accountSettings, *responses.Er
 	if err := a.file.put(saved); err != nil {
 		return {}, unusable(err)
 	}
+	a.unsaved = {}
 	return saved, nil
 }
 

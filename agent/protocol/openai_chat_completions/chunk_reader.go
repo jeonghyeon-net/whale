@@ -58,20 +58,23 @@ func (r *chunkReader) nextData() []byte {
 	for data == nil && r.lines.Scan() {
 		data = dataInLine(r.lines.Bytes())
 	}
+	if string(data) == "[DONE]" {
+		return nil
+	}
 	return data
 }
 
 func dataInLine(line []byte) []byte {
 	data, isData := bytes.CutPrefix(line, []byte("data:"))
 	data = bytes.TrimSpace(data)
-	if !isData || string(data) == "[DONE]" {
+	if !isData || len(data) == 0 {
 		return nil
 	}
 	return data
 }
 
 func (r *chunkReader) endError() *Error {
-	if r.finished && r.lines.Err() == nil {
+	if r.finished {
 		return nil
 	}
 	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))

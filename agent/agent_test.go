@@ -304,9 +304,9 @@ func TestInterruptingASubagentStopsItsJobs(t *testing.T) {
 
 func TestAnUnsavedGoalKeepsTheOldFile(t *testing.T) {
 	saved := savedGoal{path: filepath.Join(t.TempDir(), "goal.json")}
-	saved.change(func(one *goal) error { return one.start("first", 0) })
+	saved.change(func(one *Goal) error { return one.start("first", 0) })
 	os.Mkdir(saved.path+".new", 0o700)
-	if _, err := saved.change(func(one *goal) error { one.Objective = "second"; return nil }); err == nil {
+	if _, err := saved.change(func(one *Goal) error { one.Objective = "second"; return nil }); err == nil {
 		t.Fatal("the goal was saved")
 	}
 	content, _ := os.ReadFile(saved.path)

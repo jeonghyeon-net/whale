@@ -33,6 +33,7 @@ func openWithTwoAccounts(t *testing.T, answers answers) *Provider {
 func openModel(t *testing.T, first, second http.HandlerFunc) *Model {
 	provider := openWithTwoAccounts(t, answers{
 		"Bearer 1 /api/show":            respond(200, details),
+		"Bearer 2 /api/show":            respond(200, details),
 		"Bearer 1 /v1/chat/completions": first,
 		"Bearer 2 /v1/chat/completions": second,
 	})

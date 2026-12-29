@@ -65,6 +65,12 @@ func (p *Provider) accept(settings accountSettings) {
 	p.rotation.add()
 }
 
+func (p *Provider) HasAccounts() bool {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	return len(p.accounts) > 0
+}
+
 func (p *Provider) inOrder() ([]*account, *responses.Error) {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()

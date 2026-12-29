@@ -10,6 +10,7 @@ import (
 )
 
 type browserLogin interface {
+	HasAccounts() bool
 	Login(ctx context.Context, name loop.AccountName, show func(address string), pasted <-chan string) error
 }
 

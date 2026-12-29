@@ -2,6 +2,7 @@ package glob
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +37,7 @@ func TestNewestFilesComeFirst(t *testing.T) {
 	if found := search(t, 1000, `{"pattern":"*.go"}`); found != "new.go\ndeep/older.go\n.hidden/oldest.go" {
 		t.Fatal(found)
 	}
-	if found := search(t, 1000, `{"pattern":"*.rs"}`); found != "No files found" {
+	if found := search(t, 1000, `{"pattern":"*.rs"}`); !strings.HasPrefix(found, "No files found") {
 		t.Fatal(found)
 	}
 }
@@ -44,5 +45,21 @@ func TestNewestFilesComeFirst(t *testing.T) {
 func TestLongListIsCutAfterAWholeLine(t *testing.T) {
 	if found := search(t, 10, `{"pattern":"*.go"}`); !strings.HasPrefix(found, "new.go\n\n[there is more") {
 		t.Fatal(found)
+	}
+}
+
+func TestOnlyTheNewestOfManyFilesAreKept(t *testing.T) {
+	if !IsAvailable() {
+		t.Skip("rg is not installed")
+	}
+	directory, wanted := t.TempDir(), ""
+	for age := range 3_000 {
+		name := fmt.Sprintf("%04d.go", age)
+		writeAged(t, filepath.Join(directory, name), time.Duration(age)*time.Minute)
+		wanted += name + "\n"
+	}
+	found, err := Tool{Directory: directory, MaxOutputBytes: 80}.Run(t.Context(), []byte(`{"pattern":"*.go"}`))
+	if err != nil || !strings.HasPrefix(found, wanted[:80]+"\n[there is more") {
+		t.Fatalf("%v: %s", err, found)
 	}
 }

@@ -5,19 +5,19 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func (c *chat) submit() (sentToLead bool) {
+type sender func(lead *agent.Agent, content ...session.Content)
+
+func (c *chat) submit(send sender) {
 	if strings.HasPrefix(c.editor.String(), "/") {
 		c.acceptSuggestion()
 	}
 	text := strings.TrimSpace(c.editor.String())
-	if text == "" {
-		return false
-	}
-	if c.isStarting() && !strings.HasPrefix(text, "/") {
-		return false
+	if text == "" || c.isStarting() && !strings.HasPrefix(text, "/") {
+		return
 	}
 	c.suggested = {}
 	c.editor.take()
@@ -25,26 +25,24 @@ func (c *chat) submit() (sentToLead bool) {
 	if err := saveHistory(c.launch.options.Home, c.launch.options.Directory, content[0].Text); err != nil {
 		c.feed.fail(err)
 	}
-	command, isShell := strings.CutPrefix(text, "!")
+	command, isShell := strings.CutPrefix(content[0].Text, "!")
 	switch {
 	case isShell:
-		c.runShell(strings.TrimSpace(command))
-		return false
+		c.runShell(text, strings.TrimSpace(command))
 	case !c.runCommand(text, content):
-		c.send(content)
-		return true
-	default:
-		return false
+		c.sendWith(send, content)
 	}
 }
 
-func (c *chat) send(content []session.Content) {
+func (c *chat) send(content []session.Content) { c.sendWith((*agent.Agent).Send, content) }
+
+func (c *chat) sendWith(send sender, content []session.Content) {
 	if c.lead == nil {
 		c.feed.fail(errNoModel())
 		return
 	}
 	c.expect(content)
-	c.lead.Send(append(c.takeShellNotes(), content...)...)
+	send(c.lead, append(c.takeShellNotes(), content...)...)
 }
 
 func (c *chat) expect(content []session.Content) {
@@ -60,8 +58,8 @@ func (c *chat) editWaiting() (hasTaken bool) {
 	return true
 }
 
-func (c *chat) runShell(command string) {
-	c.feed.showUser("! " + command)
+func (c *chat) runShell(typed, command string) {
+	c.feed.showUser("! " + strings.TrimSpace(typed[1:]))
 	if c.lead == nil {
 		c.feed.fail(errNoModel())
 		return

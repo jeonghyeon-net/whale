@@ -26,11 +26,11 @@ func TestFailedCommandsAreMarked(t *testing.T) {
 func TestJobNoticesAreTranslated(t *testing.T) {
 	speak(t, "ko")
 	for text, wanted := range map[string]string{
-		"killed, signal: killed":     "강제 종료됐어요 (시그널: killed)",
-		"killed, killed before exit": "강제 종료됐어요 (종료 전 중단됐어요)",
-		"completed, exit code: 0; a process it left behind is still running, and its later output is not shown": "완료됐어요 (" + say.jobDetailLeftProcess + ")",
+		"killed, signal: killed":     "강제 종료됐어요: \"sleep 9\" (시그널: killed)",
+		"killed, killed before exit": "강제 종료됐어요: \"sleep 9\" (스스로 끝나기 전에 멈췄어요)",
+		"completed, exit code: 0; a process it left behind is still running, and its later output is not shown": "끝났어요: \"sleep 9\" (" + say.jobDetailLeftProcess + ")",
 	} {
 		_, line := shortNotice("background job bash-1 (bash: sleep 9) finished [status: " + text + "]. No new output.")
-		want(t, line, `백그라운드 명령 "sleep 9" `+wanted)
+		want(t, line, "백그라운드 명령이 "+wanted)
 	}
 }

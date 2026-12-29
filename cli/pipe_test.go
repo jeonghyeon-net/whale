@@ -19,3 +19,8 @@ func TestOnlyTheLeadDecidesTheExitCode(t *testing.T) {
 		t.Fatal("the failure of the lead was lost")
 	}
 }
+
+func TestAnInterruptHasItsOwnExitCode(t *testing.T) {
+	want(t, exitCodeOf(errors.Join(errInterrupted, errors.New("closing failed"))), 130)
+	want(t, exitCodeOf(errors.New("broken")), 1)
+}

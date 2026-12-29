@@ -38,8 +38,9 @@ func (f family) unless(problem error) family {
 
 func outdatedFamilies(newestFirst []Overview, keep int) []family {
 	kept := map[string]bool{}
-	for _, one := range newestFirst[:min(keep, len(newestFirst))] {
-		kept[filepath.Dir(one.Path)] = true
+	for index := 0; index < len(newestFirst) && keep > 0; index++ {
+		kept[filepath.Dir(newestFirst[index].Path)] = true
+		keep -= newestFirst[index].used()
 	}
 	isKept := func(one Overview) bool { return kept[filepath.Dir(one.Path)] }
 	outdated := map[string]family{}
@@ -48,6 +49,13 @@ func outdatedFamilies(newestFirst []Overview, keep int) []family {
 		outdated[folder] = append(outdated[folder], one)
 	}
 	return slices.Collect(maps.Values(outdated))
+}
+
+func (o Overview) used() int {
+	if o.Name() == "" {
+		return 0
+	}
+	return 1
 }
 
 func (f family) remove() (err error) {

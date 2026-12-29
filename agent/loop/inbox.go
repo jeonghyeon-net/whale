@@ -9,21 +9,33 @@ import (
 )
 
 type input struct {
-	message    session.UserMessage
-	isFromUser bool
+	message      session.UserMessage
+	isFromUser   bool
+	startsTheRun bool
 }
 
 func (a *Agent) Send(content ...session.Content) {
 	a.receive({message: {Content: content}, isFromUser: true})
 }
 
+func (a *Agent) Steer(content ...session.Content) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	a.stopTurn()
+	a.receiveLocked({message: {Content: content}, isFromUser: true})
+}
+
 func (a *Agent) Notify(text string) {
-	a.receive({message: {Content: {{Text: text}}}})
+	a.receive({message: {Content: {{Text: text}}, IsNotice: true}})
 }
 
 func (a *Agent) receive(received input) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	a.receiveLocked(received)
+}
+
+func (a *Agent) receiveLocked(received input) {
 	if a.isClosed {
 		return
 	}
@@ -33,7 +45,7 @@ func (a *Agent) receive(received input) {
 	if !a.isRunning {
 		a.isRunning = true
 		a.idle = make(chan struct{})
-		go a.run()
+		go a.run(a.startTurn())
 	}
 }
 
@@ -53,30 +65,32 @@ func (a *Agent) WaitForInput(ctx context.Context, limit time.Duration) bool {
 	return false
 }
 
-func (a *Agent) readInbox(hasUnread bool) error {
+func (a *Agent) readInbox(ctx context.Context, hasUnread bool) error {
 	var err error
+	a.hasPostponed = false
 	for hasMore := a.hasInput(); hasMore; hasUnread = true {
-		hasMore, err = a.readFirstInput(hasUnread)
+		hasMore, err = a.readFirstInput(ctx, hasUnread)
 	}
 	return err
 }
 
-func (a *Agent) readFirstInput(hasUnread bool) (hasMore bool, err error) {
-	next, found := a.startReading()
+func (a *Agent) readFirstInput(ctx context.Context, hasUnread bool) (hasMore bool, err error) {
+	next, found := a.startReading(ctx)
 	if !found {
 		return false, nil
 	}
 	err = a.options.Session.Append(next.message)
 	isPostponed := hasUnread && errors.Is(err, session.ErrMessageTooLarge)
 	a.endReading(isPostponed)
+	a.hasPostponed = isPostponed
 	if isPostponed {
 		return false, nil
 	}
+	a.show(InputRead{next.message})
 	if err != nil {
 		return false, err
 	}
 	a.repeats.forgetAfter(next)
-	a.show(InputRead{next.message})
 	return a.hasInput(), nil
 }
 
@@ -93,10 +107,10 @@ func (a *Agent) claimInput() (found bool) {
 	return a.isReading
 }
 
-func (a *Agent) startReading() (first input, found bool) {
+func (a *Agent) startReading(ctx context.Context) (first input, found bool) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	if len(a.inbox) == 0 {
+	if len(a.inbox) == 0 || ctx.Err() != nil && !a.inbox[0].startsTheRun {
 		return {}, false
 	}
 	a.isReading = true

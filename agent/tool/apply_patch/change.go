@@ -7,7 +7,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
+	"unicode/utf8"
 )
 
 type change struct {
@@ -75,6 +77,12 @@ func (c *change) open(ctx context.Context) error {
 		return err
 	}
 	c.edited, err = c.edit(content)
+	if err == nil && c.edited == content && c.target == "" {
+		return fmt.Errorf("the update of %s changes nothing", c.operation.path)
+	}
+	if err == nil && !utf8.ValidString(content) && slices.ContainsFunc(c.hunks, (*hunk).addsLetters) {
+		return errNotUTF8
+	}
 	return err
 }
 

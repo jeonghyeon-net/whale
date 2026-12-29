@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -29,13 +30,27 @@ func (a *Agent) Send(content ...session.Content) {
 	a.jobs.StopWaiting()
 }
 
+func (a *Agent) Steer(content ...session.Content) {
+	a.loop.Steer(content...)
+	a.jobs.StopWaiting()
+}
+
 func (a *Agent) TakeBack() bool                 { return a.loop.TakeBack() }
 func (a *Agent) ReadsImages() bool              { return a.currentModel().ReadsImages() }
 func (a *Agent) Interrupt()                     { a.loop.Interrupt() }
 func (a *Agent) Wait(ctx context.Context) error { return a.loop.Wait(ctx) }
 func (a *Agent) SessionPath() string            { return a.session.Path() }
 func (a *Agent) SessionTitle() string           { return a.session.Title() }
-func (a *Agent) Problems() []error              { return a.currentModel().servers.Problems() }
+
+func (a *Agent) Problems() []error {
+	problems := slices.Clone(a.currentModel().servers.Problems())
+	if a.team.goal.problem != nil {
+		problems = append(problems, a.team.goal.problem)
+	}
+	return problems
+}
+
+func (a *Agent) HasBrokenServers() bool { return len(a.currentModel().servers.Problems()) > 0 }
 
 func (a *Agent) ForkSessionPath() (string, error) {
 	forked, err := a.session.ForkForUser(a.sessionOptions(a.currentModel()))
@@ -100,7 +115,7 @@ func (a *Agent) IsPursuingGoal() bool        { return a.team.goal.isActive() }
 func (a *Agent) IsRunning() bool             { return a.loop.IsRunning() }
 
 func (a *Agent) IsAnyoneBusy() bool {
-	return a.team.isAnyMemberBusy() || a.isBusy() || a.team.goal.isActive()
+	return a.team.goal.isActive() || a.team.isAnyMemberBusy() || a.isBusy()
 }
 
 func (a *Agent) isBusy() bool {

@@ -6,6 +6,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -27,11 +29,26 @@ func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 	if strings.HasPrefix(arguments.Include, "!") {
 		return "", errors.New("invalid arguments: include must be a positive glob filter")
 	}
+	if err := t.checkPath(arguments.Path); err != nil {
+		return "", err
+	}
 	found, err := t.search(ctx, t.options(arguments)...)
 	if found == "" && err == nil {
-		return "No matches found" + hintFor(arguments.Include), nil
+		return "No matches found (hidden and gitignored files are skipped unless path names the file)" + hintFor(arguments.Include), nil
 	}
 	return found, err
+}
+
+func (t Tool) checkPath(path string) error {
+	path = expandHome(path)
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(t.Directory, path)
+	}
+	info, err := os.Stat(path)
+	if err == nil && !info.IsDir() && !info.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a regular file or a directory", path)
+	}
+	return nil
 }
 
 func (t Tool) options(arguments arguments) []string {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -31,12 +32,12 @@ func Open(path string) (*Provider, error) {
 
 func (p *Provider) Models(ctx context.Context) ([]session.ModelID, error) {
 	catalogs, err := p.catalogs(ctx)
-	if err != nil {
-		return nil, err
-	}
 	all := catalog{}
 	for _, one := range catalogs {
 		maps.Copy(all, one)
+	}
+	if len(all) == 0 && err != nil {
+		return nil, err
 	}
 	return slices.Sorted(maps.Keys(all)), nil
 }
@@ -46,11 +47,15 @@ func (p *Provider) catalogs(ctx context.Context) (map[service]catalog, error) {
 	for _, one := range p.accounts {
 		catalogs[one.service()] = nil
 	}
-	var problems []error
-	for service := range catalogs {
-		loaded, err := p.catalog(ctx, service)
-		catalogs[service] = loaded
-		problems = append(problems, err)
+	services := slices.Collect(maps.Keys(catalogs))
+	loaded, problems := make([]catalog, len(services)), make([]error, len(services))
+	var loading sync.WaitGroup
+	for index, one := range services {
+		loading.Go(func() { loaded[index], problems[index] = p.catalog(ctx, one) })
+	}
+	loading.Wait()
+	for index, one := range services {
+		catalogs[one] = loaded[index]
 	}
 	return catalogs, errors.Join(problems...)
 }

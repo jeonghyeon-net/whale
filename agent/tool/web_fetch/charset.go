@@ -7,17 +7,23 @@ import (
 	"strings"
 )
 
-var metaCharset = regexp.MustCompile(`(?i)<meta[^>]*charset\s*=\s*["']?\s*([a-z0-9_:.-]+)`)
+var (
+	metaCharset = regexp.MustCompile(`(?i)<meta[^>]*charset\s*=\s*["']?\s*([a-z0-9_:.-]+)`)
+	xmlCharset  = regexp.MustCompile(`(?i)^\s*<\?xml[^>]*\sencoding\s*=\s*["']([a-z0-9_:.-]+)`)
+)
 
 func (p *page) charset() string {
 	if bytes.HasPrefix(p.beginning, []byte("\xff\xfe")) || bytes.HasPrefix(p.beginning, []byte("\xfe\xff")) {
 		return "utf-16"
 	}
 	_, parameters, _ := mime.ParseMediaType(p.response.Header.Get("Content-Type"))
-	if parameters["charset"] != "" || !p.isHTML() {
+	if parameters["charset"] != "" {
 		return strings.ToLower(parameters["charset"])
 	}
-	if found := metaCharset.FindSubmatch(p.beginning); found != nil {
+	if found := xmlCharset.FindSubmatch(p.beginning); found != nil {
+		return strings.ToLower(string(found[1]))
+	}
+	if found := metaCharset.FindSubmatch(p.beginning); found != nil && p.isHTML() {
 		return strings.ToLower(string(found[1]))
 	}
 	return ""

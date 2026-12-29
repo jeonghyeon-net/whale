@@ -11,8 +11,15 @@ import (
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "whale:", err)
-		os.Exit(1)
+		os.Exit(exitCodeOf(err))
 	}
+}
+
+func exitCodeOf(err error) int {
+	if errors.Is(err, errInterrupted) {
+		return 130
+	}
+	return 1
 }
 
 func run(ctx context.Context, arguments []string) error {

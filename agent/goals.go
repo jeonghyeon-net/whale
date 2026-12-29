@@ -25,11 +25,11 @@ type goals struct {
 }
 
 func (g goals) Create(objective string, maxRounds int) (string, error) {
-	return g.change(func(current *goal) error { return current.start(objective, maxRounds) })
+	return g.change(func(current *Goal) error { return current.start(objective, maxRounds) })
 }
 
 func (g goals) Update(update update_goal.Update) (string, error) {
-	text, err := g.change(func(current *goal) error { return current.update(update) })
+	text, err := g.change(func(current *Goal) error { return current.update(update) })
 	if err == nil && (update.Action == update_goal.Complete || update.Action == update_goal.Blocked) {
 		text += goalEnding
 	}
@@ -44,7 +44,7 @@ func (g goals) Describe() (string, error) {
 	return current.describe(), nil
 }
 
-func (g goals) change(edit func(*goal) error) (string, error) {
+func (g goals) change(edit func(*Goal) error) (string, error) {
 	if g.self != g.self.team.lead {
 		return "", errors.New("only the lead agent can change the goal")
 	}
@@ -55,7 +55,7 @@ func (g goals) change(edit func(*goal) error) (string, error) {
 	return changed.describe(), nil
 }
 
-func (g goal) describe() string {
+func (g Goal) describe() string {
 	text, _ := json.Marshal(g)
 	return string(text)
 }
@@ -78,7 +78,10 @@ func (t *team) continueGoal() {
 	if t.isClosed || !t.goal.isActive() || t.lead.IsRunning() || t.isAnyMemberRunning() {
 		return
 	}
-	started, err := t.goal.change((*goal).startRound)
+	started, err := t.goal.change((*Goal).startRound)
+	if err == errGoalStopped {
+		return
+	}
 	if err != nil {
 		t.goal.pause()
 		t.lead.loop.Notify("The goal is paused because its next round could not be saved: " + err.Error())
@@ -94,7 +97,12 @@ func (t *team) runningJobs() string {
 	return "\n\nBackground jobs:\n" + t.lead.jobs.List() + "\nIf the next step depends on one that is still running, call job_output with wait: true instead of ending the turn."
 }
 
-func (g *goal) startRound() error {
+var errGoalStopped = errors.New("the goal is no longer active")
+
+func (g *Goal) startRound() error {
+	if g.Phase != goalActive {
+		return errGoalStopped
+	}
 	if g.isOutOfRounds() {
 		g.Phase, g.BlockedReason = goalBlocked, fmt.Sprintf("all %d rounds are used", g.MaxRounds)
 		return nil
@@ -103,15 +111,11 @@ func (g *goal) startRound() error {
 	return nil
 }
 
-func (g goal) prompt() string {
+func (g Goal) prompt() string {
 	if g.Phase == goalBlocked {
 		return "The goal stopped: " + g.BlockedReason + "." + goalEnding
 	}
-	round := fmt.Sprint(g.RoundsStarted)
-	if g.MaxRounds > 0 {
-		round += fmt.Sprintf("/%d", g.MaxRounds)
-	}
-	return fmt.Sprintf(goalRound, g.Objective, round)
+	return fmt.Sprintf(goalRound, g.Objective, g.Rounds())
 }
 
 func (t *team) isAnyMemberRunning() bool {

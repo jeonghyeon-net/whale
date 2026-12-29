@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
@@ -61,4 +62,19 @@ func TestHistoryBelongsToItsDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLines(t, texts, "one\ntwo")
+}
+
+func TestFoldedPastesReachCommandsWhole(t *testing.T) {
+	c := chatIn(t)
+	speak(t, "en")
+	c.paste(strings.Repeat("{\"one\":\"long line\"} ", 1_000))
+	folded := c.editor.String()
+	want(t, strings.HasPrefix(folded, "[Pasted text #1"), true)
+	want(t, strings.Contains(c.attached.expand("!echo " + folded)[0].Text, "long line"), true)
+}
+
+func TestShownChangesDoNotHoldTheFile(t *testing.T) {
+	file := []string{strings.Repeat("x", 1<<20)[:3]}
+	shown := marked(keptLine, file)
+	want(t, unsafe.StringData(shown[0].text) == unsafe.StringData(file[0]), false)
 }

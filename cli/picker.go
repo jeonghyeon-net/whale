@@ -19,6 +19,7 @@ type picker struct {
 	current   int
 	marked    []int
 	isSecret  bool
+	isNaming  bool
 	done      func(picked)
 }
 
@@ -113,7 +114,7 @@ func (p *picker) view(columns, maxRows int) block {
 		view.add(p.row(matching[at], at == p.current, columns))
 	}
 	typed := p.shownText().view(max(columns-2, 1), maxRows)
-	typed.lines[0], typed.column = "› "+typed.lines[0], typed.column+2
+	typed.lines, typed.column = hang(typed.lines, "› ", "  "), typed.column+2
 	view.addWithCursor(typed)
 	view.add(dim.paintAll(wrapWords(p.hint(), columns))...)
 	return view
@@ -138,7 +139,7 @@ func (p *picker) row(index int, isCurrent bool, columns int) string {
 }
 
 func (c choice) row(mark string, isCurrent bool, columns int) string {
-	label := mark + shorten(c.label, columns-4)
+	label := mark + shorten(c.label, columns-5-textWidth(mark))
 	description := shorten(c.description, max(columns-textWidth(label)-5, 1))
 	if isCurrent {
 		return accent.paint("▸ "+label) + "  " + dim.paint(description)
@@ -152,6 +153,8 @@ func (p *picker) hint() string {
 		return say.pickerHintMulti
 	case p.takesText && len(p.choices) == 0:
 		return say.pickerHintConfirm
+	case p.isNaming:
+		return say.pickerHintName
 	case p.takesText:
 		return say.pickerHintText
 	}

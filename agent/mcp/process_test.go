@@ -49,7 +49,7 @@ func TestCallSurvivesNoiseAndServerRequests(t *testing.T) {
 
 func TestLargeMessagesPassBothWays(t *testing.T) {
 	opened := openFake(t, "")
-	opened.find(t, "text.echo").server.place.maxOutputBytes = 1 << 30
+	opened.find(t, "text.echo").maxOutputBytes = 1 << 30
 	text := strings.Repeat("x", 5<<20)
 	quoted, _ := jsontext.AppendQuote(nil, text)
 	if got := opened.mustRun(t, "text.echo", `{"count":3,"text":`+string(quoted)+`}`); len(got) != 15<<20 {

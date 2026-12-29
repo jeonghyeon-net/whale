@@ -16,8 +16,9 @@ const (
 )
 
 type hunkLine struct {
-	mark mark
-	text string
+	mark     mark
+	text     string
+	isUnsure bool
 }
 
 type hunk struct {
@@ -31,7 +32,7 @@ func (h *hunk) read(line string) error {
 	case strings.TrimSpace(line) == "*** End of File":
 		h.isAtEnd = true
 	case line == "":
-		h.lines = append(h.lines, {mark: kept})
+		h.lines = append(h.lines, {mark: kept, isUnsure: true})
 	case strings.IndexByte(" +-", line[0]) >= 0:
 		h.lines = append(h.lines, {mark: mark(line[0]), text: line[1:]})
 	default:
@@ -75,6 +76,9 @@ func (l hunkLine) apply(edited, old []string, lineEnd string) ([]string, []strin
 func (h *hunk) find(lines []string) (int, error) {
 	from, err := h.findAnchor(lines)
 	old := h.oldLines()
+	if err == nil && len(old) == 0 && h.isAtEnd {
+		return len(lines), nil
+	}
 	if err != nil || len(old) == 0 {
 		return from, err
 	}
@@ -82,6 +86,9 @@ func (h *hunk) find(lines []string) (int, error) {
 		from = max(from, len(lines)-len(old))
 	}
 	found := seek(lines, old, from)
+	if h.isUnsureOf(found, lines, old, from) {
+		return 0, errors.New("the empty last line of this part makes it match another place; remove that line, or write it with a leading space if the file has it")
+	}
 	if found < 0 && h.dropLastBlank() {
 		found = seek(lines, h.oldLines(), from)
 	}
@@ -89,6 +96,11 @@ func (h *hunk) find(lines []string) (int, error) {
 		return 0, fmt.Errorf("these lines were not found; read the file again and copy them exactly:\n%s", strings.Join(old, "\n"))
 	}
 	return found, nil
+}
+
+func (h *hunk) isUnsureOf(found int, lines, old []string, from int) bool {
+	last := len(old) - 1
+	return found >= 0 && last > 0 && h.lines[len(h.lines)-1].isUnsure && seek(lines, old[:last], from) != found
 }
 
 func (h *hunk) findAnchor(lines []string) (int, error) {
@@ -107,7 +119,7 @@ func (h *hunk) findAnchor(lines []string) (int, error) {
 
 func (h *hunk) dropLastBlank() bool {
 	last := len(h.lines) - 1
-	isBlank := h.lines[last] == (hunkLine{mark: kept})
+	isBlank := h.lines[last].mark == kept && h.lines[last].text == ""
 	if isBlank {
 		h.lines = h.lines[:last]
 	}

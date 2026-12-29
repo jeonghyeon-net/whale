@@ -33,7 +33,7 @@ func (t Tool) changeIndex(name memoryName, line string) error {
 		return err
 	}
 	lines := slices.DeleteFunc(strings.Split(string(index), "\n"), func(line string) bool { return line == "" })
-	at := slices.IndexFunc(lines, func(line string) bool { return strings.Contains(line, "]("+string(name)+".md)") })
+	at := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "- ["+string(name)+"]("+string(name)+".md)") })
 	switch {
 	case at >= 0 && line == "":
 		lines = slices.Delete(lines, at, at+1)

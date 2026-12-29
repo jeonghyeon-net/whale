@@ -20,7 +20,10 @@ type team struct {
 	options  Options
 	opening  sync.Mutex
 	models   map[Route]*model
+	loading  sync.WaitGroup
 	servers  *mcp.Servers
+	lifetime context.Context
+	stop     context.CancelFunc
 	goal     savedGoal
 	lead     *Agent
 	showing  sync.Mutex
@@ -44,13 +47,15 @@ func newTeam(options Options) *team {
 		options.SearchServices = web_search.DefaultServices()
 	}
 	options.Location = cmp.Or(options.Location, time.Local)
-	return {options: options, models: map[Route]*model{}}
+	created := &team{options: options, models: map[Route]*model{}}
+	created.lifetime, created.stop = context.WithCancel(context.Background())
+	return created
 }
 
-func (t *team) openServers(maxOutputBytes int) *mcp.Servers {
+func (t *team) openServers() *mcp.Servers {
 	forAll := filepath.Join(t.options.Home, ".whale", "mcp.json")
 	forProject := filepath.Join(t.options.Directory, ".mcp.json")
-	return mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)
+	return mcp.Open(t.lifetime, t.options.Directory, outputBytes(cmp.Or(t.options.ContextTokens, DefaultContextTokens)), forAll, forProject)
 }
 
 func (t *team) newAgent(name Name, model *model) *Agent {
@@ -98,9 +103,9 @@ func (t *team) close() {
 		group.Go(func() { member.awake.stop() })
 	}
 	group.Wait()
-	if t.servers != nil {
-		t.servers.Close()
-	}
+	t.stop()
+	t.loading.Wait()
+	t.servers.Close()
 }
 
 func (t *team) isAnyMemberBusy() bool {

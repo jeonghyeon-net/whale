@@ -46,7 +46,7 @@ func TestForkedSessionHasItsOwnGoal(t *testing.T) {
 	if err := forked.SetGoal("second objective"); err != nil {
 		t.Fatal(err)
 	}
-	if ours, theirs := lead.DescribeGoal(), forked.DescribeGoal(); !strings.Contains(ours, "first") || !strings.Contains(theirs, "second") {
+	if ours, theirs := lead.Goal().Objective, forked.Goal().Objective; !strings.Contains(ours, "first") || !strings.Contains(theirs, "second") {
 		t.Fatalf("got %q and %q", ours, theirs)
 	}
 }

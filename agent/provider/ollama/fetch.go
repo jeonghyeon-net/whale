@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
+	"sync"
 )
 
 type question struct {
@@ -17,22 +19,39 @@ type question struct {
 	body   []byte
 }
 
-func (p *Provider) askAnyAccount[Answer modelDetails | modelList](ctx context.Context, question question) (answer Answer, err error) {
-	var failures error
-	isAnswered := false
-	for order := p.rotation.order(); !isAnswered && len(order) > 0; order = order[1:] {
-		account := p.accounts[order[0]]
-		answer, err = p.fetch[Answer](ctx, account, question)
-		isAnswered = err == nil
-		failures = errors.Join(failures, fmt.Errorf("%s: %w", account.Name, err))
-	}
-	if isAnswered {
-		return answer, nil
-	}
-	return answer, failures
+type answered[Answer modelDetails | modelList] struct {
+	account int
+	answer  Answer
+	err     error
 }
 
-func (p *Provider) fetch[Answer modelDetails | modelList | balance](ctx context.Context, account account, question question) (answer Answer, err error) {
+func (p *Provider) askAll[Answer modelDetails | modelList](ctx context.Context, question question) ([]answered[Answer], error) {
+	all := make([]answered[Answer], len(p.accounts))
+	var requests sync.WaitGroup
+	for index := range p.accounts {
+		requests.Go(func() { all[index] = p.askOne[Answer](ctx, index, question) })
+	}
+	requests.Wait()
+	usable := slices.DeleteFunc(slices.Clone(all), func(one answered[Answer]) bool { return one.err != nil })
+	if len(usable) > 0 {
+		return usable, nil
+	}
+	var problems []error
+	for _, one := range all {
+		problems = append(problems, one.err)
+	}
+	return nil, errors.Join(problems...)
+}
+
+func (p *Provider) askOne[Answer modelDetails | modelList](ctx context.Context, index int, question question) answered[Answer] {
+	answer, err := p.fetch[Answer](ctx, p.accounts[index], question)
+	if err != nil {
+		err = fmt.Errorf("%s: %w", p.accounts[index].Name, err)
+	}
+	return {account: index, answer: answer, err: err}
+}
+
+func (p *Provider) fetch[Answer modelDetails | modelList | balance | loadedModels](ctx context.Context, account account, question question) (answer Answer, err error) {
 	ctx, silence := limitSilence(ctx, p.maxSilence)
 	defer silence.end()
 	request, err := http.NewRequestWithContext(ctx, question.method, account.URL+question.path, bytes.NewReader(question.body))

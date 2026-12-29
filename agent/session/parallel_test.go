@@ -52,6 +52,7 @@ func useFork(t *testing.T, s *Session, id ToolCallID) {
 func TestReopenWhileCommandsStart(t *testing.T) {
 	t.Parallel()
 	s := mustCreate(t, testOptions(instantSummary))
+	mustAppend(t, s, userText("start"))
 	var commands sync.WaitGroup
 	for range 4 {
 		commands.Go(func() { startCommands(t) })

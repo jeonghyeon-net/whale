@@ -4,14 +4,18 @@ read -r group
 read -r finished && exit
 
 find_alive() {
+	marked=
 	if [ -r /proc/self/environ ]; then
-		{
+		marked=$({
 			grep -lsF "$mark" /proc/[0-9]*/environ
 			grep -lsE "\) [^ZX] [0-9]+ $group " /proc/[0-9]*/stat
-		} | cut -d/ -f3
+		} | cut -d/ -f3 | tr '\n' ' ')
+	fi
+	if ! command -v ps >/dev/null; then
+		printf %s "$marked"
 		return
 	fi
-	ps -axo pid=,ppid=,pgid=,stat= | awk -v group="$group" -v known="$known" '
+	ps -axo pid=,ppid=,pgid=,stat= | awk -v group="$group" -v known="$known $marked" '
 		BEGIN { count = split(known, pids, " "); while (count) ours[pids[count--]] = 1 }
 		$4 !~ /^Z/ { parent[$1] = $2; if ($3 == group) ours[$1] = 1 }
 		END {

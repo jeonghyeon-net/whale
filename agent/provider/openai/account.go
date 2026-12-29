@@ -23,27 +23,27 @@ type account struct {
 
 type sendRequest func(accountSettings) *responses.Error
 
-func (a *account) use(ctx context.Context, send sendRequest) *responses.Error {
+func (a *account) use(ctx context.Context, send sendRequest) (failure *responses.Error, isSignInProblem bool) {
 	settings, failure := a.credentials(ctx, "")
 	if failure != nil {
-		return failure
+		return failure, true
 	}
 	failure = send(settings)
 	if failure == nil || settings.ChatGPT == nil {
-		return failure
+		return failure, false
 	}
 	if failure.Kind == responses.ErrorKindAuthentication {
-		failure = a.useRenewed(ctx, settings.token(), send)
+		failure, isSignInProblem = a.useRenewed(ctx, settings.token(), send)
 	}
-	return withUsagePage(failure)
+	return withUsagePage(failure), isSignInProblem
 }
 
-func (a *account) useRenewed(ctx context.Context, rejected bearerToken, send sendRequest) *responses.Error {
+func (a *account) useRenewed(ctx context.Context, rejected bearerToken, send sendRequest) (failure *responses.Error, isSignInProblem bool) {
 	settings, failure := a.credentials(ctx, rejected)
 	if failure != nil {
-		return failure
+		return failure, true
 	}
-	return send(settings)
+	return send(settings), false
 }
 
 func withUsagePage(failure *responses.Error) *responses.Error {

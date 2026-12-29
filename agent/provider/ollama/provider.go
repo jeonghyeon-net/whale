@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -36,10 +37,19 @@ type listedModel struct {
 }
 
 func (p *Provider) Models(ctx context.Context) ([]session.ModelID, error) {
-	list, err := p.askAnyAccount[modelList](ctx, {method: http.MethodGet, path: "/v1/models"})
+	lists, err := p.askAll[modelList](ctx, {method: http.MethodGet, path: "/v1/models"})
 	var ids []session.ModelID
-	for _, model := range list.Data {
-		ids = append(ids, model.ID)
+	for _, list := range lists {
+		ids = append(ids, list.answer.idsMissingIn(ids)...)
 	}
 	return ids, err
+}
+
+func (l modelList) idsMissingIn(known []session.ModelID) []session.ModelID {
+	var ids []session.ModelID
+	isKnown := func(model listedModel) bool { return slices.Contains(known, model.ID) }
+	for _, model := range slices.DeleteFunc(slices.Clone(l.Data), isKnown) {
+		ids = append(ids, model.ID)
+	}
+	return ids
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -52,11 +53,25 @@ func builtIn() []command {
 }
 
 func showing(describe func(*agent.Agent) string) func(*chat, string) {
-	return func(c *chat, _ string) { c.feed.note(describe(c.lead)) }
+	return func(c *chat, _ string) { c.feed.note(inOurWords(describe(c.lead))) }
+}
+
+var listedState = regexp.MustCompile(`(?m)^(\S+) \[(?:bash\] )?([a-z ]+)\]? — (root agent$)?`)
+
+func inOurWords(list string) string {
+	if list == "(no background jobs)" {
+		return say.jobsNone
+	}
+	return listedState.ReplaceAllStringFunc(list, func(line string) string {
+		found := listedState.FindStringSubmatch(line)
+		isLead := found[3] != ""
+		return found[1] + " · " + cmp.Or(say.listStates[found[2]], found[2]) + " — " + strings.Repeat(say.mascot, amount(isLead))
+	})
 }
 
 func (c *chat) runCommand(text string, content []session.Content) (isCommand bool) {
-	name, argument, _ := strings.Cut(text, " ")
+	name, _, _ := strings.Cut(text, " ")
+	_, argument, _ := strings.Cut(content[0].Text, " ")
 	name, hasSlash := strings.CutPrefix(name, "/")
 	if !hasSlash || strings.Contains(name, "/") {
 		return false
