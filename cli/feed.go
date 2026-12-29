@@ -72,6 +72,10 @@ const replyWidth = 2
 func replyLines(lines []string) []string { return hang(lines, "  ", "  ") }
 
 func (f *feed) show(from agent.Name, event loop.Event) {
+	if failure, ok := event.(loop.HookFailed); ok {
+		f.fail(fmt.Errorf("%s: %w", from, failure.Err))
+		return
+	}
 	if from != agent.LeadName {
 		f.showSubagent(from, event)
 		return

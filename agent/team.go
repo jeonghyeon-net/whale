@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/mcp"
 	"github.com/jeonghyeon-net/whale/agent/tool/bash"
@@ -17,6 +18,7 @@ import (
 const LeadName Name = "lead"
 
 type team struct {
+	hooks    *hooks.Runner
 	options  Options
 	opening  sync.Mutex
 	models   map[Route]*model

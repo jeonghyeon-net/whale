@@ -77,6 +77,8 @@ func warnAboutOpenInput() {
 
 func (p *pipe) show(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
+	case loop.HookFailed:
+		fmt.Fprintf(os.Stderr, "%s: %v\n", from, event.Err)
 	case loop.ToolStarted:
 		p.endLine()
 		fmt.Fprintf(os.Stderr, "%s: %s %s\n", from, event.Call.Name, shorten(describeCall(event.Call), 200))

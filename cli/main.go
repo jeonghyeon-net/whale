@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+
+	"github.com/jeonghyeon-net/whale/agent/hooks"
 )
 
 func main() {
@@ -33,6 +35,24 @@ func run(ctx context.Context, arguments []string) error {
 		name = arguments[0]
 	}
 	switch name {
+	case "hooks":
+		if len(arguments) != 1 {
+			return errors.New("usage: whale hooks")
+		}
+		runner, err := hooks.Load(home, directory)
+		if err != nil {
+			return err
+		}
+		if runner == nil {
+			fmt.Println("No active hooks (~/.whale/hooks.json)")
+			return nil
+		}
+		for _, event := range []hooks.Event{hooks.SessionStart, hooks.UserPromptSubmit, hooks.PreToolUse, hooks.PostToolUse, hooks.PostToolUseFailure, hooks.Stop} {
+			if runner.Has(event) {
+				fmt.Println(event)
+			}
+		}
+		return nil
 	case "login", "models", "usage":
 		return runOnce(ctx, home, name, arguments[1:])
 	}

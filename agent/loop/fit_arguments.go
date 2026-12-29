@@ -25,8 +25,11 @@ func fitArguments(arguments, schema jsontext.Value) jsontext.Value {
 		given[name] = expected.Properties[name].fit(value)
 		hasChanged = hasChanged || string(given[name]) != string(value)
 	}
+	if !hasChanged {
+		return arguments
+	}
 	fitted, err := json.Marshal(given)
-	if !hasChanged || err != nil {
+	if err != nil {
 		return arguments
 	}
 	return fitted

@@ -125,6 +125,8 @@ func (a *Agent) isBusy() bool {
 func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 	a.session, a.sessionID = opened, id
 	a.loop = loop.New({
+		Hooks:     a.team.hooks,
+		AgentName: string(a.name),
 		Session:   opened,
 		SessionID: id,
 		Model:     a.currentModel(),

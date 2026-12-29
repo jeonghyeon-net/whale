@@ -5,12 +5,15 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 var ErrRunning = errors.New("the agent is working; interrupt it or wait first")
 
 type Options struct {
+	Hooks     *hooks.Runner
+	AgentName string
 	Session   *session.Session
 	SessionID SessionID
 	Model     Model

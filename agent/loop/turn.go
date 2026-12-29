@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -11,6 +12,9 @@ func (a *Agent) run(ctx context.Context) {
 	for hasTurn := true; hasTurn; ctx, hasTurn = a.nextTurn() {
 		a.show(TurnStarted{})
 		answer, err := a.turn(ctx)
+		if err == nil && a.options.Hooks.Has(hooks.Stop) {
+			a.observe(ctx, hooks.Payload{Event: hooks.Stop, Answer: answer})
+		}
 		a.show(TurnFinished{Answer: answer, Err: err})
 	}
 }

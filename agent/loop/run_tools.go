@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
@@ -65,6 +66,28 @@ func (a *Agent) use(ctx context.Context, call session.ToolCall) (text string, fi
 		return "", nil, fmt.Errorf("there is no tool named %q", call.Name)
 	}
 	arguments := fitArguments(jsontext.Value(call.Arguments), tool.Parameters())
+	if a.options.Hooks != nil {
+		payload := hooks.Payload{Event: hooks.PreToolUse, Tool: string(call.Name), ID: string(call.ID), Input: arguments}
+		if err := a.hook(ctx, payload); err != nil {
+			return "", nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return "", nil, err
+		}
+		text, files, err = a.invoke(ctx, tool, arguments)
+		payload.Event = hooks.PostToolUse
+		payload.Result = text
+		if err != nil {
+			payload.Event = hooks.PostToolUseFailure
+			payload.Failure = err.Error()
+		}
+		a.observe(ctx, payload)
+		return text, files, err
+	}
+	return a.invoke(ctx, tool, arguments)
+}
+
+func (a *Agent) invoke(ctx context.Context, tool Tool, arguments jsontext.Value) (text string, files []session.Content, err error) {
 	withFiles, hasFiles := tool.(FileTool)
 	if !hasFiles {
 		text, err = tool.Run(ctx, arguments)
