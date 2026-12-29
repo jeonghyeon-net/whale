@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"os"
 	"os/signal"
-	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -16,36 +16,32 @@ import (
 )
 
 type chat struct {
-	launch       launch
-	display      display
-	mutex        sync.Mutex
-	lead         *agent.Agent
-	feed         *feed
-	editor       editor
-	suggested    suggestions
-	pickers      []*picker
-	busy         string
-	isLeaving    bool
-	asking       chan struct{}
-	changed      chan struct{}
-	stopBusy     context.CancelFunc
-	pressed      keyName
-	showsKeys    bool
-	attached     attachments
-	shellNotes   []session.Content
-	size         windowSizes
-	resizedAt    time.Time
-	needsRedraw  bool
-	quit         context.CancelFunc
-	forks        sync.WaitGroup
-	cancelForks  []context.CancelFunc
-	forkRuns     map[string]*runningFork
-	isClosed     bool
-	notifies     []string
-	seed         uint64
-	mcpStamp     string
-	mcpReloading bool
-	mcpChecked   time.Time
+	launch      launch
+	display     display
+	mutex       sync.Mutex
+	lead        *agent.Agent
+	feed        *feed
+	editor      editor
+	suggested   suggestions
+	pickers     []*picker
+	busy        string
+	isLeaving   bool
+	asking      chan struct{}
+	changed     chan struct{}
+	stopBusy    context.CancelFunc
+	pressed     keyName
+	showsKeys   bool
+	attached    attachments
+	shellNotes  []session.Content
+	size        windowSizes
+	resizedAt   time.Time
+	needsRedraw bool
+	quit        context.CancelFunc
+	forks       []*fork
+	forking     sync.WaitGroup
+	notices     []string
+	seed        uint64
+	servers     serverWatch
 }
 
 func runChat(ctx context.Context, launch launch) error {
@@ -56,7 +52,10 @@ func runChat(ctx context.Context, launch launch) error {
 	defer stopKeyboard()
 	ctx, quit := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGHUP, os.Interrupt)
 	defer quit()
-	created := &chat{launch: launch, feed: newFeed(launch.options.Directory), changed: make(chan struct{}, 1), asking: make(chan struct{}, 1), quit: quit, seed: uint64(time.Now().UnixNano())}
+	created := &chat{
+		launch: launch, feed: newFeed(launch.options.Directory), quit: quit, seed: rand.Uint64(),
+		changed: make(chan struct{}, 1), asking: make(chan struct{}, 1),
+	}
 	created.display.output, created.size = os.Stdout, currentSize()
 	created.update(created.start)
 	go created.readKeyboard()
@@ -98,28 +97,30 @@ func (c *chat) readKeyboard() {
 	c.quit()
 }
 
-const startingUp = "starting"
-
 type opener func(ctx context.Context, options agent.Options) (*agent.Agent, error)
 
 func (c *chat) open(open opener, firstMessage string) {
 	next, options, previous := newFeed(c.launch.options.Directory), c.launch.options, c.lead
 	options.User = c
-	options.Show = func(from agent.Name, event loop.Event) {
-		c.update(func() {
-			started := next.turn.started
-			next.show(from, event)
-			if from == agent.LeadName {
-				if finished, isFinished := event.(loop.TurnFinished); isFinished && !errors.Is(finished.Err, context.Canceled) {
-					c.queueTurnNotification(started, finished.Err)
-				}
-			}
-		})
-	}
-	c.inBackground(startingUp, func(ctx context.Context) (report func(), err error) {
+	options.Show = func(from agent.Name, event loop.Event) { c.showEvent(next, from, event) }
+	c.inBackground(say.busyStarting, func(ctx context.Context) (report func(), err error) {
 		opened, err := open(ctx, options)
 		closeReplaced(previous, err)
 		return func() { c.begin(opened, next, firstMessage) }, err
+	})
+}
+
+func (c *chat) isStarting() bool { return c.busy != "" && c.busy == say.busyStarting }
+
+func (c *chat) showEvent(shown *feed, from agent.Name, event loop.Event) {
+	var images []string
+	if from == agent.LeadName {
+		images = imagesIn(event)
+	}
+	c.update(func() {
+		c.noticeEnd(from, event, shown.turn.started)
+		shown.images = images
+		shown.show(from, event)
 	})
 }
 
@@ -130,14 +131,13 @@ func closeReplaced(previous *agent.Agent, openingFailed error) {
 }
 
 func (c *chat) begin(opened *agent.Agent, next *feed, firstMessage string) {
-	next.titleDirty = true
+	next.hasNewTitle = true
 	if c.lead == nil {
 		next.entries = append(next.entries, c.feed.entries...)
 	}
 	c.needsRedraw = c.lead != nil
 	c.lead, c.feed = opened, next
-	c.mcpStamp = mcpConfigStamp(c.launch.options.Home, c.launch.options.Directory)
-	c.mcpReloading = false
+	c.servers = {stamp: serverStamp(c.launch.options.Home, c.launch.options.Directory)}
 	for _, problem := range opened.Problems() {
 		next.fail(problem)
 	}
@@ -164,93 +164,19 @@ func (c *chat) finishWork(report func(), err error) {
 	case err == nil:
 		report()
 	case errors.Is(err, context.Canceled):
-		c.feed.note(tr("stopped"))
+		c.feed.note(say.stopped)
 	default:
 		c.feed.fail(err)
 	}
 }
 
-const (
-	frameInterval   = 16 * time.Millisecond
-	spinnerInterval = 160 * time.Millisecond
-)
-
-func (c *chat) drawUntil(ctx context.Context) {
-	spinning := time.NewTicker(spinnerInterval)
-	defer spinning.Stop()
-	resized := make(chan os.Signal, 1)
-	signal.Notify(resized, syscall.SIGWINCH)
-	for ctx.Err() == nil {
-		c.draw()
-		time.Sleep(frameInterval)
-		select {
-		case <-c.changed:
-		case <-spinning.C:
-		case <-resized:
-		case <-ctx.Done():
-		}
-	}
-}
-
-const settledAfter = 60 * time.Millisecond
-
-func (c *chat) draw() {
-	c.mutex.Lock()
-	size := currentSize()
-	if size != c.size {
-		c.size, c.resizedAt, c.needsRedraw = size, time.Now(), true
-	}
-	if time.Since(c.resizedAt) < settledAfter {
-		c.mutex.Unlock()
-		return
-	}
-	finished, isRedraw := c.feed.takeNew(size.columns-1, c.needsRedraw), c.needsRedraw
-	c.needsRedraw = false
-	title := ""
-	showTitle := false
-	if c.lead != nil && c.feed.titleDirty {
-		c.feed.titleDirty = false
-		title = terminalWindowTitle(c.lead.SessionTitle())
-		showTitle = true
-	}
-	notifies := c.notifies
-	c.notifies = nil
-	checkMCP := false
-	lead := c.lead
-	if lead != nil && !c.mcpReloading && time.Since(c.mcpChecked) >= time.Second && !lead.IsAnyoneBusy() {
-		c.mcpChecked = time.Now()
-		checkMCP = true
-	}
-	live := c.view(size.columns-1, size.rows)
-	c.mutex.Unlock()
-	if c.display.draw(finished, live, isRedraw) != nil {
-		c.quit()
-	}
-	if showTitle && title != "" {
-		c.writeTerminalTitle(title)
-	}
-	c.sendNotifications(notifies)
-	if checkMCP {
-		c.reloadMCPIfChanged(lead)
-	}
-}
-
 func (c *chat) close() error {
+	c.stopForks()
 	c.mutex.Lock()
-	c.isClosed = true
-	cancels := slices.Clone(c.cancelForks)
-	c.cancelForks = nil
-	c.mutex.Unlock()
-	for _, cancel := range cancels {
-		cancel()
-	}
-	c.forks.Wait()
-	c.mutex.Lock()
-	lead := c.lead
-	finished := c.feed.takeNew(c.size.columns-1, false)
+	lead, finished := c.lead, c.feed.takeNew(c.size.columns-1, false)
 	c.mutex.Unlock()
 	c.display.draw(finished, {lines: {""}}, false)
-	c.writeTerminalTitle(defaultTerminalTitle())
+	c.writeTerminalTitle(say.mascot)
 	if lead == nil {
 		return nil
 	}

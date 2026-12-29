@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
+	"github.com/jeonghyeon-net/whale/agent/mcp"
 	"github.com/jeonghyeon-net/whale/agent/session"
 	"github.com/jeonghyeon-net/whale/agent/skill"
 )
@@ -16,7 +17,6 @@ const (
 	shareOfToolText      = 20
 	DefaultContextTokens = 200_000
 	DefaultOutputTokens  = 32_768
-	maxSummaryMaxTokens  = 4_096
 )
 
 type model struct {
@@ -26,6 +26,7 @@ type model struct {
 	outputTokens   int
 	maxOutputBytes int
 	skills         skill.Skills
+	servers        *mcp.Servers
 	setup          session.Setup
 }
 
@@ -49,27 +50,38 @@ func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
 	if efforts := found.Efforts(); route.Effort != "" && len(efforts) > 0 && !slices.Contains(efforts, route.Effort) {
 		return nil, fmt.Errorf("%s has no reasoning effort %q; it has %v", route.Path(), route.Effort, efforts)
 	}
-	contextBudget := cmp.Or(t.options.ContextTokens, DefaultContextTokens)
-	if found.ContextTokens() > 0 {
-		contextBudget = min(contextBudget, found.ContextTokens())
-	}
-	outputBudget := cmp.Or(t.options.OutputTokens, DefaultOutputTokens)
-	if found.OutputTokens() > 0 {
-		outputBudget = min(outputBudget, found.OutputTokens())
-	}
-	if outputBudget >= contextBudget {
-		outputBudget = max(contextBudget/4, 1)
-	}
-	opened := &model{
+	contextTokens, outputTokens := t.options.budgets(found)
+	opened := model{
 		Model: found, route: route,
-		contextTokens: contextBudget, outputTokens: outputBudget,
-		maxOutputBytes: contextBudget * bytesPerToken / shareOfToolText,
+		contextTokens: contextTokens, outputTokens: outputTokens,
+		maxOutputBytes: contextTokens * bytesPerToken / shareOfToolText,
 	}
 	opened.skills = skill.New(t.options.Home, t.options.Directory, opened.maxOutputBytes)
 	if t.servers == nil {
-		t.openServers(opened.maxOutputBytes)
+		t.servers = t.openServers(opened.maxOutputBytes)
 	}
-	opened.setup = {System: t.systemPrompt(opened), Tools: loop.Definitions(t.newAgent("", opened).tools(opened))}
-	t.models[route] = opened
-	return opened, nil
+	t.models[route] = t.equip(opened, t.servers)
+	return t.models[route], nil
+}
+
+func (t *team) equip(bare model, servers *mcp.Servers) *model {
+	bare.servers = servers
+	bare.setup = {System: t.systemPrompt(&bare), Tools: loop.Definitions(t.newAgent("", &bare).tools(&bare))}
+	return &bare
+}
+
+func (o Options) budgets(found loop.Model) (contextTokens, outputTokens int) {
+	contextTokens = atMost(cmp.Or(o.ContextTokens, DefaultContextTokens), found.ContextTokens())
+	outputTokens = atMost(cmp.Or(o.OutputTokens, DefaultOutputTokens), found.OutputTokens())
+	if outputTokens >= contextTokens {
+		outputTokens = max(contextTokens/4, 1)
+	}
+	return contextTokens, outputTokens
+}
+
+func atMost(wanted, limit int) int {
+	if limit <= 0 {
+		return wanted
+	}
+	return min(wanted, limit)
 }

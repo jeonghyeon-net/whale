@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -16,10 +16,7 @@ func (c *chat) submit() (sentToLead bool) {
 	if text == "" {
 		return false
 	}
-	if c.busy == startingUp && !strings.HasPrefix(text, "/") {
-		return false
-	}
-	if c.consumeSubmittedPath(text) {
+	if c.isStarting() && !strings.HasPrefix(text, "/") {
 		return false
 	}
 	c.suggested = {}
@@ -70,11 +67,11 @@ func (c *chat) runShell(command string) {
 		return
 	}
 	if c.busy != "" {
-		c.feed.fail(errors.New(trf("err_still_busy_fmt", c.busy)))
+		c.feed.fail(fmt.Errorf(say.errStillBusy, c.busy))
 		return
 	}
 	lead := c.lead
-	c.inBackground("running the command", func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busyRunningCommand, func(ctx context.Context) (report func(), err error) {
 		output, err := lead.RunShell(ctx, command)
 		return func() { c.showShell(command, output) }, err
 	})

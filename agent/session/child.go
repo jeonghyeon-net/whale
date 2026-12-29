@@ -6,19 +6,21 @@ import (
 )
 
 func (s *Session) Spawn(setup Setup, options Options) (*Session, error) {
-	first := start{Directory: s.directory, Parent: s.name, Kind: "subagent"}
+	first := start{Directory: s.directory, Parent: s.name, Kind: subagentLog}
 	return create(s.folder, newChildName(), options, record{Start: &first}, record{Setup: &setup})
 }
 
-func (s *Session) Fork(options Options) (*Session, error) {
-	return s.fork(options, "subagent")
+func (s *Session) Fork(options Options) (*Session, error) { return s.fork(subagentLog, options) }
+
+func (s *Session) ForkForUser(options Options) (*Session, error) {
+	forked, err := s.fork(userFork, options)
+	if title := s.Title(); err == nil && title != "" {
+		err = forked.SetTitle(title)
+	}
+	return forked, err
 }
 
-func (s *Session) ForkSession(options Options) (*Session, error) {
-	return s.fork(options, "fork")
-}
-
-func (s *Session) fork(options Options, kind string) (*Session, error) {
+func (s *Session) fork(kind childKind, options Options) (*Session, error) {
 	history, end, err := s.finishedSteps()
 	if err != nil {
 		return nil, err
@@ -27,18 +29,11 @@ func (s *Session) fork(options Options, kind string) (*Session, error) {
 		return nil, err
 	}
 	first := start{Directory: s.directory, Parent: s.name, InheritedUntil: end, Kind: kind}
-	childLog, err := createLogWith(s.folder, newChildName(), record{Start: &first})
+	child, err := createLogWith(s.folder, newChildName(), record{Start: &first})
 	if err != nil {
 		return nil, err
 	}
-	child, err := newSession(childLog, s.directory, history, options)
-	if err != nil {
-		return nil, err
-	}
-	if title := s.Title(); title != "" {
-		_ = child.SetTitle(title)
-	}
-	return child, nil
+	return newSession(child, s.directory, history, options)
 }
 
 func newChildName() fileName {

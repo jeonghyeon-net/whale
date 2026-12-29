@@ -8,15 +8,28 @@ import (
 
 const contextLines = 3
 
-func (f *feed) fileLines(path string) []string {
+func (f *feed) fileLines(path string) []string { return splitLines(f.fileText(path)) }
+
+func (f *feed) fileText(path string) string {
 	if f.isReplaying {
-		return nil
+		return ""
 	}
 	content, err := os.ReadFile(resolve("", f.directory, path))
 	if err != nil {
-		return nil
+		return ""
 	}
-	return splitLines(string(content))
+	return clean(string(content))
+}
+
+func inWholeLines(content, old, new string) (oldLines, newLines []string) {
+	at := strings.Index(content, new)
+	if at >= 0 && new != "" {
+		before, after := content[:at], content[at+len(new):]
+		before = before[strings.LastIndexByte(before, '\n')+1:]
+		after, _, _ = strings.Cut(after, "\n")
+		old, new = before+old+after, before+new+after
+	}
+	return splitLines(old), splitLines(new)
 }
 
 func (f *feed) withPlace(path string, changed change) change {

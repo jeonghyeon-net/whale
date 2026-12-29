@@ -1,7 +1,6 @@
 package session
 
 import (
-	"bufio"
 	"cmp"
 	"errors"
 	"io/fs"
@@ -12,7 +11,10 @@ import (
 	"time"
 )
 
-const maxOverviewRecords = 20
+const (
+	maxOverviewMessages = 20
+	reminderStart       = "<system-reminder>"
+)
 
 type Overview struct {
 	Path         string
@@ -21,6 +23,8 @@ type Overview struct {
 	Title        string
 	LastUsed     time.Time
 }
+
+func (o Overview) Name() string { return cmp.Or(o.Title, oneLine(o.FirstMessage)) }
 
 func Recent(root string, limit int) ([]Overview, error) {
 	folders, err := os.ReadDir(root)
@@ -32,48 +36,42 @@ func Recent(root string, limit int) ([]Overview, error) {
 	}
 	var found []Overview
 	for _, folder := range folders {
-		directory := filepath.Join(root, folder.Name())
-		entries, err := os.ReadDir(directory)
-		if err != nil {
-			continue
-		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if entry.IsDir() || !strings.HasSuffix(name, fileExtension) {
-				continue
-			}
-			path := filepath.Join(directory, name)
-			if name == string(mainFile) || isVisibleFork(path) {
-				found = appendUsed(found, path)
-			}
-		}
+		found = appendUsed(found, filepath.Join(root, folder.Name()))
 	}
 	slices.SortFunc(found, func(a, b Overview) int { return cmp.Compare(b.LastUsed.UnixNano(), a.LastUsed.UnixNano()) })
 	return describeFirst(found, limit), nil
 }
 
-func isVisibleFork(path string) bool {
+func appendUsed(found []Overview, folder string) []Overview {
+	files, _ := os.ReadDir(folder)
+	isOther := func(file fs.DirEntry) bool {
+		return file.Name() != string(mainFile) && !isUserFork(filepath.Join(folder, file.Name()))
+	}
+	for _, file := range slices.DeleteFunc(files, isOther) {
+		found = append(found, {Path: filepath.Join(folder, file.Name()), LastUsed: usedAt(file)})
+	}
+	return found
+}
+
+func usedAt(file fs.DirEntry) time.Time {
+	info, err := file.Info()
+	if err != nil {
+		return {}
+	}
+	return info.ModTime()
+}
+
+func isUserFork(path string) bool {
+	if filepath.Ext(path) != fileExtension {
+		return false
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return false
 	}
 	defer file.Close()
 	first, err := readStart(file)
-	return err == nil && first.Kind == "fork"
-}
-
-func appendUsed(found []Overview, path string) []Overview {
-	info, err := os.Stat(path)
-	if err != nil {
-		return found
-	}
-	one := Overview{Path: path, LastUsed: info.ModTime()}
-	if titlePath := titleSidecar(path); titlePath != "" {
-		if data, err := os.ReadFile(titlePath); err == nil {
-			one.Title = normalizeTitle(string(data))
-		}
-	}
-	return append(found, one)
+	return err == nil && first.Kind == userFork
 }
 
 func describeFirst(found []Overview, limit int) []Overview {
@@ -93,49 +91,28 @@ func appendDescribed(described []Overview, one Overview) []Overview {
 }
 
 func (o *Overview) describe() error {
-	seen := map[string]bool{}
-	for path := o.Path; path != "" && !seen[path]; {
-		seen[path] = true
-		parent, err := o.describeFile(path)
-		if err != nil {
-			return err
-		}
-		if o.FirstMessage != "" || parent == "" {
-			break
-		}
-		path = filepath.Join(filepath.Dir(path), filepath.Base(string(parent)))
+	files, err := openLineage(filepath.Dir(o.Path), fileName(filepath.Base(o.Path)), 1<<62)
+	if err != nil {
+		return err
 	}
-	if o.Directory == "" {
-		return errors.New("this is not a readable session log")
-	}
-	return nil
+	defer files.close()
+	first, err := readStart(files[len(files)-1].file)
+	o.Directory, o.Title = first.Directory, readTitle(o.Path)
+	o.FirstMessage = files.firstUserText()
+	return err
 }
 
-func (o *Overview) describeFile(path string) (parent fileName, err error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
+func (l lineage) firstUserText() string {
+	var last Said
+	seen := 0
+	l.transcript(func(said Said, _ error) bool {
+		last, seen = said, seen+1
+		return said.Speaker != User && seen < maxOverviewMessages
+	})
+	if last.Speaker != User {
+		return ""
 	}
-	defer file.Close()
-	lines := bufio.NewReader(file)
-	for count := 0; count < maxOverviewRecords; count++ {
-		line, readErr := lines.ReadBytes('\n')
-		if len(line) > 0 {
-			if read, decodeErr := decodeRecord(line); decodeErr == nil {
-				if read.Start != nil && o.Directory == "" {
-					o.Directory, parent = read.Start.Directory, read.Start.Parent
-				}
-				if read.User != nil && o.FirstMessage == "" {
-					if text := read.User.text(); !strings.HasPrefix(text, "<system-reminder>") {
-						o.FirstMessage = text
-						break
-					}
-				}
-			}
-		}
-		if readErr != nil {
-			break
-		}
-	}
-	return parent, nil
+	return last.Text
 }
+
+func isReminder(text string) bool { return strings.HasPrefix(text, reminderStart) }

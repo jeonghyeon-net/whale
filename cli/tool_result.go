@@ -19,22 +19,22 @@ func (r *toolReport) describeResult(call session.ToolCall, result string, took t
 	case "write":
 		r.describeWritten(call)
 	case "read":
-		r.summarize(trf("result_read_fmt", countLabel(len(numberedLine.FindAllString(result, -1)), "line")), result)
-	case "read_image":
+		r.summarize(fmt.Sprintf(say.resultRead, say.lines.of(len(numberedLine.FindAllString(result, -1)))), result)
+	case "read_image", "set_session_title":
 	case "glob":
-		r.summarize(trf("result_found_files_fmt", countLabel(foundLines(result), "file")), result)
+		r.summarize(fmt.Sprintf(say.resultFoundFiles, say.files.of(foundLines(result))), result)
 	case "grep":
-		r.summarize(trf("result_found_lines_fmt", countLabel(len(matchedLine.FindAllString(result, -1)), "line")), result)
+		r.summarize(fmt.Sprintf(say.resultFoundLines, say.lines.of(len(matchedLine.FindAllString(result, -1)))), result)
 	case "web_search":
-		r.summarize(trf("result_search_fmt", inTime(took)), result)
+		r.summarize(fmt.Sprintf(say.resultSearch, inTime(took)), result)
 	case "web_fetch":
-		r.summarize(trf("result_fetched_fmt", float64(len(result))/1000, inTime(took)), result)
+		r.summarize(fmt.Sprintf(say.resultFetched, float64(len(result))/1000, inTime(took)), result)
 	case "skill":
 		r.painted = dim
-		r.summary = []string{tr("result_skill")}
+		r.summary = []string{say.resultSkill}
 	case "wait_agent":
 		r.painted = dim
-		r.title, r.summary = "", []string{trf("result_waited_fmt", inTime(took))}
+		r.title, r.summary = "", []string{fmt.Sprintf(say.resultWaited, humanDuration(took))}
 	default:
 		r.describeOutput(result)
 	}
@@ -44,15 +44,12 @@ func (r *toolReport) describeOutput(result string) {
 	r.painted = plain
 	if strings.HasPrefix(result, "started ") {
 		r.painted = dim
-		r.summary = []string{tr("result_background")}
+		r.summary = []string{say.resultBackground}
 		return
 	}
 	if output, code, hasFailed := cutExitCode(result); hasFailed {
 		r.mark, r.painted = red, red
-		result = strings.TrimSpace(trf("result_error_fmt", trf("exit_code_fmt", code)))
-		if output != "" {
-			result += "\n" + output
-		}
+		result = strings.TrimSpace(fmt.Sprintf(say.resultError, fmt.Sprintf(say.exitCode, code)) + "\n" + output)
 	}
 	r.preview(result)
 }
@@ -79,7 +76,7 @@ const previewedWrittenLines = 10
 func (r *toolReport) describeWritten(call session.ToolCall) {
 	lines := splitLines(argumentsOf(call)["content"])
 	r.painted = plain
-	r.summary = []string{dim.paint(trf("result_written_fmt", countLabel(len(lines), "line"), r.title))}
+	r.summary = []string{dim.paint(fmt.Sprintf(say.resultWritten, say.lines.of(len(lines)), r.title))}
 	for index, line := range lines[:min(len(lines), previewedWrittenLines)] {
 		r.summary = append(r.summary, dim.paint(fmt.Sprintf("%*d ", len(fmt.Sprint(len(lines))), index+1))+" "+strings.Clone(line))
 	}
@@ -98,5 +95,5 @@ func inTime(took time.Duration) string {
 	if took < time.Second {
 		return ""
 	}
-	return trf("in_time_fmt", humanDuration(took))
+	return fmt.Sprintf(say.inTime, humanDuration(took))
 }

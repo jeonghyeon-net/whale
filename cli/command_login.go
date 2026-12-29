@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"strings"
 	"sync/atomic"
 
@@ -13,7 +14,7 @@ func (c *chat) login(argument string) {
 	provider, account, _ := strings.Cut(argument, " ")
 	asked := login{home: c.launch.options.Home, provider: loop.ProviderName(provider), account: loop.AccountName(strings.TrimSpace(account))}
 	providers := c.launch.options.Providers
-	c.inBackground("signing in", func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busySigningIn, func(ctx context.Context) (report func(), err error) {
 		asked, opened, err := c.runLogin(ctx, asked, providers)
 		return func() { c.useProvider(asked, opened) }, err
 	})
@@ -37,7 +38,7 @@ func (c *chat) completeLogin(ctx context.Context, asked login) (login, error) {
 		return asked, err
 	}
 	if asked.account == "" {
-		answer, problem := c.wait(ctx, &picker{title: tr("picker_account_name"), choices: {{label: "main"}}, takesText: true})
+		answer, problem := c.wait(ctx, &picker{title: say.pickerAccountName, choices: {{label: "main"}}, takesText: true})
 		asked.account, err = loop.AccountName(cmp.Or(answer.text, "main")), problem
 	}
 	return asked, err
@@ -49,7 +50,7 @@ func (c *chat) askProvider(ctx context.Context) (loop.ProviderName, error) {
 	for _, name := range names {
 		choices = append(choices, {label: string(name)})
 	}
-	answer, err := c.wait(ctx, &picker{title: tr("picker_provider"), choices: choices})
+	answer, err := c.wait(ctx, &picker{title: say.pickerProvider, choices: choices})
 	if err != nil {
 		return "", err
 	}
@@ -57,7 +58,7 @@ func (c *chat) askProvider(ctx context.Context) (loop.ProviderName, error) {
 }
 
 func (c *chat) askKey(ctx context.Context, provider loop.ProviderName) (string, error) {
-	answer, err := c.wait(ctx, &picker{title: trf("picker_api_key_fmt", provider), takesText: true, isSecret: true})
+	answer, err := c.wait(ctx, &picker{title: fmt.Sprintf(say.pickerApiKey, provider), takesText: true, isSecret: true})
 	return answer.text, err
 }
 
@@ -78,7 +79,7 @@ func (c *chat) waitForPaste(ctx context.Context, stop context.CancelFunc, pasted
 		return
 	}
 	defer isWaiting.Store(false)
-	answer, err := c.wait(ctx, &picker{title: tr("sign_in_page_title"), takesText: true})
+	answer, err := c.wait(ctx, &picker{title: say.signInPageTitle, takesText: true})
 	if err != nil {
 		stop()
 		return
@@ -87,7 +88,7 @@ func (c *chat) waitForPaste(ctx context.Context, stop context.CancelFunc, pasted
 }
 
 func (c *chat) useProvider(signedIn login, opened loop.Provider) {
-	c.feed.note(trf("signed_in_fmt", signedIn.provider, signedIn.account))
+	c.feed.note(fmt.Sprintf(say.signedIn, signedIn.provider, signedIn.account))
 	isNew := c.launch.options.Providers[signedIn.provider] != opened
 	c.launch.options.Providers = withProvider(c.launch.options.Providers, signedIn.provider, opened)
 	if c.lead == nil {

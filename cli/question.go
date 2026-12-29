@@ -93,7 +93,7 @@ func describeAnswer(answer ask_user_question.Answer) string {
 		parts = append(parts, answer.Custom)
 	}
 	if len(parts) == 0 {
-		return tr("answer_skipped")
+		return say.answerSkipped
 	}
 	return strings.Join(parts, ", ")
 }
@@ -101,6 +101,6 @@ func describeAnswer(answer ask_user_question.Answer) string {
 func (f *feed) showAnswered(question, answer string) {
 	f.add(noteEntry, func(shown frame) []string {
 		line := "· " + clean(question) + " → " + clean(answer)
-		return append([]string{"● " + tr("question_answered_fmt")}, replyLines(wrapWords(line, shown.columns-replyWidth))...)
+		return append([]string{accent.paint(say.questionAnswered)}, replyLines(wrapWords(line, shown.columns-replyWidth))...)
 	})
 }

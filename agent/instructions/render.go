@@ -35,14 +35,14 @@ func (c chain) budgetNotice(maxBytes int, root string) []string {
 		return nil
 	}
 	notice := fmt.Sprintf("Workspace instruction budget %d bytes: %s", maxBytes, strings.Join(parts, "; "))
-	return []string{notice + "\nRead these files for the rest. Project files are named relative to " + root + "."}
+	return {notice + "\nRead these files for the rest. Project files are named relative to " + root + "."}
 }
 
 func unreadableNotice(names []string, maxBytes int) []string {
 	if len(names) == 0 {
 		return nil
 	}
-	return []string{"Workspace instructions that could not be read as text: " + list(names, maxBytes)}
+	return {"Workspace instructions that could not be read as text: " + list(names, maxBytes)}
 }
 
 func list(names []string, maxBytes int) string {

@@ -19,4 +19,4 @@ func (a *Agent) RunShell(ctx context.Context, command string) (string, error) {
 	return bash.Tool{Directory: a.team.options.Directory, Jobs: a.jobs}.Run(ctx, arguments)
 }
 
-func (a *Agent) DescribeServers() string { return a.team.servers.Describe() }
+func (a *Agent) DescribeServers() string { return a.currentModel().servers.Describe() }

@@ -72,10 +72,7 @@ func (p *picker) press(pressed key) (isDone bool) {
 	default:
 		before := p.typed.String()
 		p.typed.press(pressed)
-		if p.typed.String() != before {
-			p.current = 0
-		}
-		p.current = max(0, min(p.current, len(p.matching())-1))
+		p.current *= amount(p.typed.String() == before)
 	}
 	return false
 }
@@ -152,11 +149,11 @@ func (c choice) row(mark string, isCurrent bool, columns int) string {
 func (p *picker) hint() string {
 	switch {
 	case p.isMulti:
-		return tr("picker_hint_multi")
+		return say.pickerHintMulti
 	case p.takesText && len(p.choices) == 0:
-		return tr("picker_hint_confirm")
+		return say.pickerHintConfirm
 	case p.takesText:
-		return tr("picker_hint_text")
+		return say.pickerHintText
 	}
-	return tr("picker_hint_filter")
+	return say.pickerHintFilter
 }

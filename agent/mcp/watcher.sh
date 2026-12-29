@@ -26,10 +26,17 @@ signal_all() {
 	[ "$known" ]
 }
 
-for signal in TERM KILL; do
-	signal_all $signal
-	for _ in {1..40}; do
+wait_for_end() {
+	for _ in $(seq "$1"); do
 		signal_all 0 || exit
 		sleep 0.05
 	done
-done
+}
+
+signal_all 0 || exit
+exec 3>&-
+wait_for_end 10
+signal_all TERM
+wait_for_end 40
+signal_all KILL
+wait_for_end 40

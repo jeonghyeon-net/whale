@@ -41,7 +41,7 @@ func textFrom(directory string, line []byte) []string {
 	if json.Unmarshal(line, &read) != nil || read.Directory != directory {
 		return nil
 	}
-	return []string{read.Text}
+	return {read.Text}
 }
 
 func saveHistory(home, directory, text string) error {
@@ -70,6 +70,6 @@ func (c *chat) searchHistory() {
 		return wasKnown
 	})
 	if len(newestFirst) > 0 {
-		c.pick(choosing(tr("picker_search_prompts"), newestFirst, c.editor.set))
+		c.pick(choosing(say.pickerSearchPrompts, newestFirst, c.editor.set))
 	}
 }

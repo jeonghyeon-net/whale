@@ -7,20 +7,26 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 )
 
 const defaultMaxSilence = 30 * time.Second
 
-func (s *Service) search(parent context.Context, query query, maxResults int) (answer, error) {
-	if s.find != nil {
-		return s.find(parent, query, maxResults)
+func (s *Service) search(ctx context.Context, query query, count int) (answer, error) {
+	if s.find == nil {
+		return s.searchMCP(ctx, query, count)
 	}
-	return s.searchMCP(parent, query, maxResults)
+	found, err := s.find(ctx, s, query, count)
+	found.sources = slices.DeleteFunc(found.sources, source.isUnusable)
+	if err == nil && len(found.sources) == 0 {
+		err = errNoSources
+	}
+	return found, err
 }
 
-func (s *Service) searchMCP(parent context.Context, query query, maxResults int) (answer, error) {
-	body, err := s.encodeCall(query, maxResults)
+func (s *Service) searchMCP(parent context.Context, query query, count int) (answer, error) {
+	body, err := s.encodeCall(query, count)
 	if err != nil {
 		return {}, err
 	}

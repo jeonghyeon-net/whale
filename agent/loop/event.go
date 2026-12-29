@@ -21,6 +21,7 @@ type (
 	ToolFinished struct {
 		CallID session.ToolCallID
 		Result ToolText
+		Files  []session.Content
 		Err    error
 	}
 	TurnFinished struct {

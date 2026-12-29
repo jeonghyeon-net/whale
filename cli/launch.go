@@ -4,68 +4,44 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"flag"
-	"os"
-	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent"
-	"github.com/jeonghyeon-net/whale/agent/loop"
-	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func errNoSession() error { return errors.New(tr("err_no_session")) }
+func errNoSession() error { return errors.New(say.errNoSession) }
 
 type launch struct {
-	options       agent.Options
-	isContinued   bool
-	firstMessage  string
-	sessionKeep   int
-	notifications bool
+	options      agent.Options
+	isContinued  bool
+	firstMessage string
+	sessionKeep  int
+	notifies     bool
 }
 
 func readLaunch(home, directory string, arguments []string) (launch, error) {
+	asked := readFlags(arguments)
 	saved, err := readSettings(home)
-	if err != nil {
+	if err := cmp.Or(err, asked.applyTo(&saved)); err != nil {
 		return {}, err
-	}
-	flags := flag.NewFlagSet("whale", flag.ExitOnError)
-	model := flags.String("m", "", "`provider/model` to use")
-	effort := flags.String("e", "", "reasoning `effort`")
-	isContinued := flags.Bool("c", false, "continue the last session of this directory")
-	language := flags.String("lang", "", "language: en, ko, ja, zh-Hans, zh-Hant")
-	timezone := flags.String("tz", "", "timezone name, for example Asia/Seoul")
-	contextTokens := flags.Int("context-tokens", 0, "context token budget (capped by model support)")
-	outputTokens := flags.Int("output-tokens", 0, "maximum output tokens per reply (capped by model support)")
-	flags.Usage = func() {
-		os.Stderr.WriteString("whale [-m provider/model] [-e effort] [-c] [-lang code] [-tz zone] [--context-tokens N] [--output-tokens N] [message]\nwhale models | usage | login <provider> <account>\n\n")
-		flags.PrintDefaults()
-	}
-	flags.Parse(arguments)
-	if *contextTokens < 0 || *outputTokens < 0 {
-		return {}, errors.New("--context-tokens and --output-tokens must not be negative")
-	}
-	if err := configureLocale(cmp.Or(*language, os.Getenv("WHALE_LANG"), saved.Language), cmp.Or(*timezone, os.Getenv("WHALE_TZ"), saved.Timezone)); err != nil {
-		return {}, err
-	}
-	if *contextTokens > 0 {
-		saved.Limits.ContextTokens = *contextTokens
-	}
-	if *outputTokens > 0 {
-		saved.Limits.OutputTokens = *outputTokens
 	}
 	options, err := saved.options(home, directory)
-	options.Location = currentLocation()
 	if err != nil {
 		return {}, err
 	}
-	options.Route, err = modelChoice{*model, loop.Effort(*effort)}.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
-	return {options: options, isContinued: *isContinued, firstMessage: strings.Join(flags.Args(), " "), sessionKeep: saved.sessionKeep(), notifications: saved.notificationsEnabled()}, err
+	options.Route, err = asked.model.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
+	keep := cmp.Or(saved.Sessions.Keep, defaultSessionKeep)
+	return {options: options, isContinued: asked.isContinued, firstMessage: asked.message, sessionKeep: keep, notifies: !saved.Notifications.Disabled}, err
 }
 
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {
-	if l.sessionKeep > 0 {
-		_, _ = session.Prune(agent.SessionsFolder(options.Home), "", l.sessionKeep)
+	opened, err := l.openSession(ctx, options)
+	if err == nil && l.sessionKeep > 0 {
+		go l.prune()
 	}
+	return opened, err
+}
+
+func (l launch) openSession(ctx context.Context, options agent.Options) (*agent.Agent, error) {
 	if !l.isContinued {
 		return agent.Start(ctx, options)
 	}

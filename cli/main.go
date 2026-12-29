@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,10 +26,8 @@ func run(ctx context.Context, arguments []string) error {
 		name = arguments[0]
 	}
 	switch name {
-	case "login":
-		return loginInTerminal(ctx, home, arguments[1:])
-	case "models", "usage":
-		return report(ctx, home, name)
+	case "login", "models", "usage":
+		return runOnce(ctx, home, name, arguments[1:])
 	}
 	launch, err := readLaunch(home, directory, arguments)
 	if err != nil {
@@ -38,6 +37,17 @@ func run(ctx context.Context, arguments []string) error {
 		return runChat(ctx, launch)
 	}
 	return runPipe(ctx, launch)
+}
+
+func runOnce(ctx context.Context, home, name string, arguments []string) error {
+	saved, err := readSettings(home)
+	if err := cmp.Or(err, flags{}.applyTo(&saved)); err != nil {
+		return err
+	}
+	if name == "login" {
+		return loginInTerminal(ctx, home, arguments)
+	}
+	return report(ctx, home, name)
 }
 
 func report(ctx context.Context, home, name string) error {

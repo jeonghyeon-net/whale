@@ -1,30 +1,21 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestMCPConfigStampChangesWhenFilesChange(t *testing.T) {
-	home, directory := t.TempDir(), t.TempDir()
-	before := mcpConfigStamp(home, directory)
-	global := filepath.Join(home, ".whale", "mcp.json")
-	if err := os.MkdirAll(filepath.Dir(global), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(global, []byte(`{"mcpServers":{}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	after := mcpConfigStamp(home, directory)
-	if before == after {
-		t.Fatal("stamp did not change after creating mcp.json")
-	}
-	project := filepath.Join(directory, ".mcp.json")
-	if err := os.WriteFile(project, []byte(`{"mcpServers":{}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if after == mcpConfigStamp(home, directory) {
-		t.Fatal("stamp did not change after creating project .mcp.json")
-	}
+func TestChangedServersAreReloaded(t *testing.T) {
+	c := chatIn(t)
+	c.lead = startLead(t, c)
+	c.servers.stamp = serverStamp(c.launch.options.Home, c.launch.options.Directory)
+	c.reloadChangedServers()
+	want(t, c.servers.isReloading, false)
+	write(t, filepath.Join(c.launch.options.Directory, ".mcp.json"), []byte(`{"mcpServers":{}}`))
+	c.servers.checked = {}
+	c.reloadChangedServers()
+	eventually(t, c, func() bool { return !c.servers.isReloading })
+	want(t, strings.Contains(visible(c.feed.takeNew(80, false)), say.mcpReloaded), true)
+	want(t, c.servers.stamp, serverStamp(c.launch.options.Home, c.launch.options.Directory))
 }

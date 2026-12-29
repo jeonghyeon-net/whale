@@ -1,10 +1,10 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -38,21 +38,13 @@ func Start(ctx context.Context, options Options) (*Agent, error) {
 }
 
 func Resume(ctx context.Context, path string, options Options) (*Agent, error) {
-	return start(ctx, options, func(lead *Agent) (*session.Session, error) { return lead.reopen(path) })
+	return start(ctx, options, func(lead *Agent) (*session.Session, error) {
+		return lead.open(path, session.UserMessage{Content: {{Text: restartNotice}}})
+	})
 }
 
 func Open(ctx context.Context, path string, options Options) (*Agent, error) {
-	return start(ctx, options, func(lead *Agent) (*session.Session, error) {
-		opened, err := session.Open(path, lead.sessionOptions(lead.currentModel()))
-		if err != nil {
-			return nil, err
-		}
-		if err := opened.Configure(lead.currentModel().setup); err != nil {
-			opened.Close()
-			return nil, err
-		}
-		return opened, nil
-	})
+	return start(ctx, options, func(lead *Agent) (*session.Session, error) { return lead.open(path) })
 }
 
 func start(ctx context.Context, options Options, open func(lead *Agent) (*session.Session, error)) (*Agent, error) {
@@ -72,25 +64,20 @@ func start(ctx context.Context, options Options, open func(lead *Agent) (*sessio
 		created.close()
 		return nil, errors.Join(err, opened.Close())
 	}
-	created.lead.run(opened, sessionIDFor(opened))
+	created.lead.run(opened, newSessionID(opened))
 	return created.lead, nil
 }
 
-func sessionIDFor(opened *session.Session) loop.SessionID {
-	path := opened.Path()
-	if filepath.Base(path) == "main.jsonl" {
-		return loop.SessionID(filepath.Base(filepath.Dir(path)))
-	}
-	return loop.SessionID(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-}
-
-func (a *Agent) reopen(path string) (*session.Session, error) {
+func (a *Agent) open(path string, notices ...session.Message) (*session.Session, error) {
 	opened, err := session.Open(path, a.sessionOptions(a.currentModel()))
 	if err != nil {
 		return nil, err
 	}
-	notice := session.UserMessage{Content: {{Text: restartNotice}}}
-	if err := errors.Join(opened.Configure(a.currentModel().setup), opened.Append(notice)); err != nil {
+	err = opened.Configure(a.currentModel().setup)
+	for _, notice := range notices {
+		err = cmp.Or(err, opened.Append(notice))
+	}
+	if err != nil {
 		return nil, errors.Join(err, opened.Close())
 	}
 	return opened, nil

@@ -20,20 +20,14 @@ func (t *team) systemPrompt(model *model) string {
 	parts := []string{
 		strings.TrimSpace(values.Replace(basePrompt)),
 		searchGuidance(),
-		sessionTitleGuidance,
-		sessionHistoryGuidance,
 		model.skills.Catalog(maxBytes),
-		t.servers.Instructions(maxBytes),
+		model.servers.Instructions(maxBytes),
 		memory.Prompt(options.Home, options.Directory, maxBytes),
 		instructions.Load(options.Home, options.Directory, maxBytes),
 	}
 	isEmpty := func(part string) bool { return part == "" }
 	return strings.Join(slices.DeleteFunc(parts, isEmpty), "\n\n")
 }
-
-const sessionHistoryGuidance = "Use the sessions tool — not bash or raw file reads — to list earlier sessions, read a prior conversation, or search what was discussed before."
-
-const sessionTitleGuidance = "Maintain the session title with set_session_title. Call it early in the first turn once the user's task is clear, and again only when the topic changes. Use 3–8 concise words in the user's language that name the concrete subject, not a generic label. Never mention the title or the tool call to the user."
 
 func searchGuidance() string {
 	if !grep.IsAvailable() {

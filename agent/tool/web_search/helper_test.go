@@ -68,3 +68,10 @@ func wantContains(t *testing.T, text, want string) {
 		t.Fatalf("got %.900q, want it to contain %q", text, want)
 	}
 }
+
+func wantText(t *testing.T, got, want string) {
+	t.Helper()
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

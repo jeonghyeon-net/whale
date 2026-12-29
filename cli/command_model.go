@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -17,7 +18,7 @@ func (c *chat) chooseModel(path string) {
 		return
 	}
 	launch := c.launch
-	c.inBackground("loading models", func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busyLoadingModels, func(ctx context.Context) (report func(), err error) {
 		paths, err := launch.modelPaths(ctx)
 		return func() { c.offerModels(paths, err) }, nil
 	})
@@ -29,11 +30,11 @@ func (c *chat) offerModels(paths []string, problem error) {
 	}
 	switch {
 	case len(paths) == 0:
-		c.feed.note(tr("note_no_models"))
+		c.feed.note(say.noteNoModels)
 	case len(paths) == 1 && c.lead == nil:
 		c.changeModel(paths[0], "")
 	default:
-		c.pick(choosing(tr("picker_model"), paths, func(path string) { c.changeModel(path, "") }))
+		c.pick(choosing(say.pickerModel, paths, func(path string) { c.changeModel(path, "") }))
 	}
 }
 
@@ -49,14 +50,14 @@ func (c *chat) changeModel(path string, effort loop.Effort) {
 		c.open(c.launch.open, c.launch.firstMessage)
 		return
 	}
-	c.inBackground("changing the model", func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busyChangingModel, func(ctx context.Context) (report func(), err error) {
 		return func() { c.useRoute(route) }, lead.ChangeModel(ctx, route)
 	})
 }
 
 func (c *chat) useRoute(route agent.Route) {
 	c.launch.options.Route = route
-	c.feed.note(trf("note_now_using_fmt", route.String()))
+	c.feed.note(fmt.Sprintf(say.noteNowUsing, route.String()))
 	c.remember(route)
 }
 
@@ -77,10 +78,10 @@ func (c *chat) chooseEffort(effort string) {
 		labels = append(labels, string(effort))
 	}
 	if len(labels) == 0 {
-		c.feed.note(tr("note_no_efforts"))
+		c.feed.note(say.noteNoEfforts)
 		return
 	}
-	c.pick(choosing(tr("picker_effort"), labels, func(label string) { c.changeModel(path, loop.Effort(label)) }))
+	c.pick(choosing(say.pickerEffort, labels, func(label string) { c.changeModel(path, loop.Effort(label)) }))
 }
 
 func (l launch) modelPaths(ctx context.Context) ([]string, error) {

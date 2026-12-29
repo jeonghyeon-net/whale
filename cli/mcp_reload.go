@@ -5,57 +5,63 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-func mcpConfigPaths(home, directory string) []string {
-	return []string{
-		filepath.Join(home, ".whale", "mcp.json"),
-		filepath.Join(directory, ".mcp.json"),
-	}
+const serverCheckInterval = time.Second
+
+type serverWatch struct {
+	stamp       string
+	checked     time.Time
+	isReloading bool
 }
 
-func mcpConfigStamp(home, directory string) string {
-	stamp := ""
-	for _, path := range mcpConfigPaths(home, directory) {
-		info, err := os.Stat(path)
-		if err != nil {
-			stamp += path + ":missing;"
-			continue
-		}
-		stamp += fmt.Sprintf("%s:%d:%d;", path, info.ModTime().UnixNano(), info.Size())
-	}
-	return stamp
+func serverStamp(home, directory string) string {
+	return fileStamp(filepath.Join(home, ".whale", "mcp.json")) + " " + fileStamp(filepath.Join(directory, ".mcp.json"))
 }
 
-func (c *chat) reloadMCPIfChanged(lead *agent.Agent) {
-	if lead == nil {
-		return
+func fileStamp(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
 	}
-	options := c.launch.options
-	stamp := mcpConfigStamp(options.Home, options.Directory)
+	return fmt.Sprint(info.ModTime().UnixNano(), info.Size())
+}
+
+func (c *chat) reloadChangedServers() {
 	c.mutex.Lock()
-	if c.mcpReloading || c.lead != lead || c.mcpStamp == stamp {
-		c.mutex.Unlock()
+	defer c.mutex.Unlock()
+	if c.lead == nil || c.servers.isReloading || time.Since(c.servers.checked) < serverCheckInterval || c.lead.IsAnyoneBusy() {
 		return
 	}
-	c.mcpReloading = true
-	c.mutex.Unlock()
-	go func() {
-		err := lead.ReloadMCPServers()
-		c.update(func() {
-			c.mcpReloading = false
-			if errors.Is(err, loop.ErrRunning) {
-				return
-			}
-			c.mcpStamp = stamp
-			if err != nil {
-				c.feed.fail(err)
-				return
-			}
-			c.feed.note(tr("mcp_reloaded"))
-		})
-	}()
+	c.servers.checked = time.Now()
+	stamp := serverStamp(c.launch.options.Home, c.launch.options.Directory)
+	if stamp != c.servers.stamp {
+		c.servers.isReloading = true
+		go c.reloadServers(c.lead, stamp)
+	}
+}
+
+func (c *chat) reloadServers(lead *agent.Agent, stamp string) {
+	err := lead.ReloadMCPServers()
+	c.update(func() { c.finishReload(lead, stamp, err) })
+}
+
+func (c *chat) finishReload(lead *agent.Agent, stamp string, err error) {
+	if c.lead != lead {
+		return
+	}
+	c.servers.isReloading = false
+	if errors.Is(err, loop.ErrRunning) {
+		return
+	}
+	c.servers.stamp = stamp
+	if err != nil {
+		c.feed.fail(err)
+		return
+	}
+	c.feed.note(say.mcpReloaded)
 }

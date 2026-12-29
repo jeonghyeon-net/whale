@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -24,18 +23,14 @@ func TestFailedCommandsAreMarked(t *testing.T) {
 	wantLines(t, report.summary, "Error: Exit code 2", "ls: no")
 }
 
-func TestKilledJobNoticeIsLocalized(t *testing.T) {
-	preserveLocale(t)
-	if err := configureLocale("ko", "UTC"); err != nil {
-		t.Fatal(err)
-	}
-	for _, text := range []string{
-		`background job bash-1 (bash: sleep 9) finished [status: killed, signal: killed]. No new output.`,
-		`background job bash-2 (bash: sleep 9) finished [status: killed, killed before exit]. No new output.`,
+func TestJobNoticesAreTranslated(t *testing.T) {
+	speak(t, "ko")
+	for text, wanted := range map[string]string{
+		"killed, signal: killed":     "강제 종료됐어요 (시그널: killed)",
+		"killed, killed before exit": "강제 종료됐어요 (종료 전 중단됐어요)",
+		"completed, exit code: 0; a process it left behind is still running, and its later output is not shown": "완료됐어요 (" + say.jobDetailLeftProcess + ")",
 	} {
-		_, line := shortNotice(text)
-		if !strings.Contains(line, "강제 종료됐어요") || strings.Contains(line, " killed ") {
-			t.Fatalf("notice not localized: %q", line)
-		}
+		_, line := shortNotice("background job bash-1 (bash: sleep 9) finished [status: " + text + "]. No new output.")
+		want(t, line, `백그라운드 명령 "sleep 9" `+wanted)
 	}
 }

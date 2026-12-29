@@ -2,43 +2,21 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"unicode"
 )
 
-func defaultTerminalTitle() string {
-	if name := cleanTerminalTitle(tr("app_name")); name != "" {
-		return name
+func titleSequence(title string) string { return "\x1b]2;" + withoutSequences(title) + "\x07" }
+
+func withoutSequences(text string) string {
+	isHidden := func(letter rune) bool {
+		return unicode.IsSpace(letter) || unicode.IsControl(letter) || unicode.Is(unicode.Cf, letter)
 	}
-	return "whale"
-}
-
-func terminalWindowTitle(sessionTitle string) string {
-	return cleanTerminalTitle(sessionTitle)
-}
-
-func cleanTerminalTitle(text string) string {
-	cleaned := strings.Map(func(letter rune) rune {
-		if unicode.IsControl(letter) || unicode.Is(unicode.Cf, letter) {
-			return ' '
-		}
-		return letter
-	}, text)
-	return strings.Join(strings.Fields(cleaned), " ")
-}
-
-func terminalTitleSequence(title string) string {
-	return "\x1b]2;" + cleanTerminalTitle(title) + "\x07"
+	return strings.Join(strings.FieldsFunc(text, isHidden), " ")
 }
 
 func (c *chat) writeTerminalTitle(title string) {
-	if !isTerminal(os.Stdout) {
-		return
+	if title != "" {
+		fmt.Fprint(c.display.output, titleSequence(title))
 	}
-	output := c.display.output
-	if output == nil {
-		output = os.Stdout
-	}
-	fmt.Fprint(output, terminalTitleSequence(title))
 }

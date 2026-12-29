@@ -1,40 +1,45 @@
 package main
 
-import (
-	"strings"
-)
+import "strings"
 
 type wrapper struct {
-	columns   int
-	lines     []string
-	line      strings.Builder
-	lineWidth int
-	word      strings.Builder
-	wordWidth int
-	style     string
-	wordStyle string
+	columns     int
+	breaksWords bool
+	lines       []string
+	line        strings.Builder
+	lineWidth   int
+	word        strings.Builder
+	wordWidth   int
+	style       string
+	wordStyle   string
 }
 
-func wrapWords(text string, columns int) []string {
-	w := wrapper{columns: max(columns, 1)}
-	for len(text) > 0 {
-		token, width, isStyle, isNewline := nextWidthToken(text)
-		text = text[len(token):]
-		switch {
-		case isNewline:
-			w.endWord()
-			w.breakLine(w.style)
-		case isStyle:
-			w.addStyle(token)
-		case token == " ":
-			w.addText(token, width)
-			w.endWord()
-		default:
-			w.addText(token, width)
-		}
+func wrap(text string, columns int) []string { return wrapText(text, columns, true) }
+
+func wrapWords(text string, columns int) []string { return wrapText(text, columns, false) }
+
+func wrapText(text string, columns int, breaksWords bool) []string {
+	w := wrapper{columns: max(columns, 1), breaksWords: breaksWords}
+	for one := range pieces(text) {
+		w.add(one)
 	}
 	w.endWord()
 	return append(w.lines, w.line.String())
+}
+
+func (w *wrapper) add(one piece) {
+	switch {
+	case one.text == "\n":
+		w.endWord()
+		w.breakLine(w.style)
+	case one.isStyle:
+		w.addStyle(one.text)
+	default:
+		w.addText(one.text, one.width)
+	}
+	if w.breaksWords || one.text == " " {
+		w.endWord()
+	}
 }
 
 func (w *wrapper) addStyle(sequence string) {
@@ -46,14 +51,14 @@ func (w *wrapper) addStyle(sequence string) {
 }
 
 func (w *wrapper) addText(text string, width int) {
-	isSpaceAtEnd := text == " " && w.lineWidth+w.wordWidth >= w.columns
+	isSpaceAtEnd := !w.breaksWords && text == " " && w.lineWidth+w.wordWidth >= w.columns
 	if isSpaceAtEnd {
 		return
 	}
 	if w.lineWidth+w.wordWidth+width > w.columns && w.lineWidth > 0 {
 		w.breakLine(w.wordStyle)
 	}
-	if w.wordWidth+width > w.columns {
+	if w.wordWidth > 0 && w.wordWidth+width > w.columns {
 		w.endWord()
 		w.breakLine(w.style)
 	}

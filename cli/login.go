@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
@@ -33,7 +34,7 @@ func (l login) run(ctx context.Context, known loop.Provider, guide loginGuide) (
 	}
 	signingIn, canSignIn := opened.(browserLogin)
 	if !canSignIn {
-		return nil, errors.New(trf("login_no_login_fmt", l.provider, settingsPath(l.home, l.provider)))
+		return nil, fmt.Errorf(say.loginNoLogin, l.provider, settingsPath(l.home, l.provider))
 	}
 	return opened, guide.signIn(ctx, func(ctx context.Context, show func(address string), pasted <-chan string) error {
 		return signingIn.Login(ctx, l.account, show, pasted)
@@ -60,7 +61,7 @@ func (l login) withKey(ctx context.Context, save keySaver, guide loginGuide) (lo
 
 func checkKey(key string) error {
 	if key == "" {
-		return errors.New(tr("login_no_key"))
+		return errors.New(say.loginNoKey)
 	}
 	return nil
 }

@@ -1,10 +1,12 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/mcp"
@@ -41,16 +43,11 @@ func newTeam(options Options) *team {
 	if options.SearchServices == nil {
 		options.SearchServices = web_search.DefaultServices()
 	}
-	return &team{options: options, models: map[Route]*model{}}
+	options.Location = cmp.Or(options.Location, time.Local)
+	return {options: options, models: map[Route]*model{}}
 }
 
-func (t *team) openServers(maxOutputBytes int) {
-	forAll := filepath.Join(t.options.Home, ".whale", "mcp.json")
-	forProject := filepath.Join(t.options.Directory, ".mcp.json")
-	t.servers = mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)
-}
-
-func (t *team) loadServers(maxOutputBytes int) *mcp.Servers {
+func (t *team) openServers(maxOutputBytes int) *mcp.Servers {
 	forAll := filepath.Join(t.options.Home, ".whale", "mcp.json")
 	forProject := filepath.Join(t.options.Directory, ".mcp.json")
 	return mcp.Open(context.Background(), t.options.Directory, maxOutputBytes, forAll, forProject)

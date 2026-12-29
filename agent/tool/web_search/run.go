@@ -1,52 +1,40 @@
 package web_search
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
-	"errors"
-	"fmt"
 	"sync"
 )
 
-const maxConcurrentQueries = 4
+const queriesAtOnce = 4
 
 func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
 	arguments, err := parseArguments(data)
 	if err != nil {
 		return "", err
 	}
-	maxResults := arguments.MaxResults
-	if maxResults == 0 {
-		maxResults = defaultMaxResults
-	}
-	budgeted := false
-	for _, service := range t.Services {
-		if service.find != nil {
-			budgeted = true
-			break
-		}
-	}
-	if budgeted {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, freeSearchBudget)
-		defer cancel()
-	}
-	outcomes := make([]outcome, len(arguments.Queries))
-	var searches sync.WaitGroup
-	slots := make(chan struct{}, maxConcurrentQueries)
-	for i, query := range arguments.Queries {
-		searches.Go(func() {
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			outcomes[i] = t.searchAnywhere(ctx, query, maxResults)
-		})
-	}
-	searches.Wait()
+	count := cmp.Or(arguments.MaxResults, defaultMaxResults)
+	outcomes := t.searchAll(ctx, arguments.Queries, count)
 	if ctx.Err() != nil {
-		if budgeted && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", fmt.Errorf("search timed out after %s: %w", freeSearchBudget, ctx.Err())
-		}
 		return "", ctx.Err()
 	}
-	return t.describe(outcomes, maxResults)
+	return t.describe(outcomes, count)
+}
+
+func (t Tool) searchAll(ctx context.Context, queries []query, count int) []outcome {
+	outcomes := make([]outcome, len(queries))
+	slots := make(chan struct{}, queriesAtOnce)
+	var searches sync.WaitGroup
+	for i, query := range queries {
+		slots <- struct{}{}
+		searches.Go(func() { outcomes[i] = t.searchThenLeave(ctx, query, count, slots) })
+	}
+	searches.Wait()
+	return outcomes
+}
+
+func (t Tool) searchThenLeave(ctx context.Context, query query, count int, slots <-chan struct{}) outcome {
+	defer func() { <-slots }()
+	return t.searchAnywhere(ctx, query, count)
 }

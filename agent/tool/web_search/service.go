@@ -19,7 +19,7 @@ type Service struct {
 	find     finder
 }
 
-type finder func(context.Context, query, int) (answer, error)
+type finder func(ctx context.Context, service *Service, text query, count int) (answer, error)
 
 type Argument string
 

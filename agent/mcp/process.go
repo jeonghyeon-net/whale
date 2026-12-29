@@ -91,9 +91,8 @@ func (p *process) waitForExit() {
 
 func (p *process) close() {
 	p.end(errClosed)
-	// Stop the watcher while the server is alive so it can find every descendant.
-	p.watcher.finish()
 	p.input.Close()
+	p.watcher.finish()
 }
 
 func (p *process) writeInput() {
@@ -101,6 +100,7 @@ func (p *process) writeInput() {
 	for err == nil && p.outbox.wait(p.alive) {
 		_, err = p.input.Write(p.outbox.take())
 	}
+	p.input.Close()
 	p.watcher.killAll()
 }
 

@@ -30,7 +30,7 @@ func blankAfter(lines []string) []string {
 	if len(lines) == 0 {
 		return nil
 	}
-	return []string{""}
+	return {""}
 }
 
 func blinking() style {

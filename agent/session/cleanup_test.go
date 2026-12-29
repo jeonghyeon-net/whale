@@ -3,117 +3,85 @@ package session
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
-func TestPruneKeepsNewestAndRemovesSidecars(t *testing.T) {
-	root := t.TempDir()
-	var sessions []*Session
-	for i := range 4 {
-		created, err := Create(root, "/work", testSetup, testOptions(instantSummary))
-		mustNot(t, err)
-		mustAppend(t, created, userText("question"))
-		if err := created.SetTitle("title"); err != nil {
-			t.Fatal(err)
-		}
-		sessions = append(sessions, created)
-		path := created.Path()
-		when := time.Date(2026, 1, 1+i, 0, 0, 0, 0, time.UTC)
-		if err := os.Chtimes(path, when, when); err != nil {
-			t.Fatal(err)
-		}
-		mustNot(t, created.Close())
-	}
-	other, err := Create(root, "/other", testSetup, testOptions(instantSummary))
+func createUsed(t *testing.T, root, directory string, day int) *Session {
+	t.Helper()
+	created, err := Create(root, directory, testSetup, testOptions(instantSummary))
 	mustNot(t, err)
-	mustNot(t, other.Close())
+	mustAppend(t, created, userText("question"))
+	mustNot(t, created.SetTitle("title"))
+	closeUsed(t, created, day)
+	return created
+}
 
-	removed, err := Prune(root, "/work", 2)
-	mustNot(t, err)
-	if len(removed) != 2 {
-		t.Fatalf("removed %d sessions: %+v", len(removed), removed)
-	}
-	for i, one := range sessions {
-		_, statErr := os.Stat(one.Path())
-		if i < 2 && !errors.Is(statErr, os.ErrNotExist) {
-			t.Fatalf("old session %d still exists: %v", i, statErr)
-		}
-		if i >= 2 && statErr != nil {
-			t.Fatalf("new session %d missing: %v", i, statErr)
-		}
-		if i < 2 {
-			if _, err := os.Stat(one.titlePath()); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("old title sidecar %d still exists: %v", i, err)
-			}
-		}
-	}
-	if _, err := os.Stat(other.Path()); err != nil {
-		t.Fatalf("other directory session removed: %v", err)
+func closeUsed(t *testing.T, used *Session, day int) {
+	t.Helper()
+	mustNot(t, used.Close())
+	when := time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)
+	mustNot(t, os.Chtimes(used.Path(), when, when))
+}
+
+func wantStored(t *testing.T, used *Session, isStored bool) {
+	t.Helper()
+	if _, err := os.Stat(used.Path()); isStored != (err == nil) {
+		t.Fatalf("%s is stored: %v, want %v", used.Path(), err == nil, isStored)
 	}
 }
 
-func TestDeleteRefusesLockedSession(t *testing.T) {
+func TestPruneKeepsTheNewestSessions(t *testing.T) {
 	root := t.TempDir()
-	locked, err := Create(root, "/work", testSetup, testOptions(instantSummary))
+	oldest, elsewhere := createUsed(t, root, "/a", 1), createUsed(t, root, "/b", 2)
+	middle, newest := createUsed(t, root, "/a", 3), createUsed(t, root, "/a", 4)
+	removed, err := Prune(root, "/a", 2)
 	mustNot(t, err)
-	defer locked.Close()
-	if err := Delete(locked.Path()); !errors.Is(err, ErrInUse) {
-		t.Fatalf("Delete locked got %v", err)
+	if len(removed) != 1 || removed[0].Path != oldest.Path() {
+		t.Fatalf("removed %+v", removed)
+	}
+	if _, err := os.Stat(filepath.Dir(oldest.Path())); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("files of the removed session are left")
+	}
+	_, err = Prune(root, "", 1)
+	mustNot(t, err)
+	wantStored(t, elsewhere, false)
+	wantStored(t, middle, false)
+	wantStored(t, newest, true)
+}
+
+func TestPruneKeepsWhatAForkInherits(t *testing.T) {
+	root := t.TempDir()
+	original, err := Create(root, "/a", testSetup, testOptions(instantSummary))
+	mustNot(t, err)
+	mustAppend(t, original, userText("the inherited question"))
+	forked, err := original.ForkForUser(testOptions(instantSummary))
+	mustNot(t, err)
+	closeUsed(t, original, 1)
+	closeUsed(t, forked, 9)
+	createUsed(t, root, "/a", 5)
+	_, err = Prune(root, "", 1)
+	mustNot(t, err)
+	reopened, err := Open(forked.Path(), testOptions(instantSummary))
+	mustNot(t, err)
+	defer reopened.Close()
+	if len(reopened.Messages()) != 1 {
+		t.Fatalf("the fork lost its history: %+v", reopened.Messages())
 	}
 }
 
-func TestPruneAllKeepsGlobalNewest(t *testing.T) {
+func TestPruneLeavesOpenSessions(t *testing.T) {
 	root := t.TempDir()
-	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for i := range 6 {
-		directory := "/a"
-		if i%2 == 1 {
-			directory = "/b"
-		}
-		created, err := Create(root, directory, testSetup, testOptions(instantSummary))
-		mustNot(t, err)
-		mustAppend(t, created, userText("question"))
-		mustNot(t, created.Close())
-		path := created.Path()
-		ts := base.Add(time.Duration(i) * time.Hour)
-		mustNot(t, os.Chtimes(path, ts, ts))
-	}
-	removed, err := Prune(root, "", 2)
+	open, err := Create(root, "/a", testSetup, testOptions(instantSummary))
 	mustNot(t, err)
-	if len(removed) != 4 {
-		t.Fatalf("removed %d, want 4", len(removed))
+	defer open.Close()
+	past := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	mustNot(t, os.Chtimes(open.Path(), past, past))
+	createUsed(t, root, "/a", 2)
+	removed, err := Prune(root, "", 1)
+	if err != nil || len(removed) != 0 {
+		t.Fatalf("removed %+v, %v", removed, err)
 	}
-	remaining, err := Recent(root, 10)
-	mustNot(t, err)
-	if len(remaining) != 2 {
-		t.Fatalf("remaining %d, want 2", len(remaining))
-	}
-	for _, one := range remaining {
-		if one.Directory != "/a" && one.Directory != "/b" {
-			t.Fatalf("unexpected leftover %+v", one)
-		}
-	}
-}
-
-func TestDeleteRemovesSubagentLogsButKeepsForks(t *testing.T) {
-	root := t.TempDir()
-	parent, err := Create(root, "/work", testSetup, testOptions(instantSummary))
-	mustNot(t, err)
-	mustAppend(t, parent, userText("parent"))
-	fork, err := parent.ForkSession(testOptions(instantSummary))
-	mustNot(t, err)
-	sub, err := parent.Spawn(testSetup, testOptions(instantSummary))
-	mustNot(t, err)
-	subPath := sub.Path()
-	mustNot(t, sub.Close())
-	mustNot(t, parent.Close())
-	mustNot(t, Delete(parent.Path()))
-	if _, err := os.Stat(subPath); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("subagent log still exists: %v", err)
-	}
-	if _, err := os.Stat(fork.Path()); err != nil {
-		t.Fatalf("fork was removed: %v", err)
-	}
-	mustNot(t, fork.Close())
+	wantStored(t, open, true)
 }

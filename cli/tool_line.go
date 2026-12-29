@@ -59,9 +59,9 @@ func shownRange(offset, limit string) string {
 	count, _ := strconv.Atoi(limit)
 	switch {
 	case count > 0:
-		return trf("range_lines_fmt", max(first, 1), max(first, 1)+count-1)
+		return fmt.Sprintf(say.rangeLines, max(first, 1), max(first, 1)+count-1)
 	case first > 1:
-		return trf("range_from_fmt", first)
+		return fmt.Sprintf(say.rangeFrom, first)
 	}
 	return ""
 }
@@ -88,16 +88,8 @@ func textOf(value jsontext.Value) string {
 	return clean(string(value))
 }
 
-var toolTitles = map[session.ToolName]string{
-	"edit": "Update", "apply_patch": "Update", "glob": "Search", "grep": "Search", "web_fetch": "Fetch",
-	"subagent": "Agent", "subagent_fork": "Agent", "todo_write": "Update Todos", "job_output": "Read Job", "job_kill": "Stop Job",
-}
-
 func toolTitle(name session.ToolName) string {
-	if title := tr("tool_" + string(name)); title != "tool_"+string(name) {
-		return title
-	}
-	if title := toolTitles[name]; title != "" {
+	if title := say.tools[name]; title != "" {
 		return title
 	}
 	if server, tool, isExternal := strings.Cut(strings.TrimPrefix(string(name), "mcp__"), "__"); isExternal {

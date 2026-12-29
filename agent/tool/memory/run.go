@@ -6,84 +6,101 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 )
 
-func (t Tool) Run(ctx context.Context, data jsontext.Value) (string, error) {
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-	var arguments struct {
-		Action      string `json:"action"`
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		Type        string `json:"type"`
-		Content     string `json:"content"`
-		Query       string `json:"query"`
-	}
-	if err := json.Unmarshal(data, &arguments); err != nil {
+type action string
+
+type arguments struct {
+	Action      action     `json:"action"`
+	Name        memoryName `json:"name"`
+	Description string     `json:"description"`
+	Kind        kind       `json:"type"`
+	Content     string     `json:"content"`
+	Query       string     `json:"query"`
+}
+
+func (t Tool) Run(_ context.Context, data jsontext.Value) (string, error) {
+	var asked arguments
+	if err := json.Unmarshal(data, &asked); err != nil {
 		return "", fmt.Errorf("invalid arguments: %w", err)
 	}
-	if err := t.prepare(); err != nil {
+	asked.Name = asked.Name.clean()
+	switch asked.Action {
+	case "list":
+		return t.list("")
+	case "search":
+		return t.search(strings.TrimSpace(asked.Query))
+	case "read":
+		return t.read(asked.Name)
+	case "save":
+		return t.save(asked)
+	case "delete":
+		return t.delete(asked.Name)
+	}
+	return "", errors.New("action must be list, read, save, delete, or search")
+}
+
+func (t Tool) search(query string) (string, error) {
+	if query == "" {
+		return "", errors.New("query is required for search")
+	}
+	return t.list(query)
+}
+
+func (t Tool) list(query string) (string, error) {
+	names, err := t.names()
+	if err != nil {
 		return "", err
 	}
-	switch arguments.Action {
-	case "list":
-		entries, err := t.entries()
-		if err != nil {
-			return "", err
-		}
-		if len(entries) == 0 {
-			return "No memories saved yet.", nil
-		}
-		var lines []string
-		for _, found := range entries {
-			lines = append(lines, fmt.Sprintf("- %s [%s]: %s", found.name, found.kind, found.description))
-		}
-		return strings.Join(lines, "\n"), nil
-	case "read":
-		found, err := t.readEntry(arguments.Name)
-		if err != nil {
-			return "", err
-		}
-		return formatEntry(found), nil
-	case "save":
-		err := t.saveEntry(entry{name: arguments.Name, description: arguments.Description, kind: arguments.Type, content: arguments.Content})
-		if err != nil {
-			return "", err
-		}
-		name, _ := memoryName(arguments.Name)
-		return "Saved memory " + name + ".", nil
-	case "delete":
-		if _, _, err := t.memoryPath(arguments.Name); err != nil {
-			return "", err
-		}
-		if err := t.deleteEntry(arguments.Name); err != nil {
-			return "", err
-		}
-		name, _ := memoryName(arguments.Name)
-		return "Deleted memory " + name + ".", nil
-	case "search":
-		query := strings.ToLower(strings.TrimSpace(arguments.Query))
-		if query == "" {
-			return "", errors.New("query is required for search")
-		}
-		entries, err := t.entries()
-		if err != nil {
-			return "", err
-		}
-		var matches []string
-		for _, found := range entries {
-			haystack := strings.ToLower(found.name + "\n" + found.description + "\n" + found.kind + "\n" + found.content)
-			if strings.Contains(haystack, query) {
-				matches = append(matches, fmt.Sprintf("- %s [%s]: %s", found.name, found.kind, found.description))
-			}
-		}
-		if len(matches) == 0 {
-			return "No memories match " + strings.TrimSpace(arguments.Query) + ".", nil
-		}
-		return strings.Join(matches, "\n"), nil
-	default:
-		return "", errors.New("action must be list, read, save, delete, or search")
+	var lines []string
+	for _, name := range names {
+		lines = append(lines, t.describeIfMatching(name, query)...)
 	}
+	switch {
+	case len(lines) > 0:
+		return strings.Join(lines, "\n"), nil
+	case query != "":
+		return "No memory matches " + query + ".", nil
+	}
+	return "No memories are saved yet.", nil
+}
+
+func (t Tool) read(name memoryName) (string, error) {
+	if err := name.check(); err != nil {
+		return "", err
+	}
+	text, err := os.ReadFile(t.path(name))
+	return string(text), name.explain(err)
+}
+
+func (t Tool) save(asked arguments) (string, error) {
+	text, err := asked.fileText()
+	if err != nil {
+		return "", err
+	}
+	line := fmt.Sprintf("- [%s](%s.md): %s", asked.Name, asked.Name, oneLine(asked.Description))
+	err = t.locked(func() error {
+		return errors.Join(t.write(t.path(asked.Name), text), t.changeIndex(asked.Name, line))
+	})
+	return "Saved " + string(asked.Name) + ".", err
+}
+
+func (t Tool) delete(name memoryName) (string, error) {
+	if err := name.check(); err != nil {
+		return "", err
+	}
+	err := t.locked(func() error {
+		return errors.Join(name.explain(os.Remove(t.path(name))), t.changeIndex(name, ""))
+	})
+	return "Deleted " + string(name) + ".", err
+}
+
+func (t Tool) describeIfMatching(name memoryName, query string) []string {
+	text, err := os.ReadFile(t.path(name))
+	if err != nil || !strings.Contains(strings.ToLower(string(name)+"\n"+string(text)), strings.ToLower(query)) {
+		return nil
+	}
+	return {describe(name, string(text))}
 }

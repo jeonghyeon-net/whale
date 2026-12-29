@@ -42,19 +42,19 @@ func describeUsage(usage loop.AccountUsage) string {
 }
 
 func describeWindow(window loop.UsageWindow) string {
-	text := fmt.Sprintf("%s %.0f%% used", window.Name, window.UsedPercent)
+	text := fmt.Sprintf(say.usageUsed, window.Name, window.UsedPercent)
 	if window.RemainingUSD > 0 {
-		text += fmt.Sprintf(" ($%.2f left)", window.RemainingUSD)
+		text += " " + fmt.Sprintf(say.usageLeft, window.RemainingUSD)
 	}
 	if !window.ResetsAt.IsZero() {
-		text += " until " + formatSessionTime(window.ResetsAt)
+		text += " " + fmt.Sprintf(say.usageUntil, formatSessionTime(window.ResetsAt))
 	}
 	return text
 }
 
 func (c *chat) showUsage(string) {
 	launch := c.launch
-	c.inBackground("asking each account", func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busyAsking, func(ctx context.Context) (report func(), err error) {
 		text := launch.describeUsage(ctx)
 		return func() { c.feed.note(text) }, nil
 	})

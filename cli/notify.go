@@ -2,130 +2,49 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"runtime"
-	"strings"
 	"time"
+
+	"github.com/jeonghyeon-net/whale/agent"
+	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-func (c *chat) queueTurnNotification(started time.Time, err error) {
-	if c.isClosed || !c.launch.notifications {
+func (c *chat) noticeEnd(from agent.Name, event loop.Event, started time.Time) {
+	finished, isFinished := event.(loop.TurnFinished)
+	if !isFinished || from != agent.LeadName || !c.launch.notifies || errors.Is(finished.Err, context.Canceled) {
 		return
 	}
-	worked := time.Duration(0)
-	if !started.IsZero() {
-		worked = time.Since(started)
-	}
-	c.notifies = append(c.notifies, turnNotificationMessage(worked, err))
+	c.notices = append(c.notices, endNotice(time.Since(started), finished.Err))
 }
 
-func turnNotificationMessage(worked time.Duration, err error) string {
+func endNotice(worked time.Duration, err error) string {
 	if err != nil {
-		return trf("notif_help_fmt", shorten(clean(err.Error()), 80))
+		return fmt.Sprintf(say.notifHelp, shorten(clean(err.Error()), 80))
 	}
-	rounded := worked.Round(time.Second)
-	body := tr("notif_finished_quick")
-	if rounded >= time.Second {
-		body = trf("notif_finished_fmt", humanDuration(worked))
+	text := say.notifFinishedQuick
+	if worked >= time.Second {
+		text = fmt.Sprintf(say.notifFinished, humanDuration(worked))
 	}
-	if flavor := pickOne(trLines("notif_flavors")); flavor != "" {
-		body += " · " + flavor
-	}
-	return body
+	return text + " · " + oneOf(say.notifFlavors)
 }
 
-func cleanNotificationText(text string) string {
-	cleaned := strings.Map(func(letter rune) rune {
-		if letter < 0x20 || letter == 0x7f {
-			return ' '
-		}
-		return letter
-	}, text)
-	return strings.Join(strings.Fields(cleaned), " ")
-}
-
-func (c *chat) sendNotifications(messages []string) {
-	for _, message := range messages {
-		message = cleanNotificationText(message)
-		if message == "" {
-			continue
-		}
-		if sequence := terminalNotificationSequence(message); sequence != "" && isTerminal(os.Stdout) {
-			output := c.display.output
-			if output == nil {
-				output = os.Stdout
-			}
-			fmt.Fprint(output, sequence)
-		}
-		if command, args, ok := desktopNotificationCommand(message); ok {
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				_ = exec.CommandContext(ctx, command, args...).Run()
-			}()
-		}
+func (c *chat) sendNotices(notices []string) {
+	for _, notice := range notices {
+		notice = withoutSequences(notice)
+		fmt.Fprint(c.display.output, noticeSequence(currentTerminal(), notice))
+		go showOnDesktop(currentTerminal(), notice)
 	}
 }
 
-func terminalNotificationSequence(message string) string {
-	message = cleanNotificationText(message)
-	switch {
-	case isAppleTerminal():
+func noticeSequence(terminal terminalKind, notice string) string {
+	switch terminal {
+	case appleTerminal:
 		return ""
-	case isGhostty() || isWezTerm():
-		return "\x1b]777;notify;" + mascot() + ";" + message + "\x07"
-	case isKitty():
-		return "\x1b]99;i=whale:d=0;" + mascot() + "\x1b\\" +
-			"\x1b]99;i=whale:d=1:p=body;" + message + "\x1b\\"
-	default:
-		return "\x1b]9;" + message + "\x07"
+	case ghostty, wezTerm:
+		return "\x1b]777;notify;" + say.mascot + ";" + notice + "\x07"
+	case kitty:
+		return "\x1b]99;i=whale:d=0;" + say.mascot + "\x1b\\\x1b]99;i=whale:d=1:p=body;" + notice + "\x1b\\"
 	}
-}
-
-func isAppleTerminal() bool {
-	return strings.EqualFold(os.Getenv("TERM_PROGRAM"), "Apple_Terminal")
-}
-
-func isWezTerm() bool {
-	return os.Getenv("WEZTERM_EXECUTABLE") != "" || strings.EqualFold(os.Getenv("TERM_PROGRAM"), "WezTerm")
-}
-
-func isGhostty() bool {
-	return os.Getenv("GHOSTTY_RESOURCES_DIR") != "" || strings.EqualFold(os.Getenv("TERM_PROGRAM"), "ghostty")
-}
-
-func isKitty() bool {
-	return os.Getenv("KITTY_WINDOW_ID") != "" || strings.EqualFold(os.Getenv("TERM"), "xterm-kitty")
-}
-
-func desktopNotificationCommand(message string) (string, []string, bool) {
-	message = cleanNotificationText(message)
-	switch runtime.GOOS {
-	case "darwin":
-		if !isAppleTerminal() && os.Getenv("TERM_PROGRAM") != "" {
-			return "", nil, false
-		}
-		binary, err := exec.LookPath("osascript")
-		if err != nil {
-			return "", nil, false
-		}
-		script := "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
-		return binary, []string{"-e", script, mascot(), message}, true
-	case "linux":
-		if isWezTerm() || isGhostty() {
-			return "", nil, false
-		}
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			return "", nil, false
-		}
-		binary, err := exec.LookPath("notify-send")
-		if err != nil {
-			return "", nil, false
-		}
-		return binary, []string{"-a", mascot(), mascot(), message}, true
-	default:
-		return "", nil, false
-	}
+	return "\x1b]9;" + notice + "\x07"
 }

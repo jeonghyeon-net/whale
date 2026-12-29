@@ -2,23 +2,24 @@ package main
 
 import "strings"
 
-func cardTop(columns int, title string) string {
-	if columns < 10 {
-		return rule.paint(strings.Repeat("─", max(columns, 1)))
+const (
+	cardMargin      = 4
+	narrowestCard   = 12
+	cardTextColumn  = 2
+	cardFrameColumn = 6
+)
+
+func card(columns int, lines []string, footer string) []string {
+	drawn := []string{cardEdge("╭", "╮", accent, say.mascot, columns)}
+	for _, line := range lines {
+		drawn = append(drawn, rule.paint("│")+" "+padded(line, columns-cardMargin)+" "+rule.paint("│"))
 	}
-	title = " " + shorten(title, max(columns-6, 1)) + " "
-	dashes := max(columns-3-textWidth(title), 0)
-	return rule.paint("╭─") + accent.paint(title) + rule.paint(strings.Repeat("─", dashes)+"╮")
+	return append(drawn, cardEdge("╰", "╯", dim, footer, columns))
 }
 
-func cardBottom(columns int, text string) string {
-	if columns < 10 {
-		return rule.paint(strings.Repeat("─", max(columns, 1)))
+func cardEdge(left, right string, painted style, text string, columns int) string {
+	if text != "" {
+		text = " " + shorten(text, columns-cardFrameColumn) + " "
 	}
-	if strings.TrimSpace(text) == "" {
-		return rule.paint("╰" + strings.Repeat("─", max(columns-2, 0)) + "╯")
-	}
-	text = " " + shorten(text, max(columns-6, 1)) + " "
-	dashes := max(columns-3-textWidth(text), 0)
-	return rule.paint("╰─") + dim.paint(text) + rule.paint(strings.Repeat("─", dashes)+"╯")
+	return rule.paint(left+"─") + painted.paint(text) + rule.paint(strings.Repeat("─", max(columns-3-textWidth(text), 0))+right)
 }

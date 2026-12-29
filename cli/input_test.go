@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +42,7 @@ func TestCommandsAreCompletedAndMovedThrough(t *testing.T) {
 func TestAttachmentsTravelWithTheirPlaceholder(t *testing.T) {
 	var attached attachments
 	picture := session.Content{File: {MediaType: "image/png", Data: []byte("x")}}
-	first, second := attached.add("Image", "", picture), attached.add("Pasted text", " +2 lines", {Text: "a\nb"})
+	first, second := attached.add("Image", "", {content: picture}), attached.add("Pasted text", " +2 lines", {content: {Text: "a\nb"}})
 	content := attached.expand("see " + first + " and " + second + " not [Image #9]")
 	want(t, len(content), 2)
 	want(t, content[0].Text, "see [Image #1] and a\nb not [Image #9]")
@@ -53,20 +50,6 @@ func TestAttachmentsTravelWithTheirPlaceholder(t *testing.T) {
 	typed.set("x " + first)
 	typed.press({name: keyBackspace})
 	want(t, typed.String(), "x ")
-}
-
-func TestDroppedImageFilesAreRecognized(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "my shot.png")
-	var content bytes.Buffer
-	png.Encode(&content, image.NewRGBA(image.Rect(0, 0, 2, 2)))
-	os.WriteFile(path, content.Bytes(), 0o600)
-	for _, dropped := range []string{path, "'" + path + "' ", strings.ReplaceAll(path, " ", `\ `), "file://" + strings.ReplaceAll(path, " ", "%20")} {
-		found, isImage := imagePath("/home", dropped)
-		want(t, isImage, true)
-		want(t, found, path)
-	}
-	_, isImage := imagePath("/home", "look at a.png")
-	want(t, isImage, false)
 }
 
 func TestHistoryBelongsToItsDirectory(t *testing.T) {

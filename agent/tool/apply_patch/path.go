@@ -29,9 +29,9 @@ func (t Tool) touchedBy(operation *operation) []string {
 		target = withRealDirectory(path)
 	}
 	if operation.moveTo == "" {
-		return []string{target}
+		return {target}
 	}
-	return []string{target, withRealDirectory(t.resolve(operation.moveTo))}
+	return {target, withRealDirectory(t.resolve(operation.moveTo))}
 }
 
 func withRealDirectory(path string) string {

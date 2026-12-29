@@ -11,11 +11,11 @@ type table [][]string
 var tableRule = regexp.MustCompile(`^[\s|:-]+$`)
 
 func readTable(lines []string) table {
+	if len(lines) > 1 && tableRule.MatchString(lines[1]) {
+		lines = slices.Delete(slices.Clone(lines), 1, 2)
+	}
 	var rows table
-	for index, line := range lines {
-		if index == 1 && tableRule.MatchString(line) {
-			continue
-		}
+	for _, line := range lines {
 		rows = append(rows, readCells(line))
 	}
 	return rows
@@ -36,28 +36,17 @@ func (t table) lines(columns int) []string {
 	}
 	var lines []string
 	for _, row := range t {
-		if indexed := tableRow(row, widths); len(indexed) > 0 {
-			lines = append(append(lines, tableEdge("├", "┼", "┤", widths)), indexed...)
-		}
-	}
-	if len(lines) == 0 {
-		return nil
+		lines = append(append(lines, tableEdge("├", "┼", "┤", widths)), tableRow(row, widths)...)
 	}
 	lines[0] = tableEdge("┌", "┬", "┐", widths)
 	return append(lines, tableEdge("└", "┴", "┘", widths))
 }
 
 func (t table) compactLines(columns int) []string {
-	columns = max(columns, 1)
-	var lines []string
-	for index, row := range t {
-		text := strings.Join(row, " · ")
-		if index == 0 {
-			lines = append(lines, wrapWords(bold.paint(text), columns)...)
-			lines = append(lines, dim.paint(strings.Repeat("─", min(columns, max(textWidth(text), 1)))))
-			continue
-		}
-		lines = append(lines, wrapWords(text, columns)...)
+	title := strings.Join(t[0], " · ")
+	lines := append(wrapWords(bold.paint(title), columns), dim.paint(strings.Repeat("─", max(min(columns, textWidth(title)), 1))))
+	for _, row := range t[1:] {
+		lines = append(lines, wrapWords(strings.Join(row, " · "), columns)...)
 	}
 	return lines
 }

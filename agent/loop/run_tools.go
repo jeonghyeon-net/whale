@@ -48,11 +48,8 @@ func (a *Agent) runTogether(ctx context.Context, calls []session.ToolCall) error
 func (a *Agent) runTool(ctx context.Context, call session.ToolCall, warning string) error {
 	a.show(ToolStarted{call})
 	text, files, err := a.use(ctx, call)
-	if err == nil && ctx.Err() != nil {
-		err = ctx.Err()
-	}
-	a.show(ToolFinished{CallID: call.ID, Result: ToolText(text), Err: err})
-	if ctx.Err() != nil {
+	a.show(ToolFinished{CallID: call.ID, Result: ToolText(text), Files: files, Err: err})
+	if err != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if err != nil {

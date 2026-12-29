@@ -1,86 +1,53 @@
 package main
 
 import (
-	"bytes"
-	"image"
-	"image/color"
-	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
-func TestDroppedOtherFilesBecomeReferences(t *testing.T) {
-	home, directory := t.TempDir(), t.TempDir()
-	path := filepath.Join(directory, "my notes.txt")
-	if err := os.WriteFile(path, []byte("notes"), 0o600); err != nil {
+func write(t *testing.T, path string, content []byte) string {
+	t.Helper()
+	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := &chat{changed: make(chan struct{}, 1)}
-	c.launch.options.Home, c.launch.options.Directory = home, directory
+	return path
+}
+
+func TestDroppedFilesAreRecognized(t *testing.T) {
+	folder := t.TempDir()
+	path, other := write(t, filepath.Join(folder, "my shot.png"), nil), write(t, filepath.Join(folder, "it's.txt"), nil)
 	escaped := strings.ReplaceAll(path, " ", `\ `)
-	if !c.handlePaths(escaped) {
-		t.Fatal("file path was not handled")
+	for _, dropped := range []string{path, "'" + path + "' ", `"` + path + `"`, escaped, "file://" + strings.ReplaceAll(path, " ", "%20")} {
+		wantLines(t, droppedPaths("/home", dropped), path)
 	}
-	if got := c.editor.String(); !strings.Contains(got, `@"`) || !strings.Contains(got, "my notes.txt") {
-		t.Fatalf("got %q", got)
+	wantLines(t, droppedPaths("/home", escaped+" "+strings.ReplaceAll(other, "'", `\'`)), path, other)
+	wantLines(t, droppedPaths(folder, "~/it's.txt"), other)
+	for _, text := range []string{"", "look at " + path, path + "/missing", "it's.txt", ".", "/tmp", "/nowhere/a.png"} {
+		wantLines(t, droppedPaths("/home", text))
 	}
 }
 
-func TestTypedDroppedPathKeepsTextBeforeIt(t *testing.T) {
-	home, directory := t.TempDir(), t.TempDir()
-	path := filepath.Join(directory, "plain.txt")
-	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c := &chat{changed: make(chan struct{}, 1)}
-	c.launch.options.Home, c.launch.options.Directory = home, directory
+func TestDroppedFilesJoinTheInputAndTypedPathsStay(t *testing.T) {
+	c := chatIn(t)
+	path := write(t, filepath.Join(c.launch.options.Directory, "my notes.txt"), nil)
 	c.editor.set("check ")
-	c.edit(key{name: keyText, text: strings.ReplaceAll(path, " ", `\ `) + " "})
-	if got := c.editor.String(); !strings.HasPrefix(got, "check @") || !strings.Contains(got, "plain.txt") {
-		t.Fatalf("got %q", got)
+	c.press({name: keyPaste, text: path})
+	want(t, c.editor.String(), `check @"`+path+`" `)
+	c.editor.set("")
+	for _, letter := range path + " " {
+		c.press({name: keyText, text: string(letter)})
 	}
+	want(t, c.editor.String(), path+" ")
 }
 
-func TestPastingImagePathAttachesWithTerminalPreview(t *testing.T) {
-	home, directory := t.TempDir(), t.TempDir()
-	path := filepath.Join(directory, "picture.png")
-	var content bytes.Buffer
-	picture := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	picture.Set(0, 0, color.RGBA{255, 0, 0, 255})
-	picture.Set(1, 0, color.RGBA{0, 255, 0, 255})
-	picture.Set(0, 1, color.RGBA{0, 0, 255, 255})
-	picture.Set(1, 1, color.RGBA{255, 255, 0, 255})
-	if err := png.Encode(&content, picture); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, content.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c := &chat{changed: make(chan struct{}, 1)}
-	c.launch.options.Home, c.launch.options.Directory = home, directory
-	c.paste(path)
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		c.mutex.Lock()
-		text := c.editor.String()
-		c.mutex.Unlock()
-		if strings.Contains(text, "[Image #1]") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("image was not attached, editor %q", text)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	preview := c.attached.previewLines(c.editor.String(), 80)
-	if len(preview) != 1 {
-		t.Fatalf("missing preview: %v", preview)
-	}
-	all := strings.Join(preview, "\n")
-	if !strings.Contains(all, "picture.png") || !strings.Contains(all, "2×2") || strings.Contains(all, "▀") || strings.Contains(all, "\x1b[38;5;") {
-		t.Fatalf("unexpected preview %q", all)
-	}
+func TestDroppedImagesAreAttached(t *testing.T) {
+	c := chatIn(t)
+	c.paste(write(t, filepath.Join(c.launch.options.Directory, "picture.png"), picture(t, 20, 10).Data))
+	eventually(t, c, func() bool { return c.editor.String() == "[Image #1] " })
+	want(t, visible(c.attached.captions(c.editor.String(), 80)), "  picture.png · 20×10")
+	want(t, len(c.attached.expand(c.editor.String())), 2)
+	c.paste(write(t, filepath.Join(c.launch.options.Directory, "broken.png"), []byte("x")))
+	eventually(t, c, func() bool { return len(c.feed.entries) == 1 })
 }

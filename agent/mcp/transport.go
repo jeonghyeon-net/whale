@@ -20,34 +20,25 @@ type place struct {
 	maxOutputBytes int
 }
 
-var (
-	errOldTransport = errors.New(`the deprecated HTTP+SSE transport is not supported; use the streamable HTTP address of the server with "type": "http"`)
-	errNoTarget     = errors.New(`the settings need a "command" or a "url"`)
-)
-
 func newTransport(lifetime context.Context, settings serverSettings, place place) (transport, error) {
-	switch settings.Type {
-	case "http", "streamable-http":
-		if settings.URL == "" {
-			return nil, fmt.Errorf("transport type %q needs a url", settings.Type)
-		}
-		return newEndpoint(lifetime, settings), nil
-	case "stdio":
-		if settings.Command == "" {
-			return nil, errors.New(`transport type "stdio" needs a command`)
-		}
+	kind := settings.kind()
+	switch {
+	case kind == "sse":
+		return nil, errors.New(`the deprecated HTTP+SSE transport is not supported; use the streamable HTTP address of the server with "type": "http"`)
+	case kind == "stdio" && settings.Command != "":
 		return startProcess(lifetime, settings, place)
-	case "":
-		if settings.URL != "" {
-			return newEndpoint(lifetime, settings), nil
-		}
-		if settings.Command != "" {
-			return startProcess(lifetime, settings, place)
-		}
-		return nil, errNoTarget
-	case "sse":
-		return nil, errOldTransport
-	default:
-		return nil, fmt.Errorf("unknown transport type %q", settings.Type)
+	case (kind == "http" || kind == "streamable-http") && settings.URL != "":
+		return newEndpoint(lifetime, settings), nil
 	}
+	return nil, fmt.Errorf(`the settings need a "command" or a "url" that fits the transport type %q`, kind)
+}
+
+func (s serverSettings) kind() transportType {
+	switch {
+	case s.Type != "":
+		return s.Type
+	case s.URL != "":
+		return "http"
+	}
+	return "stdio"
 }

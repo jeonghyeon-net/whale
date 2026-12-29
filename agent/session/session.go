@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"uuid"
 )
@@ -76,13 +75,6 @@ func (s *Session) Messages() []Message {
 
 func (s *Session) Path() string {
 	return filepath.Join(s.folder, string(s.name))
-}
-
-func (s *Session) GoalPath() string {
-	if s.name == mainFile {
-		return filepath.Join(s.folder, "goal.json")
-	}
-	return filepath.Join(s.folder, strings.TrimSuffix(string(s.name), fileExtension)+".goal.json")
 }
 
 func (s *Session) Directory() string {

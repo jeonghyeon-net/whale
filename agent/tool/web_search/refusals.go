@@ -1,8 +1,6 @@
 package web_search
 
 import (
-	"cmp"
-	"slices"
 	"sync"
 	"time"
 )
@@ -15,16 +13,21 @@ type refusals struct {
 
 func (r *refusals) add(serverWait time.Duration) {
 	r.mutex.Lock()
-	defer r.mutex.Unlock()
-	now := time.Now()
-	wait := serverWait
-	if wait <= 0 {
-		if !now.Before(r.until) {
-			r.guess = max(2*r.guess, time.Second)
-		}
-		wait = r.guess
+	isNew := !time.Now().Before(r.until)
+	if serverWait == 0 && isNew {
+		r.guess = max(2*r.guess, time.Second)
 	}
-	if until := now.Add(wait); until.After(r.until) {
+	if serverWait == 0 {
+		serverWait = r.guess
+	}
+	r.mutex.Unlock()
+	r.rest(serverWait)
+}
+
+func (r *refusals) rest(wait time.Duration) {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	if until := time.Now().Add(wait); until.After(r.until) {
 		r.until = until
 	}
 }
@@ -32,15 +35,7 @@ func (r *refusals) add(serverWait time.Duration) {
 func (r *refusals) clear() {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	r.guess, r.until = 0, time.Time{}
-}
-
-func (r *refusals) clearIfIdle() {
-	r.mutex.Lock()
-	defer r.mutex.Unlock()
-	if !time.Now().Before(r.until) {
-		r.guess, r.until = 0, time.Time{}
-	}
+	r.guess = 0
 }
 
 func (r *refusals) remaining() time.Duration {
@@ -49,12 +44,4 @@ func (r *refusals) remaining() time.Duration {
 	return max(time.Until(r.until), 0)
 }
 
-func inOrder(services []*Service) []*Service {
-	waits := map[*Service]time.Duration{}
-	for _, service := range services {
-		waits[service] = service.refusals.remaining()
-	}
-	return slices.SortedStableFunc(slices.Values(services), func(a, b *Service) int {
-		return cmp.Compare(waits[a], waits[b])
-	})
-}
+func (s *Service) isResting() bool { return s.refusals.remaining() > 0 }

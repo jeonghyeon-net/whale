@@ -139,14 +139,6 @@ func TestUserMessageHasSubtleBackground(t *testing.T) {
 	}
 }
 
-func TestSpinnerHasNoLargeCircle(t *testing.T) {
-	for _, frame := range spinner {
-		if frame == '○' || frame == '◌' || frame == '∘' {
-			t.Fatalf("spinner still contains distracting circle %q", frame)
-		}
-	}
-}
-
 func TestToolHeadersAndMetadataUseSemanticColors(t *testing.T) {
 	previous := colorEnabled
 	colorEnabled = true

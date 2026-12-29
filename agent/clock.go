@@ -13,11 +13,7 @@ type clock struct {
 }
 
 func (c *clock) remind() string {
-	location := c.location
-	if location == nil {
-		location = time.Local
-	}
-	now := time.Now().In(location)
+	now := time.Now().In(c.location)
 	elapsed := now.Round(0).Sub(c.lastReading.Round(0))
 	if elapsed < clockInterval {
 		return ""

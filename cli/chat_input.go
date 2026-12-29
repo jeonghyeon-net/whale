@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 func (c *chat) press(pressed key) {
 	if last := len(c.pickers) - 1; last >= 0 {
@@ -29,10 +32,12 @@ func (c *chat) press(pressed key) {
 		c.submit()
 	case keyUp, keyDown:
 		c.move(pressed)
+	case keyText:
+		c.typeText(pressed.text)
 	case keyPaste:
 		c.paste(pressed.text)
 	case keyPasteImage:
-		c.pasteFromClipboard()
+		go c.pasteFromClipboard(!c.readsImages())
 	case keyExpand:
 		c.toggleDetails()
 	case keySearch:
@@ -49,27 +54,28 @@ func (c *chat) press(pressed key) {
 }
 
 func (c *chat) steerNow() {
-	if c.busy == startingUp {
-		return
-	}
-	text := strings.TrimSpace(c.editor.String())
-	if text == "" {
-		if c.lead != nil && len(c.feed.waiting) > 0 && c.lead.IsRunning() {
-			c.lead.Interrupt()
-		}
+	if c.isStarting() {
 		return
 	}
 	wasRunning := c.lead != nil && c.lead.IsRunning()
-	if c.submit() && wasRunning && c.lead != nil {
+	hasInput := strings.TrimSpace(c.editor.String()) != ""
+	isSteering := hasInput && c.submit() || !hasInput && len(c.feed.waiting) > 0
+	if wasRunning && isSteering {
 		c.lead.Interrupt()
+	}
+}
+
+func (c *chat) insert(text string) { c.edit({name: keyText, text: text}) }
+
+func (c *chat) typeText(text string) {
+	isChunk := utf8.RuneCountInString(text) > 1
+	if !isChunk || !c.insertDropped(text) {
+		c.insert(text)
 	}
 }
 
 func (c *chat) edit(pressed key) {
 	c.editor.press(pressed)
-	if pressed.name == keyText && c.takePathInput() {
-		return
-	}
 	c.suggested = c.suggest()
 }
 
@@ -92,14 +98,9 @@ func (c *chat) escape(isSecond bool) {
 
 func (c *chat) interrupt(isSecond bool) {
 	c.suggested = {}
-	if c.busy == startingUp {
-		c.stopWork()
-		if isSecond {
-			c.quit()
-		}
-		return
-	}
 	switch {
+	case c.isStarting() && !isSecond:
+		c.stopWork()
 	case c.editor.String() != "":
 		c.editor.set("")
 		c.pressed = ""

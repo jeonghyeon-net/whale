@@ -34,7 +34,7 @@ func (s Skills) availableSkills(skills []summary, maxBytes int) []string {
 		lines = append(lines, fmt.Sprintf("(%d more skills are not listed here. Look for them in %s.)", dropped, folders))
 	}
 	list := "<available_skills>\n" + strings.Join(lines, "\n") + "\n</available_skills>"
-	return []string{introduction, list, guidance}
+	return {introduction, list, guidance}
 }
 
 func brokenSkills(skills []summary, maxBytes int) []string {
@@ -49,7 +49,7 @@ func brokenSkills(skills []summary, maxBytes int) []string {
 	if len(lines) == 0 {
 		return nil
 	}
-	return []string{"These skills are broken and cannot be loaded:\n" + strings.Join(lines, "\n")}
+	return {"These skills are broken and cannot be loaded:\n" + strings.Join(lines, "\n")}
 }
 
 func listed(skills []summary) []summary {

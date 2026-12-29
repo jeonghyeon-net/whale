@@ -1,309 +1,84 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"fmt"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
-	"time"
-	"unicode"
-
-	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-type pathEntry struct {
-	path string
-	info os.FileInfo
+var (
+	shellWord    = regexp.MustCompile(`(?:[^\s'"\\]|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+`)
+	shellQuoting = regexp.MustCompile(`'[^']*'|"(?:[^"\\]|\\.)*"|\\.`)
+	escaped      = regexp.MustCompile(`\\(.)`)
+	imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp"}
+)
+
+func droppedPaths(home, text string) []string {
+	text = strings.TrimSpace(text)
+	if path, exists := existingPath(home, text); exists {
+		return {path}
+	}
+	words, areAll := shellWord.FindAllString(text, -1), true
+	for index := 0; areAll && index < len(words); index++ {
+		words[index], areAll = existingPath(home, shellQuoting.ReplaceAllStringFunc(words[index], unquoted))
+	}
+	if !areAll {
+		return nil
+	}
+	return words
 }
 
-func localFilePath(home, directory, text string) (string, os.FileInfo, bool) {
-	raw := strings.TrimSpace(text)
-	if raw == "" || strings.ContainsAny(raw, "\n\r") {
-		return "", nil, false
+func unquoted(part string) string {
+	switch part[0] {
+	case '\'':
+		return part[1 : len(part)-1]
+	case '"':
+		return escaped.ReplaceAllString(part[1:len(part)-1], "$1")
 	}
-	raw = strings.Trim(raw, `"'`)
-	if address, err := url.Parse(raw); err == nil && address.Scheme == "file" {
-		if decoded, err := url.PathUnescape(address.Path); err == nil {
-			raw = decoded
-		} else {
-			raw = address.Path
-		}
+	return part[1:]
+}
+
+func existingPath(home, text string) (path string, exists bool) {
+	if rest, isAtHome := strings.CutPrefix(text, "~/"); isAtHome {
+		text = filepath.Join(home, rest)
 	}
-	raw = unescapePath(raw)
-	path := resolve(home, directory, raw)
+	if address, err := url.Parse(text); err == nil && address.Scheme == "file" {
+		text = address.Path
+	}
+	isCommandLike := strings.LastIndexByte(text, '/') == 0
+	if !filepath.IsAbs(text) || isCommandLike {
+		return "", false
+	}
+	_, err := os.Stat(text)
+	return filepath.Clean(text), err == nil
+}
+
+func (c *chat) insertDropped(text string) (wasPath bool) {
+	paths := droppedPaths(c.launch.options.Home, text)
+	for _, path := range paths {
+		c.insertPath(path)
+	}
+	return len(paths) > 0
+}
+
+func (c *chat) insertPath(path string) {
 	info, err := os.Stat(path)
+	isFolder := err == nil && info.IsDir()
+	if !isFolder && slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path))) {
+		go c.attachImageFile(path)
+		return
+	}
+	c.insert(reference(shortPath(c.launch.options.Home, path), isFolder) + " ")
+}
+
+func (c *chat) attachImageFile(path string) {
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil, false
+		c.update(func() { c.feed.fail(err) })
+		return
 	}
-	return filepath.Clean(path), info, true
-}
-
-func unescapePath(raw string) string {
-	var text strings.Builder
-	for i := 0; i < len(raw); i++ {
-		if raw[i] == '\\' && i+1 < len(raw) {
-			i++
-		}
-		text.WriteByte(raw[i])
-	}
-	return text.String()
-}
-
-func splitPathText(text string) []string {
-	var tokens []string
-	var current strings.Builder
-	flush := func() {
-		if current.Len() > 0 {
-			tokens = append(tokens, current.String())
-			current.Reset()
-		}
-	}
-	var quote rune
-	escaped := false
-	for _, letter := range strings.TrimSpace(text) {
-		switch {
-		case escaped:
-			current.WriteRune(letter)
-			escaped = false
-		case letter == '\\' && quote != '\'':
-			escaped = true
-		case quote != 0:
-			if letter == quote {
-				quote = 0
-			} else {
-				current.WriteRune(letter)
-			}
-		case letter == '"' || letter == '\'':
-			quote = letter
-		case unicode.IsSpace(letter):
-			flush()
-		default:
-			current.WriteRune(letter)
-		}
-	}
-	flush()
-	return tokens
-}
-
-func (c *chat) fileEntries(text string) []pathEntry {
-	home, directory := c.launch.options.Home, c.launch.options.Directory
-	if path, info, ok := localFilePath(home, directory, text); ok {
-		return []pathEntry{{path, info}}
-	}
-	tokens := splitPathText(text)
-	if len(tokens) < 2 {
-		return nil
-	}
-	entries := make([]pathEntry, 0, len(tokens))
-	for _, token := range tokens {
-		path, info, ok := localFilePath(home, directory, token)
-		if !ok {
-			return nil
-		}
-		entries = append(entries, pathEntry{path, info})
-	}
-	return entries
-}
-
-func pathLike(text string) bool {
-	trimmed := strings.TrimSpace(text)
-	return strings.Contains(trimmed, "/") || strings.HasPrefix(trimmed, "~") || isImageFile(trimmed)
-}
-
-func isImageFile(path string) bool {
-	for _, ending := range imageEndings {
-		if strings.EqualFold(filepath.Ext(path), ending) {
-			return true
-		}
-	}
-	return false
-}
-
-func (c *chat) handlePaths(text string) bool {
-	return c.handleEntries(c.fileEntries(text))
-}
-
-func (c *chat) handleEntries(entries []pathEntry) bool {
-	if len(entries) == 0 {
-		return false
-	}
-	var references []string
-	changed := false
-	for _, entry := range entries {
-		if entry.info.Mode().IsRegular() && isImageFile(entry.path) {
-			path := entry.path
-			c.attachImageNamed(filepath.Base(path), func() ([]byte, error) { return os.ReadFile(path) }, nil)
-			changed = true
-			continue
-		}
-		references = append(references, reference(shortPath(c.launch.options.Home, entry.path), entry.info.IsDir()))
-		changed = true
-	}
-	if len(references) > 0 {
-		c.edit({name: keyText, text: strings.Join(references, " ") + " "})
-	}
-	return changed
-}
-
-func (c *chat) takePathInput() bool {
-	text := c.editor.String()
-	if !strings.HasSuffix(text, " ") && !strings.HasSuffix(text, "\t") {
-		return false
-	}
-	trimmed := strings.TrimSpace(text)
-	if !pathLike(trimmed) {
-		return false
-	}
-	if entries := c.fileEntries(trimmed); len(entries) > 0 {
-		c.editor.set("")
-		return c.handleEntries(entries)
-	}
-	token, start, ok := trailingPathToken(text)
-	if !ok || !pathLike(token) {
-		return false
-	}
-	entries := c.fileEntries(token)
-	if len(entries) == 0 {
-		return false
-	}
-	c.editor.set(text[:start])
-	return c.handleEntries(entries)
-}
-
-func trailingPathToken(text string) (token string, start int, ok bool) {
-	trimmed := strings.TrimRightFunc(text, unicode.IsSpace)
-	if trimmed == "" {
-		return "", 0, false
-	}
-	var quote rune
-	escaped := false
-	start = 0
-	for i, letter := range trimmed {
-		switch {
-		case escaped:
-			escaped = false
-		case letter == '\\' && quote != '\'':
-			escaped = true
-		case quote != 0:
-			if letter == quote {
-				quote = 0
-			}
-		case letter == '"' || letter == '\'':
-			quote = letter
-		case unicode.IsSpace(letter):
-			start = i + len(string(letter))
-		}
-	}
-	if start >= len(trimmed) {
-		return "", 0, false
-	}
-	return strings.TrimSpace(trimmed[start:]), start, true
-}
-
-func (c *chat) consumeSubmittedPath(text string) bool {
-	if !pathLike(text) {
-		return false
-	}
-	entries := c.fileEntries(text)
-	if len(entries) == 0 {
-		return false
-	}
-	c.editor.set("")
-	return c.handleEntries(entries)
-}
-
-func (a *attachments) previewImage(name, label string, file session.File) {
-	title := strings.Trim(name, "[]")
-	if label != "" {
-		title = label + " · " + title
-	}
-	title = strings.Join(strings.Fields(clean(title)), " ")
-	if a.preview == nil {
-		a.preview = map[string][]string{}
-	}
-	a.preview[name] = []string{dim.paint("  " + imageCaption(title, file.Data))}
-}
-
-func imageCaption(title string, data []byte) string {
-	decoded := decodePreview(data)
-	if decoded == nil {
-		return title
-	}
-	bounds := decoded.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	if width <= 0 || height <= 0 {
-		return title
-	}
-	if title == "" {
-		return fmt.Sprintf("%d×%d", width, height)
-	}
-	return fmt.Sprintf("%s · %d×%d", title, width, height)
-}
-
-func decodePreview(data []byte) image.Image {
-	if decoded, _, err := image.Decode(bytes.NewReader(data)); err == nil {
-		return decoded
-	}
-	ffmpeg, err := exec.LookPath("ffmpeg")
-	if err != nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-i", "pipe:0", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "pipe:1")
-	command.Stdin = bytes.NewReader(data)
-	converted, err := command.Output()
-	if err != nil {
-		return nil
-	}
-	decoded, _, err := image.Decode(bytes.NewReader(converted))
-	if err != nil {
-		return nil
-	}
-	return decoded
-}
-
-func (a *attachments) previewLines(text string, columns int) []string {
-	if len(a.preview) == 0 {
-		return nil
-	}
-	shown := map[string]bool{}
-	for _, name := range placeholder.FindAllString(text, -1) {
-		shown[name] = true
-	}
-	var lines []string
-	for _, name := range a.order {
-		if shown[name] {
-			for _, line := range a.preview[name] {
-				lines = append(lines, cut(line, max(columns, 1)))
-			}
-		}
-	}
-	return lines
-}
-
-func (f *feed) readImagePreview(call session.ToolCall) []string {
-	path := argumentsOf(call)["file_path"]
-	if path == "" {
-		return nil
-	}
-	home, _ := os.UserHomeDir()
-	resolved, info, ok := localFilePath(home, f.directory, path)
-	if !ok || !info.Mode().IsRegular() {
-		return nil
-	}
-	data, err := os.ReadFile(resolved)
-	if err != nil {
-		return nil
-	}
-	columns, rows := windowSize()
-	return inlineImageLines(data, min(max(columns-6, 16), 36), max(rows-8, 8))
+	c.attachImage(filepath.Base(path), content)
 }

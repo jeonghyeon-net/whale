@@ -17,11 +17,18 @@ type record struct {
 }
 
 type start struct {
-	Directory      string   `json:"directory"`
-	Parent         fileName `json:"parent,omitzero"`
-	InheritedUntil int64    `json:"inherited_until,omitzero"`
-	Kind           string   `json:"kind,omitzero"`
+	Directory      string    `json:"directory"`
+	Parent         fileName  `json:"parent,omitzero"`
+	InheritedUntil int64     `json:"inherited_until,omitzero"`
+	Kind           childKind `json:"kind,omitzero"`
 }
+
+type childKind string
+
+const (
+	subagentLog childKind = "subagent"
+	userFork    childKind = "fork"
+)
 
 type summary struct {
 	Text            string   `json:"text"`

@@ -36,7 +36,7 @@ func (f *feed) readChange(call session.ToolCall) change {
 	json.Unmarshal([]byte(call.Arguments), &arguments)
 	switch call.Name {
 	case "edit":
-		lines := editedLines(splitLines(arguments.Old), splitLines(arguments.New))
+		lines := editedLines(inWholeLines(f.fileText(arguments.Path), clean(arguments.Old), clean(arguments.New)))
 		return f.withPlace(arguments.Path, lines).withContext(f.fileLines(arguments.Path))
 	case "apply_patch":
 		return f.patchedLines(arguments.Input)
@@ -76,11 +76,11 @@ func (c change) summary() string {
 	added, removed := c.count(addedLine), c.count(removedLine)
 	switch {
 	case removed == 0:
-		return trf("change_added_fmt", countLabel(added, "line"))
+		return fmt.Sprintf(say.changeAdded, say.lines.of(added))
 	case added == 0:
-		return trf("change_removed_fmt", countLabel(removed, "line"))
+		return fmt.Sprintf(say.changeRemoved, say.lines.of(removed))
 	}
-	return trf("change_both_fmt", countLabel(added, "line"), countLabel(removed, "line"))
+	return fmt.Sprintf(say.changeBoth, say.lines.of(added), say.lines.of(removed))
 }
 
 func (c change) count(mark mark) int {
@@ -109,7 +109,7 @@ func (l changedLine) shownNumber() string {
 func (l changedLine) draw(numberWidth, columns int) []string {
 	margin := strings.Repeat(" ", replyWidth)
 	if l.mark == headerLine {
-		return []string{margin + bold.paint(cut(l.text, columns))}
+		return {margin + bold.paint(cut(l.text, columns))}
 	}
 	number := fmt.Sprintf("%*s", numberWidth, l.shownNumber())
 	parts := hang(wrap(l.text, columns-numberWidth-2), number+string(l.mark)+" ", strings.Repeat(" ", numberWidth+2))
@@ -127,11 +127,4 @@ func (l changedLine) style() style {
 		return removed
 	}
 	return dim
-}
-
-func countOf(count int, noun string) string {
-	if count == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", count, noun)
 }

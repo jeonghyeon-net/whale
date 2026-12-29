@@ -36,11 +36,15 @@ func decodeKeys(chunks <-chan []byte, keys chan<- key) {
 func sendKeys(waiting []byte, keys chan<- key) (rest []byte) {
 	for pressed, size := decodeKey(waiting); size > 0; pressed, size = decodeKey(waiting) {
 		waiting = waiting[size:]
-		if pressed.name != "" {
-			keys <- pressed
-		}
+		send(pressed, keys)
 	}
 	return waiting
+}
+
+func send(pressed key, keys chan<- key) {
+	if pressed.name != "" {
+		keys <- pressed
+	}
 }
 
 func readMore(waiting []byte, chunks <-chan []byte, keys chan<- key) (rest []byte, isOpen bool) {

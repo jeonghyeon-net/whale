@@ -8,6 +8,8 @@ import (
 
 func homeWith(t *testing.T, settings string) string {
 	t.Helper()
+	t.Setenv("LC_ALL", "en_US.UTF-8")
+	speak(t, "en")
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".whale", "provider"), 0o700)
 	os.WriteFile(filepath.Join(home, ".whale", "settings.json"), []byte(settings), 0o600)
@@ -54,7 +56,7 @@ func TestTokenBudgetsDefaultAndOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if read.options.ContextTokens != 200_000 || read.options.OutputTokens != 32_768 {
+	if read.options.ContextTokens != 0 || read.options.OutputTokens != 0 {
 		t.Fatalf("default budgets = %d/%d", read.options.ContextTokens, read.options.OutputTokens)
 	}
 	custom := homeWith(t, `{"limits":{"context_tokens":100000,"output_tokens":8192}}`)
@@ -72,30 +74,23 @@ func TestTokenBudgetsDefaultAndOverride(t *testing.T) {
 	if read.options.ContextTokens != 300_000 || read.options.OutputTokens != 16_000 {
 		t.Fatalf("flagged budgets = %d/%d", read.options.ContextTokens, read.options.OutputTokens)
 	}
-	bad := homeWith(t, `{"limits":{"context_tokens":8000,"output_tokens":8192}}`)
-	if _, err := readLaunch(bad, "/work", nil); err == nil {
-		t.Fatal("output budget >= context budget was accepted")
-	}
 }
 
 func TestInvalidConfigurationIsRejected(t *testing.T) {
-	cases := []struct {
-		settings string
-		args     []string
-	}{
-		{`{"limits":{"context_tokens":-1}}`, nil},
-		{`{"limits":{"output_tokens":-5}}`, nil},
-		{`{"sessions":{"keep":-3}}`, nil},
-		{`{"language":"klingon"}`, nil},
-		{`{"limits":{"context_token":50000}}`, nil},
-		{`{}`, []string{"--context-tokens", "-5"}},
-		{`{}`, []string{"--output-tokens", "-7"}},
-		{`{}`, []string{"--lang", "klingon"}},
+	for _, settings := range []string{
+		`{"limits":{"context_tokens":-1}}`, `{"limits":{"output_tokens":-5}}`, `{"limits":{"context_token":50000}}`,
+		`{"sessions":{"keep":-3}}`, `{"language":"klingon"}`, `{"timezone":"No/Such_Zone"}`,
+	} {
+		wantRejected(t, settings)
 	}
-	for index, one := range cases {
-		home := homeWith(t, one.settings)
-		if _, err := readLaunch(home, "/work", one.args); err == nil {
-			t.Errorf("case %d was accepted: %s %v", index, one.settings, one.args)
-		}
+	wantRejected(t, `{}`, "--context-tokens", "-5")
+	wantRejected(t, `{}`, "--output-tokens", "-7")
+	wantRejected(t, `{}`, "--lang", "klingon")
+}
+
+func wantRejected(t *testing.T, settings string, arguments ...string) {
+	t.Helper()
+	if _, err := readLaunch(homeWith(t, settings), "/work", arguments); err == nil {
+		t.Errorf("%s %v was accepted", settings, arguments)
 	}
 }

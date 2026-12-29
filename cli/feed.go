@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -29,7 +30,8 @@ type feed struct {
 	hidesTodos  bool
 	waiting     []string
 	problem     string
-	titleDirty  bool
+	hasNewTitle bool
+	images      []string
 	turn        turn
 	tokens      tokens
 }
@@ -59,13 +61,9 @@ func (f *feed) addReply(text string, painted style) {
 	})
 }
 
-func (f *feed) addRaw(text string) {
-	f.add(replyEntry, func(frame) []string { return strings.Split(text, "\n") })
-}
-
 func (f *feed) addSignIn(address string) {
 	f.add(replyEntry, func(shown frame) []string {
-		return replyLines(wrapWords(tr("sign_in_page")+"\n"+address, max(1, shown.columns-replyWidth)))
+		return replyLines(wrapWords(say.signInPage+"\n"+address, max(1, shown.columns-replyWidth)))
 	})
 }
 
@@ -89,7 +87,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 		f.finishAnswer()
 		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = trf("feed_retry_fmt", humanDuration(event.After), event.Cause)
+		f.problem = fmt.Sprintf(say.feedRetry, humanDuration(event.After), event.Cause)
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
@@ -125,16 +123,10 @@ func userLines(text string, columns int) []string {
 	if !colorEnabled {
 		return hang(wrapped, "❯ ", "  ")
 	}
-	lines := make([]string, len(wrapped))
 	for index, line := range wrapped {
-		prefix := "  "
-		if index == 0 {
-			prefix = string(accent) + "❯ " + "\x1b[39m"
-		}
-		width := textWidth(prefix + line)
-		lines[index] = string(message) + prefix + line + strings.Repeat(" ", max(0, columns-width)) + resetStyle
+		wrapped[index] = padded(line, columns-2) + resetStyle
 	}
-	return lines
+	return hang(wrapped, string(message+accent)+"❯ "+resetColor, string(message)+"  ")
 }
 
 const noticeableTurn = 10 * time.Second
@@ -143,27 +135,27 @@ func (f *feed) finishTurn(err error) {
 	f.finishAnswer()
 	worked := time.Since(f.turn.started)
 	f.tools, f.problem, f.turn = nil, "", turn{}
+	isCanceled := errors.Is(err, context.Canceled)
 	switch {
-	case errors.Is(err, context.Canceled):
-		if len(f.waiting) == 0 {
-			f.addReply(tr("feed_interrupted"), dim)
-		}
+	case isCanceled && len(f.waiting) > 0:
+	case isCanceled:
+		f.addReply(say.feedInterrupted, dim)
 	case err != nil:
 		f.fail(err)
 	case worked >= noticeableTurn:
 		line := dim.paint(finishLine(worked))
-		f.add(noteEntry, func(frame) []string { return []string{line} })
+		f.add(noteEntry, func(frame) []string { return {line} })
 	}
 }
 
 func (f *feed) showSubagent(from agent.Name, event loop.Event) {
 	switch event := event.(type) {
 	case loop.TurnStarted:
-		f.subagents[from] = pickOne(trLines("subagent_thoughts"))
+		f.subagents[from] = oneOf(say.subagentThoughts)
 	case loop.ToolStarted:
 		f.subagents[from] = toolTitle(event.Call.Name) + "(" + f.describe(event.Call) + ")"
 	case loop.Retrying:
-		f.subagents[from] = trf("subagent_retrying_fmt", event.Cause)
+		f.subagents[from] = fmt.Sprintf(say.subagentRetrying, event.Cause)
 	case loop.TurnFinished:
 		delete(f.subagents, from)
 	}

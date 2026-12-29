@@ -62,10 +62,7 @@ func TestPickerFilterResetsSelectionToFirstMatch(t *testing.T) {
 }
 
 func TestPickerHintsAreLocalized(t *testing.T) {
-	preserveLocale(t)
-	if err := configureLocale("ko", "UTC"); err != nil {
-		t.Fatal(err)
-	}
+	speak(t, "ko")
 	p := choosing("세션", []string{"a"}, func(string) {})
 	if got := p.hint(); got != "입력해서 검색 · enter 선택 · esc 취소" {
 		t.Fatalf("hint = %q", got)

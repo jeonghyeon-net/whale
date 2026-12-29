@@ -145,3 +145,25 @@ func failAfter(t *testing.T, deadline time.Time) {
 		t.Fatal("it did not happen in time")
 	}
 }
+
+func send(t *testing.T, to *Agent, text string) {
+	t.Helper()
+	to.Send({Text: text})
+	if err := to.Wait(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustFork(t *testing.T, from *Agent, options Options) *Agent {
+	t.Helper()
+	path, err := from.ForkSessionPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	forked, err := Open(t.Context(), path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { forked.Close() })
+	return forked
+}

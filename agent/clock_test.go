@@ -6,14 +6,9 @@ import (
 	"time"
 )
 
-func TestClockUsesConfiguredTimezone(t *testing.T) {
-	location, err := time.LoadLocation("Asia/Seoul")
-	if err != nil {
-		t.Fatal(err)
-	}
-	clock := clock{location: location}
-	reminder := clock.remind()
-	if !strings.Contains(reminder, "+09:00") || !strings.Contains(reminder, "KST") {
-		t.Fatalf("reminder did not use Seoul timezone: %q", reminder)
+func TestClockUsesTheChosenTimezone(t *testing.T) {
+	clock := clock{location: time.FixedZone("KST", 9*60*60)}
+	if reminder := clock.remind(); !strings.Contains(reminder, "+09:00 (KST)") {
+		t.Fatalf("got %q", reminder)
 	}
 }

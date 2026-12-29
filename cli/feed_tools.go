@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -38,7 +39,7 @@ func (f *feed) finishTool(finished loop.ToolFinished) {
 	call, took := f.tools[index].call, time.Since(f.tools[index].started)
 	f.tools = slices.Delete(f.tools, index, index+1)
 	if call.Name == "set_session_title" && finished.Err == nil {
-		f.titleDirty = true
+		f.hasNewTitle = true
 	}
 	if call.Name == "todo_write" && finished.Err == nil {
 		f.todos, _ = todo_write.Parse([]byte(call.Arguments))
@@ -61,20 +62,15 @@ func (f *feed) addTool(call session.ToolCall, result string, took time.Duration,
 	report := toolReport{id: call.ID, name: toolTitle(call.Name), title: strings.Clone(f.describe(call)), mark: mark}
 	switch {
 	case errors.Is(err, context.Canceled):
-		report.mark, report.summary = red, []string{tr("stopped_it")}
+		report.mark, report.summary = red, []string{say.stoppedIt}
 	case err != nil:
 		report.mark, report.painted = red, red
-		report.preview(trf("result_error_fmt", err.Error()))
+		report.preview(fmt.Sprintf(say.resultError, err.Error()))
 	default:
 		report.change = f.readChange(call)
 		report.describeResult(call, result, took)
 	}
-	if call.Name == "read_image" && err == nil {
-		report.image = f.readImagePreview(call)
-		if len(report.image) > 0 {
-			report.summary = nil
-		}
-	}
+	report.image, f.images = f.images, nil
 	f.add(toolEntry, report.draw)
 }
 
@@ -87,7 +83,7 @@ func (r *toolReport) preview(text string) {
 		r.summary = append(r.summary, strings.Clone(line))
 	}
 	if strings.TrimSpace(text) == "" {
-		r.summary = []string{tr("result_no_output")}
+		r.summary = []string{say.resultNoOutput}
 	}
 }
 
@@ -111,11 +107,11 @@ func (r toolReport) short(columns int) []string {
 	}
 	switch {
 	case r.left > 0:
-		lines = append(lines, dim.paint(trf("result_more_fmt", countLabel(r.left, "line"))))
+		lines = append(lines, dim.paint(fmt.Sprintf(say.resultMore, say.lines.of(r.left))))
 	case r.hidden > 0 && len(lines) == 1:
-		lines[0] += dim.paint(tr("result_expand_inline"))
+		lines[0] += dim.paint(say.resultExpandInline)
 	case r.hidden > 0:
-		lines = append(lines, dim.paint(trf("result_expand_fmt", countLabel(r.hidden, "line"))))
+		lines = append(lines, dim.paint(fmt.Sprintf(say.resultExpand, say.lines.of(r.hidden))))
 	}
 	return append(append(replyLines(lines), r.image...), r.change.lines(columns)...)
 }

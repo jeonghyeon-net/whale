@@ -8,10 +8,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jeonghyeon-net/whale/agent"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
-func errNoModel() error { return errors.New(tr("err_no_model")) }
+func errNoModel() error { return errors.New(say.errNoModel) }
 
 type command struct {
 	name         string
@@ -20,32 +21,38 @@ type command struct {
 	run          func(c *chat, argument string)
 }
 
-var commands []command
-
-func init() {
-	commands = []command{
-		{"model", "choose the model, or name it: /model provider/model", false, (*chat).chooseModel},
-		{"effort", "choose how much the model thinks", true, (*chat).chooseEffort},
-		{"login", "sign in, or add an api key", false, (*chat).login},
-		{"goal", "keep working until it is reached: /goal <objective>, edit <objective>, pause, resume, clear", true, (*chat).steerGoal},
-		{"compact", "summarize the conversation now", true, (*chat).compact},
-		{"fork", "copy this conversation into a new session: /fork [task]", true, (*chat).forkSession},
-		{"forks", "show or cancel running forked sessions: /forks, /forks cancel <session>", true, (*chat).forksCommand},
-		{"clear", "start a new session", true, (*chat).startNew},
-		{"new", "start a new session", true, (*chat).startNew},
-		{"resume", "go back to an earlier session of this directory", true, (*chat).chooseSession},
-		{"clean", "delete old sessions across all directories, keeping the newest N overall (default 50): /clean [N|here]", false, (*chat).cleanSessions},
-		{"jobs", "show background jobs", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeJobs()) }},
-		{"agents", "show subagents", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeAgents()) }},
-		{"usage", "show what is left of each account", false, (*chat).showUsage},
-		{"skills", "show skills and where they are", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeSkills()) }},
-		{"mcp", "show MCP servers", true, func(c *chat, _ string) { c.feed.note(c.lead.DescribeServers()) }},
-		{"init", "write an AGENTS.md for this project", true, (*chat).writeInstructions},
-		{"copy", "copy the last answer", true, (*chat).copyAnswer},
-		{"help", "show commands and keys", false, (*chat).showHelp},
-		{"exit", "leave Whale-chan", false, func(c *chat, _ string) { c.quit() }},
-		{"quit", "leave Whale-chan", false, func(c *chat, _ string) { c.quit() }},
+func builtIn() []command {
+	all := []command{
+		{name: "model", run: (*chat).chooseModel},
+		{name: "effort", needsSession: true, run: (*chat).chooseEffort},
+		{name: "login", run: (*chat).login},
+		{name: "goal", needsSession: true, run: (*chat).steerGoal},
+		{name: "compact", needsSession: true, run: (*chat).compact},
+		{name: "fork", needsSession: true, run: (*chat).forkSession},
+		{name: "forks", needsSession: true, run: (*chat).showForks},
+		{name: "clear", needsSession: true, run: (*chat).startNew},
+		{name: "new", needsSession: true, run: (*chat).startNew},
+		{name: "resume", needsSession: true, run: (*chat).chooseSession},
+		{name: "clean", run: (*chat).cleanSessions},
+		{name: "jobs", needsSession: true, run: showing((*agent.Agent).DescribeJobs)},
+		{name: "agents", needsSession: true, run: showing((*agent.Agent).DescribeAgents)},
+		{name: "usage", run: (*chat).showUsage},
+		{name: "skills", needsSession: true, run: showing((*agent.Agent).DescribeSkills)},
+		{name: "mcp", needsSession: true, run: showing((*agent.Agent).DescribeServers)},
+		{name: "init", needsSession: true, run: (*chat).writeInstructions},
+		{name: "copy", needsSession: true, run: (*chat).copyAnswer},
+		{name: "help", run: (*chat).showHelp},
+		{name: "exit", run: func(c *chat, _ string) { c.quit() }},
+		{name: "quit", run: func(c *chat, _ string) { c.quit() }},
 	}
+	for index, one := range all {
+		all[index].description = say.commands[one.name]
+	}
+	return all
+}
+
+func showing(describe func(*agent.Agent) string) func(*chat, string) {
+	return func(c *chat, _ string) { c.feed.note(describe(c.lead)) }
 }
 
 func (c *chat) runCommand(text string, content []session.Content) (isCommand bool) {
@@ -61,11 +68,11 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 	}
 	switch {
 	case len(matching) == 0 || matching[0].name != name:
-		c.feed.fail(errors.New(trf("err_unknown_command_fmt", name)))
+		c.feed.fail(fmt.Errorf(say.errUnknownCommand, name))
 	case matching[0].needsSession && c.lead == nil:
 		c.feed.fail(errNoModel())
 	case c.busy != "" && name != "quit" && name != "exit" && name != "forks":
-		c.feed.fail(errors.New(trf("err_still_busy_fmt", c.busy)))
+		c.feed.fail(fmt.Errorf(say.errStillBusy, c.busy))
 	case isSkill:
 		c.useSkill(name, content)
 	default:
@@ -75,7 +82,7 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 }
 
 func (c *chat) commandsStartingWith(name string) []command {
-	matching := slices.DeleteFunc(slices.Concat(commands, c.skillCommands()), func(one command) bool {
+	matching := slices.DeleteFunc(slices.Concat(builtIn(), c.skillCommands()), func(one command) bool {
 		return !strings.HasPrefix(one.name, name)
 	})
 	if exact := slices.IndexFunc(matching, func(one command) bool { return one.name == name }); exact > 0 {
@@ -90,7 +97,7 @@ func (c *chat) skillCommands() []command {
 	}
 	var found []command
 	for _, skill := range c.lead.Skills() {
-		found = append(found, {skill.Name, skill.Text, true, nil})
+		found = append(found, {name: skill.Name, description: skill.Text, needsSession: true})
 	}
 	return found
 }
@@ -110,11 +117,11 @@ func (c *chat) writeInstructions(string) { c.send([]session.Content{{Text: askFo
 func (c *chat) copyAnswer(string) {
 	answer := lastAnswer(c.lead.Messages())
 	if answer == "" {
-		c.feed.fail(errors.New(tr("err_no_answer")))
+		c.feed.fail(errors.New(say.errNoAnswer))
 		return
 	}
-	c.inBackground("copying", func(context.Context) (report func(), err error) {
-		return func() { c.feed.note(tr("note_copied")) }, writeClipboard(answer)
+	c.inBackground(say.busyCopying, func(context.Context) (report func(), err error) {
+		return func() { c.feed.note(say.noteCopied) }, writeClipboard(answer)
 	})
 }
 
@@ -129,42 +136,15 @@ func lastAnswer(messages []session.Message) (text string) {
 func commandChoices(commands []command) []choice {
 	var choices []choice
 	for _, command := range commands {
-		choices = append(choices, {label: "/" + command.name, description: clean(commandDescription(command))})
+		choices = append(choices, {label: "/" + command.name, description: clean(command.description)})
 	}
 	return choices
 }
 
-func keyHelpPlainLines() []string {
-	var lines []string
-	for line := range strings.SplitSeq(tr("key_help"), "\n") {
-		line = strings.TrimRight(line, " \t\r")
-		if strings.TrimSpace(line) != "" {
-			lines = append(lines, line)
-		}
-	}
-	return lines
-}
-
-func keyHelpLines(columns int) []string {
-	var lines []string
-	for _, line := range keyHelpPlainLines() {
-		lines = append(lines, wrapWords(line, max(columns, 1))...)
-	}
-	return lines
-}
-
-func commandDescription(one command) string {
-	if text := tr("cmd_" + one.name); text != "cmd_"+one.name {
-		return text
-	}
-	return one.description
-}
-
 func (c *chat) showHelp(string) {
 	var lines []string
-	for _, command := range commands {
-		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, commandDescription(command)))
+	for _, command := range builtIn() {
+		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, command.description))
 	}
-	lines = append(lines, tr("help_skill"), "")
-	c.feed.note(strings.Join(append(lines, keyHelpPlainLines()...), "\n"))
+	c.feed.note(strings.Join(append(lines, say.helpSkill, "", strings.Trim(say.keyHelp, "\n")), "\n"))
 }

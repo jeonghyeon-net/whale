@@ -1,96 +1,92 @@
 package session
 
 import (
-	"os"
+	"bufio"
+	"io"
+	"iter"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
 
-// TranscriptEntry is one human-readable message in a stored session.
-type TranscriptEntry struct {
-	Role      string
+type Speaker string
+
+const (
+	User      Speaker = "User"
+	Assistant Speaker = "Assistant"
+	ToolSaid  Speaker = "Tool result"
+)
+
+type Said struct {
+	Speaker   Speaker
 	Time      time.Time
 	Text      string
-	ToolCalls []TranscriptToolCall
+	ToolCalls []ToolCall
 }
 
-type TranscriptToolCall struct {
-	Name      string
-	Arguments string
+func Transcript(logPath string) iter.Seq2[Said, error] {
+	return func(yield func(Said, error) bool) { readTranscript(logPath, yield) }
 }
 
-// SessionID returns the short stable id shown by the sessions tool and used
-// by command-line session selection.
-func SessionID(path string) string {
-	name := filepath.Base(path)
-	if name == string(mainFile) {
-		return filepath.Base(filepath.Dir(path))
-	}
-	return strings.TrimSuffix(name, string(fileExtension))
-}
-
-// Transcript reads the visible user, assistant, and tool-result messages of
-// a session, including inherited messages from parent forks.
-func Transcript(path string) ([]TranscriptEntry, error) {
-	info, err := os.Stat(path)
+func readTranscript(logPath string, yield func(Said, error) bool) {
+	files, err := openLineage(filepath.Dir(logPath), fileName(filepath.Base(logPath)), 1<<62)
 	if err != nil {
-		return nil, err
-	}
-	files, err := openLineage(filepath.Dir(path), fileName(filepath.Base(path)), info.Size())
-	if err != nil {
-		return nil, err
+		yield({}, err)
+		return
 	}
 	defer files.close()
-	var entries []TranscriptEntry
-	for _, ancestor := range files {
-		records, err := readRecords(ancestor.file, 0, ancestor.end)
-		if err != nil {
-			return nil, err
-		}
-		for _, placed := range records {
-			read := placed.record
-			switch {
-			case read.User != nil:
-				text := messageText(read.User.Content)
-				if strings.TrimSpace(text) == "" || strings.HasPrefix(text, "<system-reminder>") {
-					continue
-				}
-				entries = append(entries, TranscriptEntry{Role: "user", Time: read.Time, Text: text})
-			case read.Assistant != nil:
-				var calls []TranscriptToolCall
-				for _, call := range read.Assistant.ToolCalls {
-					calls = append(calls, TranscriptToolCall{Name: string(call.Name), Arguments: string(call.Arguments)})
-				}
-				if strings.TrimSpace(read.Assistant.Text) == "" && len(calls) == 0 {
-					continue
-				}
-				entries = append(entries, TranscriptEntry{Role: "assistant", Time: read.Time, Text: read.Assistant.Text, ToolCalls: calls})
-			case read.ToolResult != nil:
-				text := messageText(read.ToolResult.Content)
-				if strings.TrimSpace(text) == "" {
-					continue
-				}
-				entries = append(entries, TranscriptEntry{Role: "tool", Time: read.Time, Text: text})
-			}
-		}
-	}
-	return entries, nil
+	files.transcript(yield)
 }
 
-func messageText(contents []Content) string {
-	var parts []string
-	for _, content := range contents {
-		if content.Text != "" {
-			parts = append(parts, content.Text)
-		}
-		if len(content.File.Data) > 0 {
-			mediaType := string(content.File.MediaType)
-			if mediaType == "" {
-				mediaType = "file"
-			}
-			parts = append(parts, "[attached "+mediaType+"]")
-		}
+func (l lineage) transcript(yield func(Said, error) bool) {
+	wantsMore := true
+	for index := 0; wantsMore && index < len(l); index++ {
+		wantsMore = l[index].transcript(yield)
 	}
-	return strings.Join(parts, "\n")
+}
+
+func (a ancestor) transcript(yield func(Said, error) bool) (wantsMore bool) {
+	lines := bufio.NewReader(io.NewSectionReader(a.file, 0, a.end))
+	line, err := lines.ReadBytes('\n')
+	for wantsMore = true; wantsMore && err == nil; line, err = lines.ReadBytes('\n') {
+		said := readSaid(line)
+		wantsMore = said.isEmpty() || yield(said, nil)
+	}
+	if wantsMore && err != io.EOF {
+		return yield({}, err)
+	}
+	return wantsMore
+}
+
+func (s Said) isEmpty() bool { return s.Text == "" && len(s.ToolCalls) == 0 }
+
+func readSaid(line []byte) Said {
+	read, err := decodeRecord(line)
+	switch {
+	case err != nil:
+	case read.User != nil && !isReminder(read.User.text()):
+		return {Speaker: User, Time: read.Time, Text: describeContent(read.User.Content)}
+	case read.Assistant != nil:
+		return {Speaker: Assistant, Time: read.Time, Text: strings.TrimSpace(read.Assistant.Text), ToolCalls: read.Assistant.ToolCalls}
+	case read.ToolResult != nil:
+		return {Speaker: ToolSaid, Time: read.Time, Text: describeContent(read.ToolResult.Content)}
+	}
+	return {}
+}
+
+func describeContent(content []Content) string {
+	var parts []string
+	for _, one := range content {
+		parts = append(parts, one.Text, describeFile(one.File))
+	}
+	isEmpty := func(part string) bool { return part == "" }
+	return strings.TrimSpace(strings.Join(slices.DeleteFunc(parts, isEmpty), "\n"))
+}
+
+func describeFile(file File) string {
+	if len(file.Data) == 0 {
+		return ""
+	}
+	return "[attached " + string(file.MediaType) + "]"
 }

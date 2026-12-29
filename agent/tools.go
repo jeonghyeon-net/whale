@@ -21,13 +21,13 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/tool/list_mcp_resource_templates"
 	"github.com/jeonghyeon-net/whale/agent/tool/list_mcp_resources"
 	"github.com/jeonghyeon-net/whale/agent/tool/list_subagent_models"
-	memorytool "github.com/jeonghyeon-net/whale/agent/tool/memory"
+	"github.com/jeonghyeon-net/whale/agent/tool/memory"
 	"github.com/jeonghyeon-net/whale/agent/tool/read"
 	"github.com/jeonghyeon-net/whale/agent/tool/read_image"
 	"github.com/jeonghyeon-net/whale/agent/tool/read_mcp_resource"
 	"github.com/jeonghyeon-net/whale/agent/tool/send_message"
-	sessiontitletool "github.com/jeonghyeon-net/whale/agent/tool/session_title"
-	sessionstool "github.com/jeonghyeon-net/whale/agent/tool/sessions"
+	"github.com/jeonghyeon-net/whale/agent/tool/sessions"
+	"github.com/jeonghyeon-net/whale/agent/tool/set_session_title"
 	"github.com/jeonghyeon-net/whale/agent/tool/skill"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent"
 	"github.com/jeonghyeon-net/whale/agent/tool/subagent_fork"
@@ -58,14 +58,9 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		list_agents.Tool{Agents: agents{a}},
 		wait_agent.Tool{Inbox: a},
 		todo_write.Tool{},
-		sessiontitletool.Tool{Sessions: sessionTitles{team: a.team}},
-		sessionstool.Tool{Home: a.team.options.Home, Directory: directory, MaxOutputBytes: maxBytes, Location: a.team.options.Location, Current: func() string {
-			if a.team.lead == nil || a.team.lead.session == nil {
-				return ""
-			}
-			return a.team.lead.session.Path()
-		}},
-		memorytool.Tool{Home: a.team.options.Home},
+		set_session_title.Tool{Session: titledSession{a}},
+		sessions.Tool{Root: SessionsFolder(a.team.options.Home), Directory: directory, Current: a.team.lead, MaxOutputBytes: maxBytes, Location: a.team.options.Location},
+		memory.Tool{Home: a.team.options.Home},
 		create_goal.Tool{Goals: goals{a}},
 		get_goal.Tool{Goals: goals{a}},
 		update_goal.Tool{Goals: goals{a}},
@@ -82,10 +77,10 @@ func (a *Agent) tools(model *model) []loop.Tool {
 	if user := a.team.options.User; user != nil {
 		tools = append(tools, ask_user_question.Tool{User: user})
 	}
-	if servers := a.team.servers; servers.HasResources() {
+	if servers := model.servers; servers.HasResources() {
 		tools = append(tools, list_mcp_resources.Tool{Servers: servers}, list_mcp_resource_templates.Tool{Servers: servers}, read_mcp_resource.Tool{Servers: servers})
 	}
-	for _, tool := range a.team.servers.Tools() {
+	for _, tool := range model.servers.Tools() {
 		tools = append(tools, tool)
 	}
 	return tools

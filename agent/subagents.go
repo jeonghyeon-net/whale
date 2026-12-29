@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"errors"
-	"path/filepath"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
@@ -67,5 +66,5 @@ func newSessionID(opened *session.Session) loop.SessionID {
 	if opened == nil {
 		return ""
 	}
-	return loop.SessionID(filepath.Base(opened.Path()))
+	return loop.SessionID(session.ID(opened.Path()))
 }

@@ -19,12 +19,11 @@ type watcher struct {
 	pipe    io.WriteCloser
 }
 
-func startWatcher(hold *os.File) (*watcher, error) {
+func startWatcher(serverInput *os.File) (*watcher, error) {
 	mark := "WHALE_MCP_SERVER_" + rand.Text()
 	process := exec.Command("bash", "-p", "-c", watcherScript, "whale-watcher", mark)
 	process.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	// Keep the request pipe open if whale dies so the server stays alive to be found.
-	process.ExtraFiles = []*os.File{hold}
+	process.ExtraFiles = []*os.File{serverInput}
 	pipe, err := process.StdinPipe()
 	if err != nil {
 		return nil, err

@@ -43,7 +43,7 @@ func (l *log) prepare() error {
 	if err == syscall.EWOULDBLOCK {
 		return ErrInUse
 	}
-	if err != nil {
+	if err := errors.Join(err, l.checkStillThere()); err != nil {
 		return err
 	}
 	l.size, err = endOfLastLine(l.file)
@@ -52,6 +52,18 @@ func (l *log) prepare() error {
 	}
 	l.savedSize = l.size
 	return l.file.Truncate(l.size)
+}
+
+func (l *log) checkStillThere() error {
+	opened, openedErr := l.file.Stat()
+	named, namedErr := os.Stat(l.file.Name())
+	if err := errors.Join(openedErr, namedErr); err != nil {
+		return err
+	}
+	if !os.SameFile(opened, named) {
+		return fmt.Errorf("%s: %w", l.file.Name(), os.ErrNotExist)
+	}
+	return nil
 }
 
 func (l *log) append(line []byte) (start int64, err error) {

@@ -5,27 +5,40 @@ import (
 	"testing"
 )
 
-func TestStartupShowsCharacterCardInsteadOfInput(t *testing.T) {
-	shown := &chat{feed: newFeed("."), busy: startingUp}
-	got := visible(shown.view(80, 24).lines)
-	if strings.Contains(got, "❯") || strings.Contains(got, "Tell Whale-chan") {
-		t.Fatalf("input was shown during startup:\n%s", got)
-	}
-	if !strings.Contains(got, "╭─ Whale-chan") || !strings.Contains(got, "Whale-chan ") || !strings.Contains(got, "…") {
-		t.Fatalf("missing startup card:\n%s", got)
+func TestStartupShowsOnlyTheCharacter(t *testing.T) {
+	c := chatIn(t)
+	c.busy = say.busyStarting
+	shown := visible(c.view(80, 24).lines)
+	want(t, strings.HasPrefix(shown, "╭─ Whale-chan ─"), true)
+	want(t, strings.Contains(shown, "❯"), false)
+}
+
+func TestTheViewFitsEveryTerminal(t *testing.T) {
+	inColor(t)
+	for _, name := range []string{"en", "ko", "ja", "zh-Hans"} {
+		speak(t, name)
+		wantViewFits(t, 9)
+		wantViewFits(t, 12)
+		wantViewFits(t, 20)
+		wantViewFits(t, 79)
 	}
 }
 
-func TestTerminalTitleShowsSessionTitle(t *testing.T) {
-	if got := terminalWindowTitle("파이썬 피보나치 수열 구현"); got != "파이썬 피보나치 수열 구현" {
-		t.Fatalf("got %q", got)
+func wantViewFits(t *testing.T, columns int) {
+	t.Helper()
+	c := chatIn(t)
+	c.showsKeys = true
+	for _, busy := range []string{say.busyStarting, say.busyCopying, ""} {
+		c.busy = busy
+		view := c.view(columns, 40)
+		wantFits(t, columns, view.lines...)
+		want(t, view.column <= columns && view.row < len(view.lines), true)
 	}
-	if got := terminalWindowTitle(""); got != "" {
-		t.Fatalf("empty got %q", got)
-	}
-	sequence := terminalTitleSequence("bad\x07\x1b]title")
-	if !strings.HasPrefix(sequence, "\x1b]2;") || !strings.HasSuffix(sequence, "\x07") ||
-		strings.Count(sequence, "\x1b]") != 1 || strings.Count(sequence, "\x07") != 1 {
-		t.Fatalf("unsafe sequence %q", sequence)
-	}
+}
+
+func TestTheFooterShowsTheCacheRate(t *testing.T) {
+	c := chatIn(t)
+	c.lead = startLead(t, c)
+	c.feed.tokens = {context: 1200, input: 4000, cached: 3000}
+	want(t, strings.HasPrefix(c.footer(), "test/fake · ctx 1.2k/100.0k · cache 75% · "), true)
 }
