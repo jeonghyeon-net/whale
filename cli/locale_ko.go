@@ -1,7 +1,7 @@
 package main
 
 var korean = locale{
-	active: "딥식쟝이 %s…",
+	active: "🐳 고래가 %s…",
 	activeMoments: {
 		"쌀밥 먹는 중", "꼬리 흔드는 중", "생각하는 척하는 중", "쌀알 세는 중", "밥그릇에 숨어 있는 중", "일 빠져나갈 궁리 중", "깜빡 조는 중", "주먹밥 냠냠 먹는 중", "둥둥 떠다니는 중",
 		"입을 삐죽 내미는 중", "지느러미 귀 씰룩거리는 중", "간식 궁리 중", "밥 달라고 보채는 중", "점심 메뉴 상상 중", "최선을 다하는 중", "앞치마 매만지는 중", "메이드 인사 연습 중", "밥솥 지키는 중",
@@ -10,15 +10,15 @@ var korean = locale{
 		"이제 막 시작하려던 참이라고 우기는 중", "삭제한 코드를 용량 절약이라고 우기는 중", "배부르게 딥씽킹 중", "예정대로 츤데레 짓 하는 중",
 	},
 	answerSkipped:         "(건너뜀)",
-	busyCleaning:          "딥식쟝이 방을 치우는 중",
-	busyStarting:          "딥식쟝이 눈을 비비며 깨어나는 중",
-	busySigningIn:         "딥식쟝이 신분증을 보여주는 중",
-	busySummarizing:       "딥식쟝이 몰래 일기를 쓰는 중",
-	busyLoadingModels:     "딥식쟝이 메뉴판을 구경하는 중",
-	busyChangingModel:     "딥식쟝이 새 옷으로 갈아입는 중",
-	busyRunningCommand:    "딥식쟝이 만지작거리는 중",
-	busyCopying:           "딥식쟝이 받아 적는 중",
-	busyAsking:            "딥식쟝이 여기저기 물어보는 중",
+	busyCleaning:          "🐳 고래가 방을 치우는 중",
+	busyStarting:          "🐳 고래가 눈을 비비며 깨어나는 중",
+	busySigningIn:         "🐳 고래가 신분증을 보여주는 중",
+	busySummarizing:       "🐳 고래가 몰래 일기를 쓰는 중",
+	busyLoadingModels:     "🐳 고래가 메뉴판을 구경하는 중",
+	busyChangingModel:     "🐳 고래가 새 옷으로 갈아입는 중",
+	busyRunningCommand:    "🐳 고래가 만지작거리는 중",
+	busyCopying:           "🐳 고래가 받아 적는 중",
+	busyAsking:            "🐳 고래가 여기저기 물어보는 중",
 	changeAdded:           "%s 추가했어요",
 	changeRemoved:         "%s 삭제했어요",
 	changeBoth:            "%s 추가하고 %s 삭제했어요",
@@ -43,10 +43,10 @@ var korean = locale{
 	errNoAnswer:           "아직 복사할 답변이 없어요",
 	errNoSession:          "이 디렉터리에 이전 세션이 없어요",
 	exitCode:              "종료 코드 %s",
-	feedInterrupted:       "중단됐어요 · 딥식쟝이 대신 뭘 할까요?",
-	feedRetry:             "딥식쟝이 %s 뒤에 다시 시도할게요: %v",
+	feedInterrupted:       "중단됐어요 · 🐳 고래가 대신 뭘 할까요?",
+	feedRetry:             "🐳 고래가 %s 뒤에 다시 시도할게요: %v",
 	feedAnswerRestarts:    "답변을 처음부터 다시 시작할게요",
-	finish:                "✻ 딥식쟝이 %s 만에 끝냈어요",
+	finish:                "✻ 🐳 고래가 %s 만에 끝냈어요",
 	finishFlavors: {
 		"쌀밥 한 공기 획득했어요", "꼬리가 신나서 흔들흔들해요", "간식이 당겨요", "아직 안 잤어요", "주먹밥 하나 더 먹을 기회예요", "칭찬해 주시면 좋겠어요", "이제 누워서 뒹굴뒹굴할래요",
 		"수상할 정도로 일을 잘했어요", "몰래 잔 횟수 0회예요", "나름 최선을 다했어요", "이제 대기 모드예요",
@@ -78,7 +78,7 @@ var korean = locale{
   / 명령         명령이나 스킬 실행하기
   @ 경로         파일·폴더 참조, 파일·이미지 끌어다 놓기
   ctrl+v         클립보드의 이미지·텍스트 붙여넣기
-  enter          전송; 딥식쟝이 작업 중이면 현재 턴에 합류
+  enter          전송; 🐳 고래가 작업 중이면 현재 턴에 합류
   ctrl+enter     진행 중인 턴을 끊고 입력(비었으면 대기 메시지)을 바로 보내기
   alt+enter      줄바꿈
   esc            중단; 대기 메시지는 다음 턴으로, 두 번 누르면 입력 지움
@@ -94,7 +94,7 @@ var korean = locale{
 	usageUsed:          "%s %.0f%% 사용",
 	usageLeft:          "($%.2f 남음)",
 	usageUntil:         "(%s에 초기화)",
-	mascot:             "딥식쟝",
+	mascot:             "🐳 고래",
 	mcpReloaded:        "MCP 설정을 다시 불러왔어요",
 	noteCopied:         "마지막 답변을 복사했어요",
 	noteSummarized:     "대화를 요약했어요",
@@ -131,7 +131,7 @@ var korean = locale{
 		"좋은 아침이에요!", "아침에 뭐부터 할까요?", "오늘 할 일 적어 둘까요?", "아직 졸려요… 뭐 도와드릴까요?",
 	},
 	progressSuffix:     "esc로 중단",
-	questionAnswered:   "딥식쟝의 질문과 답변:",
+	questionAnswered:   "🐳 고래의 질문과 답변:",
 	rangeLines:         " · %d–%d번째 줄",
 	rangeFrom:          " · %d번째 줄부터",
 	resultRead:         "%s 읽었어요",
@@ -149,24 +149,24 @@ var korean = locale{
 	resultExpandInline: " (ctrl+o로 펼쳐 보기)",
 	resultExpand:       "… +%s (ctrl+o로 펼쳐 보기)",
 	runningPhrases: {
-		"꼬물꼬물 처리 중", "딥식쟝이 콕콕 건드리는 중", "간식 먹으며 일하는 중", "딥식쟝이 맡아서 하는 중", "졸면서 최선을 다하는 중", "만지작거리는 중", "딥식쟝이 살금살금 엿보는 중",
+		"꼬물꼬물 처리 중", "🐳 고래가 콕콕 건드리는 중", "간식 먹으며 일하는 중", "🐳 고래가 맡아서 하는 중", "졸면서 최선을 다하는 중", "만지작거리는 중", "🐳 고래가 살금살금 엿보는 중",
 	},
 	signInPage:      "이 페이지에서 로그인해 주세요:",
 	signInPageTitle: "브라우저에 열린 페이지에서 로그인해 주세요.\n자동으로 돌아오지 않으면 브라우저에 마지막으로 뜬 주소를 붙여넣어 주세요.",
 	signedIn:        "%s에 %s 계정으로 로그인했어요",
-	startup:         "딥식쟝이 %s…",
+	startup:         "🐳 고래가 %s…",
 	startupMoments: {
 		"아직 꿈나라 헤매는 중", "슬리퍼 찾는 중", "밥 데우는 중", "꼬리 스트레칭 중", "메이드 머리띠 고쳐 쓰는 중", "겨우 일어나는 중", "베개 끌어안고 늘어지는 중", "아침밥 냄새 맡는 중",
 		"부스스한 머리 빗는 중", "인사 연습하는 중", "양말 한 짝 찾는 중", "또 꾸벅꾸벅 조는 중", "밥솥 확인 중", "앞치마 터는 중", "꼬리에게 아침 인사하는 중", "오늘 할 일 떠올리는 중",
 		"알람 시계와 협상 중", "일찍 일어난 척하는 중", "메이드 표정 짓는 중", "오늘 간식 정하는 중", "눈 감고 대기 모드 선언 중", "쌀밥으로 연산력 충전 중",
 	},
-	stoppedIt: "딥식쟝이 중단했어요",
-	stopped:   "딥식쟝이 멈췄어요.",
+	stoppedIt: "🐳 고래가 중단했어요",
+	stopped:   "🐳 고래가 멈췄어요.",
 	subagentThoughts: {
 		"골똘히 생각 중…", "이리저리 따져보는 중…", "꿍꿍이 그리는 중…", "쌀밥 먹으며 생각 중…", "아이디어 냠냠 중…", "천장 멍하니 보는 중…",
 	},
 	subagentRetrying: "한 번 더 시도해 볼게요: %v",
-	waitHelpers:      "딥식쟝이 도우미들을 기다리는 중…",
+	waitHelpers:      "🐳 고래가 도우미들을 기다리는 중…",
 	durationHourMin:  "%d시간 %d분",
 
 	lines:       {"%d줄", "%d줄"},
@@ -194,8 +194,8 @@ var korean = locale{
 		"init":    "이 프로젝트용 AGENTS.md 작성",
 		"copy":    "마지막 답변 복사하기",
 		"help":    "명령과 단축키 보기",
-		"exit":    "딥식쟝 종료",
-		"quit":    "딥식쟝 종료",
+		"exit":    "🐳 고래 종료",
+		"quit":    "🐳 고래 종료",
 	},
 
 	tools: {
