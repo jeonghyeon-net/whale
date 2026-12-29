@@ -3,6 +3,7 @@ package session
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -66,6 +67,10 @@ func TestPruneKeepsWhatAForkInherits(t *testing.T) {
 	reopened, err := Open(forked.Path(), testOptions(instantSummary))
 	mustNot(t, err)
 	defer reopened.Close()
+	_, err = Prune(root, "", 0)
+	mustNot(t, err)
+	wantStored(t, original, true)
+	wantStored(t, forked, true)
 	if len(reopened.Messages()) != 1 {
 		t.Fatalf("the fork lost its history: %+v", reopened.Messages())
 	}
@@ -83,5 +88,42 @@ func TestPruneLeavesOpenSessions(t *testing.T) {
 	if err != nil || len(removed) != 0 {
 		t.Fatalf("removed %+v, %v", removed, err)
 	}
+	removed, err = Prune(root, "", 0)
+	if err != nil || len(removed) != 1 {
+		t.Fatalf("removed %+v, %v", removed, err)
+	}
 	wantStored(t, open, true)
+}
+
+func TestPruneAcrossProcesses(t *testing.T) {
+	if os.Getenv("WHALE_TEST_PRUNE_CHILD") == "1" {
+		removed, err := Prune(".", "", 0)
+		mustNot(t, err)
+		if len(removed) != 1 {
+			t.Fatalf("removed %+v", removed)
+		}
+		return
+	}
+	root := t.TempDir()
+	options := testOptions(instantSummary)
+	active, err := Create(root, "/a", testSetup, options)
+	mustNot(t, err)
+	defer active.Close()
+	parent, err := Create(root, "/b", testSetup, options)
+	mustNot(t, err)
+	child, err := parent.Spawn(testSetup, options)
+	mustNot(t, err)
+	defer child.Close()
+	mustNot(t, parent.Close())
+	idle := createUsed(t, root, "/c", 2)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestPruneAcrossProcesses$")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "WHALE_TEST_PRUNE_CHILD=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	wantStored(t, active, true)
+	wantStored(t, parent, true)
+	wantStored(t, child, true)
+	wantStored(t, idle, false)
 }

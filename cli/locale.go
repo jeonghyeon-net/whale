@@ -23,6 +23,8 @@ type locale struct {
 	changeRemoved             string
 	changeBoth                string
 	cleanUsage                string
+	cleanAllEmpty             string
+	cleanAllDone              string
 	cleanEmpty                string
 	cleanDone                 string
 	cleanScopeAll             string

@@ -17,16 +17,17 @@ type cleaning struct {
 }
 
 func (l launch) readCleaning(argument string) (cleaning, error) {
-	asked := cleaning{keep: l.sessionKeep}
-	number, isHere := strings.CutPrefix(argument, "here")
-	if isHere {
+	var asked cleaning
+	fields := strings.Fields(argument)
+	if len(fields) > 0 && fields[0] == "here" {
 		asked.directory = l.options.Directory
+		fields = fields[1:]
 	}
 	var err error
-	if number = strings.TrimSpace(number); number != "" {
-		asked.keep, err = strconv.Atoi(number)
+	if len(fields) == 1 {
+		asked.keep, err = strconv.Atoi(fields[0])
 	}
-	if err != nil || asked.keep < 1 {
+	if len(fields) > 1 || err != nil || asked.keep < 0 {
 		return {}, errors.New(say.cleanUsage)
 	}
 	return asked, nil
@@ -46,6 +47,12 @@ func (c *chat) cleanSessions(argument string) {
 }
 
 func (c cleaning) describe(removed []session.Overview) string {
+	if c.keep == 0 {
+		if len(removed) == 0 {
+			return say.cleanAllEmpty
+		}
+		return fmt.Sprintf(say.cleanAllDone, len(removed))
+	}
 	scope := say.cleanScopeAll
 	if c.directory != "" {
 		scope = say.cleanScopeHere

@@ -24,11 +24,22 @@ func TestOldSessionsAreCleaned(t *testing.T) {
 		storeSession(t, c.launch.options.Home, directory)
 	}
 	wantCleaned(t, c, "here 2", "Deleted 1 old session from 1 directory (keeping the newest 2 in this directory).", 4)
-	wantCleaned(t, c, "", "Deleted 3 old sessions from 2 directories (keeping the newest 1 overall).", 1)
-	wantCleaned(t, c, "", "No old sessions to delete (keeping the newest 1 overall).", 1)
-	for _, argument := range []string{"0", "x", "here x", "1 2"} {
+	wantCleaned(t, c, "1", "Deleted 3 old sessions from 2 directories (keeping the newest 1 overall).", 1)
+	wantCleaned(t, c, "1", "No old sessions to delete (keeping the newest 1 overall).", 1)
+	for _, argument := range []string{"-1", "x", "here x", "here0", "1 2"} {
 		wantCleaned(t, c, argument, "say how many recent sessions to keep", 1)
 	}
+}
+
+func TestCleanDefaultsToAllUnusedSessions(t *testing.T) {
+	c := chatIn(t)
+	c.launch.sessionKeep = 50
+	storeSession(t, c.launch.options.Home, c.launch.options.Directory)
+	storeSession(t, c.launch.options.Home, "/other")
+	wantCleaned(t, c, "here", "Sessions deleted: 1", 1)
+	storeSession(t, c.launch.options.Home, c.launch.options.Directory)
+	wantCleaned(t, c, "", "Sessions deleted: 2", 0)
+	wantCleaned(t, c, "", "No sessions to delete", 0)
 }
 
 func wantCleaned(t *testing.T, c *chat, argument, wanted string, left int) {

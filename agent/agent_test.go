@@ -24,6 +24,30 @@ func TestBackgroundJobWakesTheAgentWhenItEnds(t *testing.T) {
 	eventually(t, func() bool { return seen.has("waiting for it") && seen.has("finished-work") })
 }
 
+func TestCleanupWhileWaitingForBackgroundJob(t *testing.T) {
+	options, seen := testOptions(t, {
+		{"launch gated job", use("bash", `{"description":"wait","command":"while [ ! -f release ]; do sleep 0.02; done; echo job-completed","run_in_background":true}`)},
+		{"started background job", say("waiting for job")},
+		{"", sayAbout(lastText)},
+	})
+	lead := mustStart(t, options)
+	lead.Send({Text: "launch gated job"})
+	eventually(t, func() bool { return seen.has("waiting for job") && lead.jobs.AreRunning() })
+	checkCleanupSkipsTeam(t, options.Home)
+	if err := os.WriteFile(filepath.Join(options.Directory, "release"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return seen.has("job-completed") })
+}
+
+func checkCleanupSkipsTeam(t *testing.T, home string) {
+	t.Helper()
+	removed, err := session.Prune(SessionsFolder(home), "", 0)
+	if err != nil || len(removed) != 0 {
+		t.Fatalf("removed %+v, %v", removed, err)
+	}
+}
+
 func TestSubagentsReportToTheLead(t *testing.T) {
 	options, seen := testOptions(t, {
 		{"first task", use("subagent", `{"description":"count","prompt":"count the files"}`)},
@@ -283,6 +307,7 @@ func TestASubagentKeepsItsJobsWhileItSleeps(t *testing.T) {
 	lead := mustStart(t, options)
 	lead.Send({Text: "start"})
 	eventually(t, func() bool { return seen.has("helper finished") && countAwake(lead.team) == 0 })
+	checkCleanupSkipsTeam(t, options.Home)
 	lead.Send({Text: "again"})
 	eventually(t, func() bool { return seen.has("[bash] completed") })
 }

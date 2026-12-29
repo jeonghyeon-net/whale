@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 )
 
+// Prune with keep zero removes every session family not in use.
 func Prune(root, directory string, keep int) (removed []Overview, err error) {
-	if keep < 1 {
-		return nil, errors.New("keep must be at least 1")
+	if keep < 0 {
+		return nil, errors.New("keep must not be negative")
 	}
 	sessions, err := Recent(root, math.MaxInt)
 	if directory != "" {
@@ -58,24 +60,37 @@ func (o Overview) used() int {
 	return 1
 }
 
-func (f family) remove() (err error) {
-	var opened []*log
-	for index := 0; err == nil && index < len(f); index++ {
-		opened, err = appendOpened(opened, f[index].Path)
-	}
-	if err == nil {
-		err = os.RemoveAll(filepath.Dir(f[0].Path))
-	}
-	for _, one := range opened {
-		one.close()
-	}
-	return err
-}
-
-func appendOpened(opened []*log, path string) ([]*log, error) {
-	one, err := openLog(path, os.O_RDWR)
+func (f family) remove() error {
+	folder := filepath.Dir(f[0].Path)
+	files, err := os.ReadDir(folder)
 	if err != nil {
-		return opened, err
+		return err
 	}
-	return append(opened, one), nil
+	// Recent hides subagents. Lock every log without running log recovery.
+	for _, entry := range files {
+		if filepath.Ext(entry.Name()) != fileExtension {
+			continue
+		}
+		file, err := os.OpenFile(filepath.Join(folder, entry.Name()), os.O_RDWR, 0)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return ErrInUse
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// A child may have been created before we acquired the parent's lock.
+	now, err := os.ReadDir(folder)
+	if err != nil {
+		return err
+	}
+	if !slices.EqualFunc(files, now, func(a, b os.DirEntry) bool { return a.Name() == b.Name() }) {
+		return ErrInUse
+	}
+	return os.RemoveAll(folder)
 }
