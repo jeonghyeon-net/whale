@@ -18,7 +18,7 @@ import (
 const LeadName Name = "lead"
 
 type team struct {
-	hooks    *hooks.Runner
+	hooks    *hooks.Manager
 	options  Options
 	opening  sync.Mutex
 	models   map[Route]*model

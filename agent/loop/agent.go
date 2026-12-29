@@ -12,7 +12,8 @@ import (
 var ErrRunning = errors.New("the agent is working; interrupt it or wait first")
 
 type Options struct {
-	Hooks     *hooks.Runner
+	Hooks     *hooks.Manager
+	Subagent  bool
 	AgentName string
 	Session   *session.Session
 	SessionID SessionID

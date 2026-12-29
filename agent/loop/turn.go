@@ -11,9 +11,21 @@ import (
 func (a *Agent) run(ctx context.Context) {
 	for hasTurn := true; hasTurn; ctx, hasTurn = a.nextTurn() {
 		a.show(TurnStarted{})
+		if a.options.Subagent {
+			a.Observe(ctx, hooks.Payload{Event: hooks.SubagentStart})
+		}
 		answer, err := a.turn(ctx)
-		if err == nil && a.options.Hooks.Has(hooks.Stop) {
-			a.observe(ctx, hooks.Payload{Event: hooks.Stop, Answer: answer})
+		if a.options.Hooks != nil && ctx.Err() == nil {
+			p := hooks.Payload{Event: hooks.Stop, Answer: answer}
+			if err != nil {
+				p.Event = hooks.StopFailure
+				p.Failure = err.Error()
+			}
+			a.Observe(ctx, p)
+			if a.options.Subagent {
+				p.Event = hooks.SubagentStop
+				a.Observe(ctx, p)
+			}
 		}
 		a.show(TurnFinished{Answer: answer, Err: err})
 	}

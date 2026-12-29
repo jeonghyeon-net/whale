@@ -48,28 +48,42 @@ func Open(ctx context.Context, path string, options Options) (*Agent, error) {
 }
 
 func start(ctx context.Context, options Options, open func(lead *Agent) (*session.Session, error)) (*Agent, error) {
-	runner, err := hooks.Load(options.Home, options.Directory)
+	manager, err := hooks.Open(options.Home, options.Directory)
 	if err != nil {
 		return nil, err
 	}
 	created := newTeam(options)
-	created.hooks = runner
+	created.hooks = manager
 	created.loading.Go(func() { created.servers = created.openServers() })
 	model, err := created.openModel(ctx, options.Route)
 	if err != nil {
 		created.close()
+		manager.Close()
 		return nil, err
 	}
 	created.lead = created.newAgent(LeadName, model)
 	opened, err := open(created.lead)
 	if err != nil {
 		created.close()
+		manager.Close()
 		return nil, err
 	}
 	created.goal.load(opened.GoalPath())
 	id := newSessionID(opened)
-	if err := runner.Run(ctx, hooks.Payload{Event: hooks.SessionStart, Session: string(id), Agent: string(LeadName)}); err != nil {
+	runner, err := manager.Current()
+	if err != nil {
 		created.close()
+		manager.Close()
+		return nil, errors.Join(err, opened.Close())
+	}
+	runner.SetWarning(func(err error) { created.show(created.lead, loop.HookFailed{Err: err}) })
+	result, err := runner.Apply(ctx, hooks.Payload{Event: hooks.SessionStart, Session: string(id), Agent: string(LeadName)})
+	if err == nil && result.AdditionalContext != "" {
+		err = opened.Append(session.UserMessage{Content: {{Text: "[SessionStart hook]\n" + result.AdditionalContext}}, IsNotice: true})
+	}
+	if err != nil {
+		created.close()
+		manager.Close()
 		return nil, errors.Join(err, opened.Close())
 	}
 	created.lead.run(opened, id)

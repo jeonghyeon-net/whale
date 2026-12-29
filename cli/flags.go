@@ -10,7 +10,8 @@ import (
 )
 
 const usage = `whale [-m provider/model] [-e effort] [-c] [-r] [-lang code] [-tz zone] [--context-tokens N] [--output-tokens N] [message]
-whale models | usage | hooks | login <provider> <account>
+whale models | usage | login <provider> <account>
+whale hooks [status|trust|revoke]
 
 `
 

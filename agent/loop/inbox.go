@@ -3,18 +3,18 @@ package loop
 import (
 	"context"
 	"errors"
-	"strings"
+	"slices"
 	"time"
 
-	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 type input struct {
-	message       session.UserMessage
-	isFromUser    bool
-	startsTheRun  bool
-	promptChecked bool
+	message           session.UserMessage
+	isFromUser        bool
+	startsTheRun      bool
+	promptChecked     bool
+	additionalContext string
 }
 
 func (a *Agent) Send(content ...session.Content) {
@@ -82,23 +82,18 @@ func (a *Agent) readFirstInput(ctx context.Context, hasUnread bool) (hasMore boo
 	if !found {
 		return false, nil
 	}
-	if next.isFromUser && !next.promptChecked && a.options.Hooks.Has(hooks.UserPromptSubmit) {
-		var prompt strings.Builder
-		for _, part := range next.message.Content {
-			if prompt.Len() > 0 {
-				prompt.WriteByte('\n')
-			}
-			prompt.WriteString(part.Text)
-		}
-		if err := a.hook(ctx, hooks.Payload{Event: hooks.UserPromptSubmit, Prompt: prompt.String()}); err != nil {
-			a.endReading(false)
-			a.show(InputRead{next.message})
-			return false, err
-		}
+	if err := a.checkInput(ctx, &next); err != nil {
+		a.endReading(false, "")
+		a.show(InputRead{next.message})
+		return false, err
 	}
-	err = a.options.Session.Append(next.message)
+	message := next.message
+	if next.additionalContext != "" {
+		message.Content = append(slices.Clip(message.Content), session.Content{Text: "\n[UserPromptSubmit hook]\n" + next.additionalContext})
+	}
+	err = a.options.Session.Append(message)
 	isPostponed := hasUnread && errors.Is(err, session.ErrMessageTooLarge)
-	a.endReading(isPostponed)
+	a.endReading(isPostponed, next.additionalContext)
 	a.hasPostponed = isPostponed
 	if isPostponed {
 		return false, nil
@@ -134,12 +129,13 @@ func (a *Agent) startReading(ctx context.Context) (first input, found bool) {
 	return a.inbox[0], true
 }
 
-func (a *Agent) endReading(isPostponed bool) {
+func (a *Agent) endReading(isPostponed bool, additionalContext string) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	a.isReading = false
 	if isPostponed {
 		a.inbox[0].promptChecked = true
+		a.inbox[0].additionalContext = additionalContext
 	} else {
 		a.inbox[0] = input{}
 		a.inbox = a.inbox[1:]
