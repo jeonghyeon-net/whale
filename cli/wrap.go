@@ -1,14 +1,12 @@
 package main
 
-import "strings"
-
 type wrapper struct {
 	columns     int
 	breaksWords bool
 	lines       []string
-	line        strings.Builder
+	line        []byte
 	lineWidth   int
-	word        strings.Builder
+	word        []byte
 	wordWidth   int
 	style       string
 	wordStyle   string
@@ -24,7 +22,7 @@ func wrapText(text string, columns int, breaksWords bool) []string {
 		w.add(one)
 	}
 	w.endWord()
-	return append(w.lines, w.line.String())
+	return append(w.lines, string(w.line))
 }
 
 func (w *wrapper) add(one piece) {
@@ -43,11 +41,12 @@ func (w *wrapper) add(one piece) {
 }
 
 func (w *wrapper) addStyle(sequence string) {
-	w.style += sequence
 	if sequence == resetStyle {
 		w.style = ""
+	} else {
+		w.style += sequence
 	}
-	w.word.WriteString(sequence)
+	w.word = append(w.word, sequence...)
 }
 
 func (w *wrapper) addText(text string, width int) {
@@ -62,25 +61,23 @@ func (w *wrapper) addText(text string, width int) {
 		w.endWord()
 		w.breakLine(w.style)
 	}
-	w.word.WriteString(text)
+	w.word = append(w.word, text...)
 	w.wordWidth += width
 }
 
 func (w *wrapper) endWord() {
-	w.line.WriteString(w.word.String())
+	w.line = append(w.line, w.word...)
 	w.lineWidth += w.wordWidth
-	w.word.Reset()
+	w.word = w.word[:0]
 	w.wordWidth, w.wordStyle = 0, w.style
 }
 
 func (w *wrapper) breakLine(continuedStyle string) {
-	line := w.line.String()
 	if continuedStyle != "" {
-		line += resetStyle
+		w.line = append(w.line, resetStyle...)
 	}
-	w.lines = append(w.lines, line)
-	w.line.Reset()
-	w.line.WriteString(continuedStyle)
+	w.lines = append(w.lines, string(w.line))
+	w.line = append(w.line[:0], continuedStyle...)
 	w.lineWidth = 0
 }
 

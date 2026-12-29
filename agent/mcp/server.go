@@ -43,6 +43,9 @@ func (s *server) close() {
 }
 
 func (s *server) connect(ctx context.Context) (*connection, error) {
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
 	current, err := s.currentConnection()
 	if err != nil {
 		return nil, err

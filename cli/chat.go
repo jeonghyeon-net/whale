@@ -116,17 +116,23 @@ func (c *chat) readKeyboard() {
 type opener func(ctx context.Context, options agent.Options) (*agent.Agent, error)
 
 func (c *chat) open(open opener, firstMessage string) {
-	c.openIn(c.launch.options.Directory, open, firstMessage)
+	c.openIn(c.launch.options.Directory, open, firstMessage, nil)
 }
 
-func (c *chat) openIn(directory string, open opener, firstMessage string) {
+func (c *chat) openIn(directory string, open opener, firstMessage string, retry func()) {
 	next, options, previous := newFeed(directory), c.launch.options, c.lead
 	options.Directory = directory
 	stamp := serverStamp(options.Home, options.Directory)
 	options.User = c
 	options.Show = func(from agent.Name, event loop.Event) { c.showEvent(next, from, event) }
-	c.inBackground(say.busyStarting, func(ctx context.Context) (report func(), err error) {
+	c.inBackground(say.busyStarting, func(ctx context.Context) (func(), error) {
 		opened, err := open(ctx, options)
+		if err != nil && retry != nil {
+			return func() {
+				c.feed.fail(err)
+				retry()
+			}, nil
+		}
 		closeReplaced(previous, opened, err)
 		return func() {
 			changed := c.launch.options.Directory != directory

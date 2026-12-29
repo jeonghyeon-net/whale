@@ -5,6 +5,22 @@ import (
 	"testing"
 )
 
+func BenchmarkWrap(b *testing.B) {
+	text := strings.Repeat("A short line of text with \x1b[1m한글 and emoji 🐳\x1b[0m. ", 24)
+	b.Run("Characters", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			wrap(text, 80)
+		}
+	})
+	b.Run("Words", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			wrapWords(text, 80)
+		}
+	})
+}
+
 func wantFits(t *testing.T, columns int, lines ...string) {
 	t.Helper()
 	for _, line := range lines {

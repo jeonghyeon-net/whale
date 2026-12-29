@@ -56,18 +56,19 @@ func (c *chat) pickSession(all bool, firstMessage string, whenCanceled func()) {
 		}
 		return
 	}
+	p := c.launch.sessionPicker(sessions, all, current)
+	var retry func()
+	if c.lead == nil {
+		// Keep the original filter and selection if the session disappears or is locked.
+		retry = func() { c.pick(p) }
+	}
 	resume := func(index int) {
 		one := sessions[index]
-		if one.Path == current || one.InUse() {
+		if one.Path == current {
 			return
 		}
-		if _, err := os.Stat(one.Directory); err != nil {
-			c.feed.fail(err)
-			return
-		}
-		c.openIn(one.Directory, resuming(one.Path), firstMessage)
+		c.openIn(one.Directory, resuming(one), firstMessage, retry)
 	}
-	p := c.launch.sessionPicker(sessions, all, current)
 	p.done = func(answer picked) {
 		if len(answer.indexes) > 0 {
 			resume(answer.indexes[0])
@@ -80,12 +81,28 @@ func (c *chat) pickSession(all bool, firstMessage string, whenCanceled func()) {
 	c.pick(p)
 }
 
+func resuming(one session.Overview) opener {
+	return func(ctx context.Context, options agent.Options) (*agent.Agent, error) {
+		info, err := os.Stat(one.Directory)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("%s: %w", one.Directory, os.ErrInvalid)
+		}
+		if one.InUse() {
+			return nil, session.ErrInUse
+		}
+		return agent.Resume(ctx, one.Path, options)
+	}
+}
+
 func (l launch) sessionPicker(sessions []session.Overview, all bool, current string) *picker {
 	scope := shortPath(l.options.Home, l.options.Directory)
 	if all {
 		scope = "/resume all"
 	}
-	p := &picker{title: say.pickerSession + " · " + clean(scope)}
+	p := &picker{title: say.pickerSession + " · " + clean(scope), choices: make([]choice, len(sessions))}
 	for i, one := range sessions {
 		item := l.sessionChoice(one, all)
 		switch {
@@ -94,7 +111,7 @@ func (l launch) sessionPicker(sessions []session.Overview, all bool, current str
 		case one.InUse():
 			item.tint = yellow
 		}
-		p.choices = append(p.choices, item)
+		p.choices[i] = item
 	}
 	return p
 }

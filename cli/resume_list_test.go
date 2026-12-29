@@ -148,3 +148,21 @@ func TestResumeFlagCancelStartsANewSession(t *testing.T) {
 	want(t, directory, here)
 	want(t, opened != before[0].Path, true)
 }
+
+func TestResumeFlagRetriesLockedSession(t *testing.T) {
+	c := readyToResume(t)
+	s, err := session.Create(agent.SessionsFolder(c.launch.options.Home), c.launch.options.Directory, {}, {ContextTokens: 10_000, OutputTokens: 1_000})
+	want(t, err, nil)
+	want(t, s.Append(session.UserMessage{Content: {{Text: "question"}}}), nil)
+	c.update(c.startSession)
+	p := c.pickers[0]
+	c.update(func() {
+		c.pressPicker(p, key{name: keyText, text: "ques"})
+		c.pressPicker(p, key{name: keyEnter})
+	})
+	eventually(t, c, func() bool { return c.busy == "" && len(c.pickers) == 1 && c.pickers[0] == p })
+	want(t, p.typed.String(), "ques")
+	want(t, s.Close(), nil)
+	c.update(func() { c.pressPicker(p, key{name: keyEnter}) })
+	eventually(t, c, func() bool { return c.lead != nil && c.lead.SessionPath() == s.Path() })
+}

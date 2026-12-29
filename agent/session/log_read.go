@@ -19,7 +19,11 @@ type placedRecord struct {
 }
 
 func readRecords(file io.ReaderAt, from, to int64) ([]placedRecord, error) {
-	lines := bufio.NewReaderSize(io.NewSectionReader(file, from, to-from), scanBlockBytes)
+	if from >= to {
+		return nil, nil
+	}
+	section := io.NewSectionReader(file, from, to-from)
+	lines := bufio.NewReaderSize(section, int(min(section.Size(), scanBlockBytes)))
 	var records []placedRecord
 	line, err := lines.ReadBytes('\n')
 	for err == nil {

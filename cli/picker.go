@@ -12,8 +12,11 @@ type choice struct {
 }
 
 type picker struct {
-	title     string
-	choices   []choice
+	title   string
+	choices []choice
+	// Choices stay fixed while the picker is open. Reuse the index buffer across edits.
+	matches   []int
+	filtered  bool
 	takesText bool
 	isMulti   bool
 	typed     editor
@@ -36,7 +39,7 @@ func (p picked) first(use func(index int)) {
 }
 
 func choosing(title string, labels []string, done func(label string)) *picker {
-	var choices []choice
+	choices := make([]choice, 0, len(labels))
 	for _, label := range labels {
 		choices = append(choices, {label: label})
 	}
@@ -46,35 +49,47 @@ func choosing(title string, labels []string, done func(label string)) *picker {
 }
 
 func (p *picker) matching() []int {
-	indexes := make([]int, len(p.choices))
-	for index := range indexes {
-		indexes[index] = index
+	if p.filtered {
+		return p.matches
 	}
-	return slices.DeleteFunc(indexes, func(index int) bool { return !p.takesText && !p.choices[index].contains(p.typed.String()) })
-}
-
-func (c choice) contains(typed string) bool {
-	return strings.Contains(strings.ToLower(c.label+" "+c.description), strings.ToLower(typed))
+	if p.matches == nil {
+		p.matches = make([]int, 0, len(p.choices))
+	}
+	p.filtered, p.matches = true, p.matches[:0]
+	query := ""
+	if !p.takesText {
+		query = strings.ToLower(p.typed.String())
+	}
+	for i, c := range p.choices {
+		if query == "" || strings.Contains(strings.ToLower(c.label+" "+c.description), query) {
+			p.matches = append(p.matches, i)
+		}
+	}
+	return p.matches
 }
 
 func (p *picker) press(pressed key) (isDone bool) {
-	matching := p.matching()
 	switch {
 	case pressed.name == keyEscape || pressed.name == keyInterrupt:
 		p.done({})
 		return true
 	case pressed.name == keyEnter:
-		return p.finish(matching)
+		return p.finish(p.matching())
 	case pressed.name == keyUp:
 		p.current = max(0, p.current-1)
 	case pressed.name == keyDown:
-		p.current = max(0, min(p.current+1, len(matching)-1))
-	case p.isMulti && pressed.text == " " && p.typed.String() == "" && len(matching) > 0:
-		p.toggle(matching[p.current])
+		p.current = max(0, min(p.current+1, len(p.matching())-1))
+	case p.isMulti && pressed.text == " " && len(p.typed.text) == 0 && len(p.choices) > 0:
+		p.toggle(p.current)
 	default:
 		before := p.typed.String()
 		p.typed.press(pressed)
-		p.current *= amount(p.typed.String() == before)
+		if p.typed.String() != before {
+			p.current = 0
+			if !p.takesText {
+				p.filtered = false
+			}
+		}
 	}
 	return false
 }
@@ -95,7 +110,7 @@ func (p *picker) finish(matching []int) (isDone bool) {
 	}
 	indexes := p.marked
 	if text == "" && len(indexes) == 0 && len(matching) > 0 {
-		indexes = matching[p.current : p.current+1]
+		indexes = []int{matching[p.current]}
 	}
 	if text == "" && len(indexes) == 0 {
 		return false

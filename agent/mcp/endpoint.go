@@ -43,6 +43,7 @@ func (e *endpoint) life() context.Context { return e.alive }
 const goodbyeTimeout = 2 * time.Second
 
 func (e *endpoint) close() {
+	e.end(errClosed)
 	defer e.client.CloseIdleConnections()
 	if e.session == "" || errors.Is(context.Cause(e.alive), errSessionExpired) {
 		return

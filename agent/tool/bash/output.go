@@ -74,9 +74,11 @@ func (o *output) park() {
 		o.save(nil)
 	}
 	size := min(o.total-o.read, o.maxShown, len(o.recent))
-	o.recent = bytes.Clone(o.recent[len(o.recent)-size:])
-	if size > 0 && o.log.finish(o.recent, o.total) == nil {
+	end := o.recent[len(o.recent)-size:]
+	if size > 0 && o.log.finish(end, o.total) == nil {
 		o.recent, o.parked = nil, size
+	} else {
+		o.recent = bytes.Clone(end)
 	}
 }
 

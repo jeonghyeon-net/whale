@@ -10,7 +10,11 @@ func (p *process) exchange(ctx context.Context, asked request) (message, error) 
 	waiting := question{answer: make(chan message, 1), alive: asked.alive}
 	p.remember(asked.ID, waiting)
 	defer p.forget(asked.ID)
-	p.send(encode(asked))
+	line := encode(asked)
+	if ctx.Err() != nil {
+		return {}, context.Cause(ctx)
+	}
+	p.send(line)
 	select {
 	case answer := <-waiting.answer:
 		return answer, nil

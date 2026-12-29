@@ -12,12 +12,27 @@ func (j *Jobs) List() string {
 	if len(j.kept) == 0 {
 		return "(no background jobs)"
 	}
-	finished := slices.DeleteFunc(slices.Clone(j.kept), (*job).isActive)
-	active := slices.DeleteFunc(slices.Clone(j.kept), func(kept *job) bool { return !kept.isActive() })
+	// Build only the visible suffix, prioritizing active jobs over history.
 	var lines []string
-	for _, kept := range slices.Concat(finished, active) {
-		lines = append(lines, fmt.Sprintf("%s [bash] %s — %s", kept.id, kept.outcome.status, kept.label))
+	size := 0
+collect:
+	for _, active := range []bool{true, false} {
+		for _, kept := range slices.Backward(j.kept) {
+			if kept.isActive() != active {
+				continue
+			}
+			line := fmt.Sprintf("%s [bash] %s — %s", kept.id, kept.outcome.status, kept.label)
+			if len(lines) > 0 {
+				size++ // newline
+			}
+			lines = append(lines, line)
+			size += len(line)
+			if size > j.maxOutputBytes {
+				break collect
+			}
+		}
 	}
+	slices.Reverse(lines)
 	list := strings.Join(lines, "\n")
 	if len(list) <= j.maxOutputBytes {
 		return list

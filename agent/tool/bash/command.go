@@ -46,7 +46,7 @@ func startCommand(alive context.Context, script, directory string, output io.Wri
 	}
 	watcher.watch(process.Process.Pid)
 	started := &command{alive: alive, process: process, watcher: watcher, drained: make(chan struct{})}
-	go started.drain(reader, output)
+	go drain(reader, output, started.drained)
 	return started, nil
 }
 
@@ -61,10 +61,12 @@ func requireFolder(directory string) error {
 	return nil
 }
 
-func (c *command) drain(reader io.ReadCloser, output io.Writer) {
+// A child may keep the pipe open indefinitely. Don't retain the command,
+// including its script and environment, while draining that pipe.
+func drain(reader io.ReadCloser, output io.Writer, drained chan<- struct{}) {
 	io.Copy(output, reader)
 	reader.Close()
-	close(c.drained)
+	close(drained)
 }
 
 func (c *command) hasEnded(stop <-chan struct{}) bool {

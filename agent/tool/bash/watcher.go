@@ -16,6 +16,7 @@ type watcher struct {
 	mark    string
 	process *exec.Cmd
 	pipe    io.WriteCloser
+	ready   chan struct{}
 }
 
 func startWatcher() (*watcher, error) {
@@ -26,14 +27,18 @@ func startWatcher() (*watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	return {mark: mark, process: process, pipe: pipe}, process.Start()
+	return {mark: mark, process: process, pipe: pipe, ready: make(chan struct{})}, process.Start()
 }
 
 func (w *watcher) watch(group int) {
 	fmt.Fprintln(w.pipe, group)
+	close(w.ready)
 }
 
 func (w *watcher) killAll() error {
+	// CommandContext can call Cancel before Start returns. Send the group
+	// before closing the pipe, since EOF tells the watcher to start killing.
+	<-w.ready
 	return w.pipe.Close()
 }
 

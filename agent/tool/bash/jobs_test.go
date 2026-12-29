@@ -189,3 +189,18 @@ func TestListKeepsRunningJobsWhenItIsLong(t *testing.T) {
 	}
 	wantText(t, tool.mustRead(t, oldest, 0), "(no new output)\n[status: completed, exit code: 0]")
 }
+
+func TestListAllocationsStayBoundedWithLongHistory(t *testing.T) {
+	jobs := jobsFor(make(heard), 256)
+	defer jobs.Close()
+	jobs.keep(&job{id: "active", outcome: {status: running}})
+	for i := range 10_000 {
+		jobs.keep(&job{id: fmt.Sprintf("done-%04d", i), outcome: {status: completed}})
+	}
+	var list string
+	allocs := testing.AllocsPerRun(5, func() { list = jobs.List() })
+	wantContains(t, list, "done-9999 [bash] completed — \nactive [bash] running")
+	if allocs > 200 {
+		t.Fatalf("%.0f allocations for a 256-byte listing", allocs)
+	}
+}

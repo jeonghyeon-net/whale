@@ -63,9 +63,3 @@ func (l launch) hasNoSession() bool {
 	sessions, err := l.sessionsHere()
 	return err == nil && len(sessions) == 0
 }
-
-func resuming(path string) opener {
-	return func(ctx context.Context, options agent.Options) (*agent.Agent, error) {
-		return agent.Resume(ctx, path, options)
-	}
-}

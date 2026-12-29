@@ -54,6 +54,7 @@ func startProcess(lifetime context.Context, settings serverSettings, place place
 	err = started.command.Start()
 	input.Close()
 	if err != nil {
+		started.end(err)
 		output.Close()
 		watcher.finish()
 		return nil, err
