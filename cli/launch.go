@@ -13,6 +13,7 @@ func errNoSession() error { return errors.New(say.errNoSession) }
 type launch struct {
 	options      agent.Options
 	isContinued  bool
+	isResuming   bool
 	firstMessage string
 	sessionKeep  int
 	notifies     bool
@@ -30,7 +31,10 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 	}
 	options.Route, err = asked.model.completedBy({saved.Model, saved.Effort}).completedBy(readLastModel(home)).route()
 	keep := cmp.Or(saved.Sessions.Keep, defaultSessionKeep)
-	return {options: options, isContinued: asked.isContinued, firstMessage: asked.message, sessionKeep: keep, notifies: !saved.Notifications.Disabled}, err
+	return {
+		options: options, isContinued: asked.isContinued && !asked.isResuming, isResuming: asked.isResuming,
+		firstMessage: asked.message, sessionKeep: keep, notifies: !saved.Notifications.Disabled,
+	}, err
 }
 
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {

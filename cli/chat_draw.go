@@ -77,5 +77,5 @@ func (c *chat) newTitle() string {
 		return ""
 	}
 	c.feed.hasNewTitle = false
-	return cmp.Or(c.lead.SessionTitle(), say.mascot)
+	return cmp.Or(c.lead.SessionTitle(), mascotLabel())
 }

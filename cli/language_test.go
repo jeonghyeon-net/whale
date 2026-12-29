@@ -117,6 +117,6 @@ func TestSettingsChooseTheLanguageAndTheTimezone(t *testing.T) {
 func TestKoreanSentencesReadWell(t *testing.T) {
 	speak(t, "ko")
 	want(t, fmt.Sprintf(say.resultRead, say.lines.of(43)), "43줄 읽었어요")
-	want(t, fmt.Sprintf(say.errStillBusy, say.busyRunningCommand), "🐳 고래가 만지작거리는 중이에요. 잠시 후 다시 시도해 주세요")
+	want(t, fmt.Sprintf(say.errStillBusy, say.busyRunningCommand), "고래가 만지작거리는 중이에요. 잠시 후 다시 시도해 주세요")
 	want(t, fmt.Sprintf(say.changeBoth, say.lines.of(2), say.lines.of(1)), "2줄 추가하고 1줄 삭제했어요")
 }

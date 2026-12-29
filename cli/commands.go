@@ -65,7 +65,7 @@ func inOurWords(list string) string {
 	return listedState.ReplaceAllStringFunc(list, func(line string) string {
 		found := listedState.FindStringSubmatch(line)
 		isLead := found[3] != ""
-		return found[1] + " · " + cmp.Or(say.listStates[found[2]], found[2]) + " — " + strings.Repeat(say.mascot, amount(isLead))
+		return found[1] + " · " + cmp.Or(say.listStates[found[2]], found[2]) + " — " + strings.Repeat(mascotLabel(), amount(isLead))
 	})
 }
 
@@ -87,7 +87,7 @@ func (c *chat) runCommand(text string, content []session.Content) (isCommand boo
 	case matching[0].needsSession && c.lead == nil:
 		c.feed.fail(errNoModel())
 	case c.busy != "" && name != "quit" && name != "exit" && name != "forks":
-		c.feed.fail(fmt.Errorf(say.errStillBusy, c.busy))
+		c.feed.fail(fmt.Errorf(say.errStillBusy, markMascot(c.busy)))
 	case isSkill:
 		c.useSkill(name, content)
 	default:
@@ -151,7 +151,7 @@ func lastAnswer(messages []session.Message) (text string) {
 func commandChoices(commands []command) []choice {
 	var choices []choice
 	for _, command := range commands {
-		choices = append(choices, {label: "/" + command.name, description: clean(command.description)})
+		choices = append(choices, {label: "/" + command.name, description: markMascot(clean(command.description))})
 	}
 	return choices
 }
@@ -161,5 +161,5 @@ func (c *chat) showHelp(string) {
 	for _, command := range builtIn() {
 		lines = append(lines, fmt.Sprintf("/%-8s %s", command.name, command.description))
 	}
-	c.feed.note(strings.Join(append(lines, say.helpSkill, "", strings.Trim(say.keyHelp, "\n")), "\n"))
+	c.feed.note(markMascot(strings.Join(append(lines, say.helpSkill, "", strings.Trim(say.keyHelp, "\n")), "\n")))
 }

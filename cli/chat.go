@@ -64,17 +64,33 @@ func runChat(ctx context.Context, launch launch) error {
 }
 
 func (c *chat) start() {
+	c.loadHistory()
+	c.startSession()
+}
+
+func (c *chat) loadHistory() {
 	history, err := readHistory(c.launch.options.Home, c.launch.options.Directory)
 	if err != nil {
 		c.feed.fail(err)
 	}
 	c.editor.history, c.editor.shown = history, len(history)
+}
+
+func (c *chat) startSession() {
 	if c.launch.isContinued && c.launch.hasNoSession() {
 		c.feed.fail(errNoSession())
 		c.launch.isContinued = false
 	}
 	if c.launch.options.Route.Model == "" {
 		c.chooseModel("")
+		return
+	}
+	c.startChosen()
+}
+
+func (c *chat) startChosen() {
+	if c.launch.isResuming {
+		c.resumeAtStart()
 		return
 	}
 	c.open(c.launch.open, c.launch.firstMessage)
@@ -100,14 +116,26 @@ func (c *chat) readKeyboard() {
 type opener func(ctx context.Context, options agent.Options) (*agent.Agent, error)
 
 func (c *chat) open(open opener, firstMessage string) {
-	next, options, previous := newFeed(c.launch.options.Directory), c.launch.options, c.lead
+	c.openIn(c.launch.options.Directory, open, firstMessage)
+}
+
+func (c *chat) openIn(directory string, open opener, firstMessage string) {
+	next, options, previous := newFeed(directory), c.launch.options, c.lead
+	options.Directory = directory
 	stamp := serverStamp(options.Home, options.Directory)
 	options.User = c
 	options.Show = func(from agent.Name, event loop.Event) { c.showEvent(next, from, event) }
 	c.inBackground(say.busyStarting, func(ctx context.Context) (report func(), err error) {
 		opened, err := open(ctx, options)
 		closeReplaced(previous, opened, err)
-		return func() { c.begin(opened, next, stamp, firstMessage) }, err
+		return func() {
+			changed := c.launch.options.Directory != directory
+			c.launch.options.Directory = directory
+			c.begin(opened, next, stamp, firstMessage)
+			if changed {
+				c.loadHistory()
+			}
+		}, err
 	})
 }
 
@@ -169,7 +197,7 @@ func (c *chat) finishWork(report func(), err error) {
 	case err == nil:
 		report()
 	case errors.Is(err, context.Canceled):
-		c.feed.note(say.stopped)
+		c.feed.note(markMascot(say.stopped))
 	default:
 		c.feed.fail(err)
 	}
@@ -181,7 +209,7 @@ func (c *chat) close() error {
 	lead, finished := c.lead, c.feed.takeNew(c.size.columns-1, false)
 	c.mutex.Unlock()
 	c.display.draw(finished, {lines: {""}}, false)
-	c.writeTerminalTitle(say.mascot)
+	c.writeTerminalTitle(mascotLabel())
 	if lead == nil {
 		return nil
 	}

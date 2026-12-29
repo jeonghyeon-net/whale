@@ -10,6 +10,17 @@ import (
 
 var ErrInUse = errors.New("the session is open somewhere else")
 
+// InUse probes the writer lock without opening the log for recovery.
+// The result is a snapshot; opening a session still requires its own lock.
+func (o Overview) InUse() bool {
+	file, err := os.Open(o.Path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	return syscall.Flock(int(file.Fd()), syscall.LOCK_SH|syscall.LOCK_NB) == syscall.EWOULDBLOCK
+}
+
 type log struct {
 	file      *os.File
 	mutex     sync.Mutex

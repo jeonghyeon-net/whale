@@ -10,7 +10,7 @@ const (
 )
 
 func card(columns int, lines []string, footer string) []string {
-	drawn := []string{cardEdge("╭", "╮", accent, say.mascot, columns)}
+	drawn := []string{cardEdge("╭", "╮", accent, mascotLabel(), columns)}
 	for _, line := range lines {
 		drawn = append(drawn, rule.paint("│")+" "+padded(line, columns-cardMargin)+" "+rule.paint("│"))
 	}

@@ -47,7 +47,7 @@ func (c *chat) changeModel(path string, effort loop.Effort) {
 	lead := c.lead
 	if lead == nil {
 		c.launch.options.Route = route
-		c.open(c.launch.open, c.launch.firstMessage)
+		c.startChosen()
 		return
 	}
 	c.inBackground(say.busyChangingModel, func(ctx context.Context) (report func(), err error) {

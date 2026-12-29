@@ -9,7 +9,7 @@ import (
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
 
-const usage = `whale [-m provider/model] [-e effort] [-c] [-lang code] [-tz zone] [--context-tokens N] [--output-tokens N] [message]
+const usage = `whale [-m provider/model] [-e effort] [-c] [-r] [-lang code] [-tz zone] [--context-tokens N] [--output-tokens N] [message]
 whale models | usage | login <provider> <account>
 
 `
@@ -17,6 +17,7 @@ whale models | usage | login <provider> <account>
 type flags struct {
 	model       modelChoice
 	isContinued bool
+	isResuming  bool
 	language    string
 	timezone    string
 	limits      tokenBudgetSettings
@@ -29,6 +30,7 @@ func readFlags(arguments []string) flags {
 	set.StringVar(&read.model.Model, "m", "", "`provider/model` to use")
 	effort := set.String("e", "", "reasoning `effort`")
 	set.BoolVar(&read.isContinued, "c", false, "continue the last session of this directory")
+	set.BoolVar(&read.isResuming, "r", false, "choose a session to resume")
 	set.StringVar(&read.language, "lang", "", "language: en, ko, ja, zh-Hans, zh-Hant")
 	set.StringVar(&read.timezone, "tz", "", "timezone name, for example Asia/Seoul")
 	set.IntVar(&read.limits.ContextTokens, "context-tokens", 0, "context token budget (capped by model support)")

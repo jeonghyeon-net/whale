@@ -44,6 +44,7 @@ type locale struct {
 	errStillBusy              string
 	errNoAnswer               string
 	errNoSession              string
+	errResumeTerminal         string
 	exitCode                  string
 	feedInterrupted           string
 	feedRetry                 string

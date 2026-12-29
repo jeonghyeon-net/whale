@@ -65,7 +65,7 @@ func (c *chat) runShell(typed, command string) {
 		return
 	}
 	if c.busy != "" {
-		c.feed.fail(fmt.Errorf(say.errStillBusy, c.busy))
+		c.feed.fail(fmt.Errorf(say.errStillBusy, markMascot(c.busy)))
 		return
 	}
 	lead := c.lead

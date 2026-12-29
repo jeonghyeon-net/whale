@@ -39,4 +39,6 @@ func (c *chat) placeholder() string {
 	return rotating(placeholdersAt(now.Hour()), c.seed, sinceEpoch(now), placeholderInterval)
 }
 
-func keyHelpLines(columns int) []string { return wrapWords(strings.Trim(say.keyHelp, "\n"), columns) }
+func keyHelpLines(columns int) []string {
+	return wrapWords(markMascot(strings.Trim(say.keyHelp, "\n")), columns)
+}

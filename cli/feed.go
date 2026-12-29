@@ -87,7 +87,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 		f.finishAnswer()
 		f.count(event.Reply)
 	case loop.Retrying:
-		f.problem = fmt.Sprintf(say.feedRetry, humanDuration(event.After), event.Cause)
+		f.problem = markMascot(fmt.Sprintf(say.feedRetry, humanDuration(event.After), event.Cause))
 	case loop.ToolStarted:
 		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
 	case loop.ToolFinished:
@@ -139,7 +139,7 @@ func (f *feed) finishTurn(err error) {
 	switch {
 	case isCanceled && len(f.waiting) > 0:
 	case isCanceled:
-		f.addReply(say.feedInterrupted, dim)
+		f.addReply(markMascot(say.feedInterrupted), dim)
 	case err != nil:
 		f.fail(err)
 	case worked >= noticeableTurn:

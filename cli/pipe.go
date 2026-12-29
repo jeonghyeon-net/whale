@@ -23,6 +23,9 @@ type pipe struct {
 }
 
 func runPipe(ctx context.Context, launch launch) error {
+	if launch.isResuming {
+		return errors.New(say.errResumeTerminal)
+	}
 	if launch.options.Route.Model == "" {
 		return errors.New("choose a model with -m <provider>/<model>; `whale models` lists them")
 	}

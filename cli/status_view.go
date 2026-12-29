@@ -29,7 +29,7 @@ func (c *chat) status(columns int) []string {
 }
 
 func working(text, detail string, columns int) string {
-	return cut(spinning()+" "+accent.paint(text)+dim.paint(detail), columns)
+	return cut(spinning()+" "+accent.paint(markMascot(text))+dim.paint(detail), columns)
 }
 
 func spinning() string {

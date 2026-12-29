@@ -8,6 +8,7 @@ import (
 type choice struct {
 	label       string
 	description string
+	tint        style
 }
 
 type picker struct {
@@ -141,6 +142,13 @@ func (p *picker) row(index int, isCurrent bool, columns int) string {
 func (c choice) row(mark string, isCurrent bool, columns int) string {
 	label := mark + shorten(c.label, columns-5-textWidth(mark))
 	description := shorten(c.description, max(columns-textWidth(label)-5, 1))
+	if c.tint != plain {
+		pointer := "  "
+		if isCurrent {
+			pointer = accent.paint("▸ ")
+		}
+		return pointer + c.tint.paint(label+"  "+description)
+	}
 	if isCurrent {
 		return accent.paint("▸ "+label) + "  " + dim.paint(description)
 	}

@@ -32,9 +32,9 @@ func placeholdersAt(hour int) []string {
 }
 
 func runningToolText(worked time.Duration) string {
-	return say.runningPhrases[int(max(worked, 0)/momentInterval)%len(say.runningPhrases)] + "… "
+	return markMascot(say.runningPhrases[int(max(worked, 0)/momentInterval)%len(say.runningPhrases)]) + "… "
 }
 
 func finishLine(worked time.Duration) string {
-	return fmt.Sprintf(say.finish, humanDuration(worked)) + " · " + oneOf(say.finishFlavors)
+	return markMascot(fmt.Sprintf(say.finish, humanDuration(worked))) + " · " + oneOf(say.finishFlavors)
 }
