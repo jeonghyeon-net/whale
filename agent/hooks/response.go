@@ -39,19 +39,23 @@ func (h rule) decode(data jsontext.Value) (Result, error) {
 	}
 	var response struct {
 		Result
-		Decision string `json:"decision"`
-		Reason   string `json:"reason"`
+		Decision jsontext.Value `json:"decision"`
+		Reason   string         `json:"reason"`
 	}
 	if err := json.Unmarshal(data, &response, json.RejectUnknownMembers(true)); err != nil {
 		return Result{}, fmt.Errorf("invalid JSON response: %s", cleanDiagnostic(err.Error()))
 	}
-	if response.Decision == "block" && h.Event.gate() {
+	if response.Decision != nil {
+		var decision string
+		if !h.Event.gate() || json.Unmarshal(response.Decision, &decision) != nil || decision != "block" {
+			return Result{}, errors.New("expected decision block on a pre-event")
+		}
 		if reason := cleanDiagnostic(response.Reason); reason != "" {
 			return Result{}, fmt.Errorf("blocked: %s", reason)
 		}
 		return Result{}, errors.New("blocked")
 	}
-	if response.Decision != "" || response.Reason != "" {
+	if response.Reason != "" {
 		return Result{}, errors.New("expected decision block on a pre-event")
 	}
 	if response.UpdatedInput != nil && (h.Event != PreToolUse || response.UpdatedInput.Kind() != '{') {

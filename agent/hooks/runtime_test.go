@@ -80,6 +80,7 @@ func TestInvalidResponsesAndModes(t *testing.T) {
 		data  string
 	}{
 		{PreToolUse, ""}, {PreToolUse, `null`}, {PreToolUse, `{"updatedInput":null}`}, {PreToolUse, `{"updatedInput":false}`},
+		{PreToolUse, `{"decision":null}`}, {PreToolUse, `{"decision":""}`},
 		{PreToolUse, `{"decision":"other"}`}, {PreToolUse, `{"additionalContent":"typo"}`}, {PreToolUse, `{"decision":"block","decision":""}`},
 		{PostToolUse, `{"decision":"block"}`}, {UserPromptSubmit, `{"updatedInput":{}}`},
 	} {
