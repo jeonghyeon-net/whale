@@ -27,9 +27,9 @@ func desktopCommand(terminal terminalKind, notice string) []string {
 	hasDesktop := os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 	switch {
 	case runtime.GOOS == "darwin" && (terminal == appleTerminal || terminal == otherTerminal):
-		return {"osascript", "-e", macNotice, say.mascot, notice}
+		return {"osascript", "-e", macNotice, mascotLabel(), notice}
 	case runtime.GOOS == "linux" && hasDesktop && (terminal == otherTerminal || terminal == mintty):
-		return {"notify-send", "-a", say.mascot, say.mascot, notice}
+		return {"notify-send", "-a", mascotLabel(), mascotLabel(), notice}
 	}
 	return nil
 }

@@ -42,9 +42,9 @@ func noticeSequence(terminal terminalKind, notice string) string {
 	case appleTerminal:
 		return ""
 	case ghostty, wezTerm:
-		return "\x1b]777;notify;" + say.mascot + ";" + notice + "\x07"
+		return "\x1b]777;notify;" + mascotLabel() + ";" + notice + "\x07"
 	case kitty:
-		return "\x1b]99;i=whale:d=0;" + say.mascot + "\x1b\\\x1b]99;i=whale:d=1:p=body;" + notice + "\x1b\\"
+		return "\x1b]99;i=whale:d=0;" + mascotLabel() + "\x1b\\\x1b]99;i=whale:d=1:p=body;" + notice + "\x1b\\"
 	}
 	return "\x1b]9;" + notice + "\x07"
 }
