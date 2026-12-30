@@ -25,3 +25,18 @@ func TestTranscriptIncludesInheritedMessages(t *testing.T) {
 		t.Fatal("the fork has the id of its parent")
 	}
 }
+
+func TestTranscriptLeavesOutNotices(t *testing.T) {
+	created := mustCreate(t, testOptions(instantSummary))
+	hook := userText("[SessionStart hook]\nloaded the context")
+	hook.IsNotice = true
+	mustAppend(t, created, hook, userText("question"))
+	var said []string
+	for one, err := range Transcript(created.Path()) {
+		mustNot(t, err)
+		said = append(said, string(one.Speaker)+": "+one.Text)
+	}
+	if !slices.Equal(said, []string{"User: question"}) {
+		t.Fatalf("got %q", said)
+	}
+}

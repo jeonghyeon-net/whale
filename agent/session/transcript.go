@@ -65,7 +65,7 @@ func readSaid(line []byte) Said {
 	read, err := decodeRecord(line)
 	switch {
 	case err != nil:
-	case read.User != nil && !isReminder(read.User.text()):
+	case read.User != nil && !read.User.IsNotice && !isReminder(read.User.text()):
 		return {Speaker: User, Time: read.Time, Text: describeContent(read.User.Content)}
 	case read.Assistant != nil:
 		return {Speaker: Assistant, Time: read.Time, Text: strings.TrimSpace(read.Assistant.Text), ToolCalls: read.Assistant.ToolCalls}
