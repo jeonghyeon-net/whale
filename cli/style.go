@@ -48,6 +48,10 @@ func (s style) paint(text string) string {
 	return string(s) + strings.ReplaceAll(text, "\n", resetStyle+"\n"+string(s)) + resetStyle
 }
 
+func (s style) around(painted string) string {
+	return s.paint(strings.ReplaceAll(painted, resetStyle, resetStyle+string(s)))
+}
+
 func (s style) paintAll(lines []string) []string {
 	painted := make([]string, len(lines))
 	for index, line := range lines {

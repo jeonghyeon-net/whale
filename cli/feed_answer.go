@@ -43,14 +43,13 @@ func (f *feed) addAnswer(text string) {
 
 func (f *feed) addAnswerLine(line string) {
 	trimmed := strings.TrimSpace(line)
-	if !f.markdown.isCode && strings.HasPrefix(trimmed, "|") {
+	if !f.markdown.isCode() && strings.HasPrefix(trimmed, "|") {
 		f.markdown.table = append(f.markdown.table, line)
 		return
 	}
 	f.endTable()
 	switch {
-	case strings.HasPrefix(trimmed, "```"):
-		f.markdown.isCode = !f.markdown.isCode
+	case f.markdown.passFence(trimmed):
 	case trimmed == "":
 		f.markdown.blanks++
 	default:
@@ -59,10 +58,15 @@ func (f *feed) addAnswerLine(line string) {
 }
 
 func (f *feed) endTable() {
-	if rows := readTable(f.markdown.table); len(rows) > 0 {
-		f.addParagraph(rows.lines)
-	}
+	lines := f.markdown.table
 	f.markdown.table = nil
+	if isTable(lines) {
+		f.addParagraph(readTable(lines).lines)
+		return
+	}
+	for _, line := range lines {
+		f.addParagraph(f.markdown.read(line).lines)
+	}
 }
 
 func (f *feed) addParagraph(lines func(columns int) []string) {

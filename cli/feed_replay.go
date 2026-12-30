@@ -36,7 +36,7 @@ func resultsIn(messages []session.Message) map[session.ToolCallID]string {
 	return results
 }
 
-var noticeStart = regexp.MustCompile(`^(<(system-reminder|goal_round|earlier_conversation)>|The goal |Agent \S+ sent a message: )`)
+var noticeStart = regexp.MustCompile(`^(<(system-reminder|goal_round|earlier_conversation)>|The goal (stopped: |is paused because its next round )|Agent \S+ sent a message: )`)
 
 func (f *feed) replayInput(text string, isNotice bool) {
 	if isNotice || noticeStart.MatchString(text) || agentNotice.MatchString(text) || jobNotice.MatchString(text) {

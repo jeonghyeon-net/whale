@@ -6,7 +6,7 @@ import (
 )
 
 type markdown struct {
-	isCode bool
+	fence  string
 	table  []string
 	blanks int
 }
@@ -20,20 +20,46 @@ type paragraph struct {
 var (
 	heading    = regexp.MustCompile(`^#{1,6} +`)
 	listItem   = regexp.MustCompile(`^(\s*)([-*+]|\d+[.)]) +`)
-	inlineMark = regexp.MustCompile("`[^`]+`|\\*\\*[^*]+\\*\\*|~~[^~]+~~|\\[[^\\]]+\\]\\([^)\\s]+\\)|\\*[^*\\s][^*]*[^*\\s]\\*")
+	codeFence  = regexp.MustCompile("^(`{3,}|~{3,})([^`]*)$")
+	inlineMark = regexp.MustCompile(strings.Join([]string{
+		"```.+?```", "``.+?``", "`[^`]+`",
+		"\\\\[*`~\\[\\]]",
+		`[\w)\]/.]\*+[\w(]`,
+		`\*\*\S(?:.*?\S)??\*\*`,
+		`~~[^~]+~~`,
+		`\[[^\]]+\]\([^)\s]+\)`,
+		`\*[\p{L}\p{N}"'(“‘][^*]*[^*\s/,(]\*`,
+	}, "|"))
 )
+
+func (m *markdown) isCode() bool { return m.fence != "" }
+
+func (m *markdown) passFence(line string) (isFence bool) {
+	found := codeFence.FindStringSubmatch(line)
+	switch {
+	case found == nil:
+		return false
+	case !m.isCode():
+		m.fence = found[1]
+		return true
+	case found[2] == "" && strings.HasPrefix(found[1], m.fence):
+		m.fence = ""
+		return true
+	}
+	return false
+}
 
 func (m *markdown) read(line string) paragraph {
 	trimmed := strings.TrimSpace(line)
 	switch {
-	case m.isCode:
+	case m.isCode():
 		return {first: "  ", rest: "  ", text: line, isCode: true}
 	case heading.MatchString(line):
-		return {text: bold.paint(strings.ReplaceAll(heading.ReplaceAllString(line, ""), "**", ""))}
+		return {text: bold.around(paintInline(heading.ReplaceAllString(line, "")))}
 	case trimmed == "---" || trimmed == "***":
 		return {text: dim.paint("───")}
 	case strings.HasPrefix(trimmed, ">"):
-		return {first: dim.paint("▎ "), rest: dim.paint("▎ "), text: dim.paint(strings.TrimSpace(trimmed[1:]))}
+		return {first: dim.paint("▎ "), rest: dim.paint("▎ "), text: dim.around(paintInline(strings.TrimSpace(trimmed[1:])))}
 	}
 	return readListItem(line)
 }
@@ -64,14 +90,26 @@ func paintInline(text string) string { return inlineMark.ReplaceAllStringFunc(te
 func paintMarked(marked string) string {
 	switch {
 	case marked[0] == '`':
-		return accent.paint(marked[1 : len(marked)-1])
+		return accent.paint(inlineCode(marked))
+	case marked[0] == '\\':
+		return marked[1:]
 	case strings.HasPrefix(marked, "**"):
-		return bold.paint(marked[2 : len(marked)-2])
+		return bold.around(paintInline(marked[2 : len(marked)-2]))
 	case marked[0] == '~':
 		return struck.paint(marked[2 : len(marked)-2])
 	case marked[0] == '[':
 		label, address, _ := strings.Cut(marked[1:len(marked)-1], "](")
 		return label + dim.paint(" ("+address+")")
+	case marked[0] == '*':
+		return italic.paint(marked[1 : len(marked)-1])
 	}
-	return italic.paint(marked[1 : len(marked)-1])
+	return marked
+}
+
+func inlineCode(marked string) string {
+	code := strings.Trim(marked, "`")
+	if strings.Contains(code, "`") {
+		return strings.TrimSpace(code)
+	}
+	return code
 }

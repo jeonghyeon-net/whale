@@ -128,6 +128,33 @@ func TestMarkdown(t *testing.T) {
 end`)
 }
 
+func TestAnswersLoseNoLetters(t *testing.T) {
+	for written, wanted := range map[string]string{
+		"# 2**3 계산":                          "2**3 계산",
+		"## `**kwargs` 설명":                   "**kwargs 설명",
+		"## **굵은** 제목":                       "굵은 제목",
+		"> 인용 **굵게**":                        "▎ 인용 굵게",
+		"**kwargs 와 **opts":                  "**kwargs 와 **opts",
+		"2**3 and 4**5, x*width*2":           "2**3 and 4**5, x*width*2",
+		"f(x)*g(y)*2":                        "f(x)*g(y)*2",
+		"*.go,*.ts, cmd/*test, lib/*spec":    "*.go,*.ts, cmd/*test, lib/*spec",
+		"API**를** *기울임*으로 **`run`** 한다":      "API를 기울임으로 run 한다",
+		"``a`b`` 와 `` `c` ``":                "a`b 와 `c`",
+		`\*별\*`:                              "*별*",
+		"|x| = 3 이면\n| grep foo":             "|x| = 3 이면\n| grep foo",
+		"````md\n```go\nx\n```\n````\n**끝**": "  ```go\n  x\n  ```\n끝",
+		"~~~\n**x**\n~~~\n끝":                 "  **x**\n끝",
+	} {
+		want(t, showAll(newFeed("/work"), loop.Shown{Delta: {Text: written + "\n\n"}}), wanted)
+	}
+	want(t, strings.Join(readCells(`|| a \| b | c |`), ";"), ";a | b;c")
+}
+
+func TestAUserSentenceIsNotTakenForANotice(t *testing.T) {
+	want(t, noticeStart.MatchString("The goal is to fix the login"), false)
+	want(t, noticeStart.MatchString("The goal stopped: no progress."), true)
+}
+
 func TestUserMessageHasSubtleBackground(t *testing.T) {
 	previous, previousMessage := colorEnabled, message
 	colorEnabled = true

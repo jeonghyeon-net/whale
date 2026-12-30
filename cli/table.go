@@ -8,23 +8,26 @@ import (
 
 type table [][]string
 
-var tableRule = regexp.MustCompile(`^[\s|:-]+$`)
+var (
+	tableRule = regexp.MustCompile(`^[\s|:]*-[\s|:-]*$`)
+	tableCell = regexp.MustCompile(`(?:\\\||[^|])*`)
+)
+
+func isTable(lines []string) bool { return len(lines) > 1 && tableRule.MatchString(lines[1]) }
 
 func readTable(lines []string) table {
-	if len(lines) > 1 && tableRule.MatchString(lines[1]) {
-		lines = slices.Delete(slices.Clone(lines), 1, 2)
-	}
 	var rows table
-	for _, line := range lines {
+	for _, line := range slices.Delete(slices.Clone(lines), 1, 2) {
 		rows = append(rows, readCells(line))
 	}
 	return rows
 }
 
 func readCells(line string) []string {
-	cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
+	inside := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "|"), "|")
+	cells := tableCell.FindAllString(inside, -1)
 	for index, cell := range cells {
-		cells[index] = paintInline(strings.TrimSpace(cell))
+		cells[index] = paintInline(strings.ReplaceAll(strings.TrimSpace(cell), `\|`, "|"))
 	}
 	return cells
 }
