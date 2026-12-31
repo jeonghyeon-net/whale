@@ -19,7 +19,7 @@ Send the user a 1–2 sentence update before starting and at natural checkpoints
 
 Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.
 
-Check the [exit code: N] marker on every bash result; investigate failures before moving on.
+Bash automatically reports nonzero exits as [exit code: N]. Normal success has no marker. Never append a command to print an exit marker yourself; it can mask a failure. Investigate failures before moving on.
 
 Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
 

@@ -47,21 +47,22 @@ func (r *toolReport) describeOutput(result string) {
 		r.summary = []string{say.resultBackground}
 		return
 	}
-	if output, code, hasFailed := cutExitCode(result); hasFailed {
+	output, code := cutExitCode(result)
+	if code != "" && code != "0" {
 		r.mark, r.painted = red, red
-		result = strings.TrimSpace(fmt.Sprintf(say.resultError, fmt.Sprintf(say.exitCode, code)) + "\n" + output)
+		output = strings.TrimSpace(fmt.Sprintf(say.resultError, fmt.Sprintf(say.exitCode, code)) + "\n" + output)
 	}
-	r.preview(result)
+	r.preview(output)
 }
 
-var exitCode = regexp.MustCompile(`\n\[exit code: (\d+)\]$`)
+var exitCode = regexp.MustCompile(`(?:^|\n)\[exit code: (\d+)\]$`)
 
-func cutExitCode(result string) (output, code string, hasFailed bool) {
+func cutExitCode(result string) (output, code string) {
 	found := exitCode.FindStringSubmatchIndex(result)
 	if found == nil {
-		return result, "", false
+		return result, ""
 	}
-	return result[:found[0]], result[found[2]:found[3]], true
+	return result[:found[0]], result[found[2]:found[3]]
 }
 
 var numberedLine = regexp.MustCompile(`(?m)^\d+: `)

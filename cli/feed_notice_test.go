@@ -16,6 +16,19 @@ func TestNoticesAreShort(t *testing.T) {
 	}
 }
 
+func TestZeroExitCodeIsNotAnError(t *testing.T) {
+	for result, output := range map[string]string{
+		"done\n[exit code: 0]": "done",
+		"[exit code: 0]":       say.resultNoOutput,
+	} {
+		report := toolReport{mark: accent}
+		report.describeOutput(result)
+		want(t, report.mark, accent)
+		want(t, report.painted, plain)
+		wantLines(t, report.summary, output)
+	}
+}
+
 func TestFailedCommandsAreMarked(t *testing.T) {
 	report := toolReport{mark: green}
 	report.describeOutput("ls: no\n[exit code: 2]")
