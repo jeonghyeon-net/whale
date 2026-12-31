@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent/instructions"
 	"github.com/jeonghyeon-net/whale/agent/memory"
@@ -13,6 +14,8 @@ import (
 
 //go:embed system_prompt.md
 var basePrompt string
+
+var grepAvailable = sync.OnceValue(grep.IsAvailable)
 
 func (t *team) systemPrompt(model *model) string {
 	options, maxBytes := t.options, model.maxOutputBytes
@@ -30,7 +33,7 @@ func (t *team) systemPrompt(model *model) string {
 }
 
 func searchGuidance() string {
-	if !grep.IsAvailable() {
+	if !grepAvailable() {
 		return ""
 	}
 	return "Use the glob tool — not shell find or ls — to find files by name, and the grep tool — not shell grep or rg — to search file contents. Use read on a matched file when you need surrounding context."

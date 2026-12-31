@@ -3,6 +3,7 @@ package opencode
 import (
 	"encoding/json/v2"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
@@ -81,6 +82,31 @@ func TestCutShortAnswers(t *testing.T) {
 		mustNot(t, err)
 		mustEqual(t, reply.Message.Text, "half")
 		mustEqual(t, reply.CutShort, true)
+	}
+}
+
+func TestCutShortChatDoesNotRunPartialToolCalls(t *testing.T) {
+	for _, reason := range []string{"length", "content_filter"} {
+		body := `data: {"choices":[{"delta":{"content":"half","tool_calls":[{"index":0,"id":"c","function":{"name":"bash","arguments":"{\"cmd\":"}}]}}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"` + reason + `"}]}
+
+`
+		reply, err := mustModel(t, open(t, answers{"a": say(body)}, "a"), "glm").Reply(t.Context(), ask(user("hi")))
+		mustNot(t, err)
+		if !reply.CutShort || reply.Message.Text != "half" || reply.Message.ToolCalls != nil || len(reply.Message.ProviderData) != 0 {
+			t.Fatalf("%s: %+v", reason, reply)
+		}
+	}
+}
+
+func TestChatSendsPromptCacheKey(t *testing.T) {
+	var seen recorder
+	model := mustModel(t, open(t, answers{"a": seen.record(chatText("ok"))}, "a"), "glm")
+	_, err := model.Reply(t.Context(), ask(user("hi")))
+	mustNot(t, err)
+	if !strings.Contains(seen.bodies[0], `"prompt_cache_key":"s1"`) {
+		t.Fatal(seen.bodies[0])
 	}
 }
 

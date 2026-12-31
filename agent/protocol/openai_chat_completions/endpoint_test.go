@@ -71,6 +71,37 @@ func TestStreamReportsTruncation(t *testing.T) {
 	}
 }
 
+func TestStreamEndsCleanlyAtDone(t *testing.T) {
+	message, err := collect(t, serve(t, replyWith(
+		"data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n")))
+	if err != nil || message.Content != "ok" {
+		t.Fatalf("%v %+v", err, message)
+	}
+}
+
+func TestStreamStopsWaitingAfterFinishReason(t *testing.T) {
+	endpoint := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\n")
+		w.(http.Flusher).Flush()
+		time.Sleep(20 * time.Millisecond)
+		io.WriteString(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3}}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	start := time.Now()
+	var gotUsage bool
+	var failure *Error
+	for chunk, err := range endpoint.Stream(t.Context(), {Model: "m"}) {
+		failure = err
+		if chunk.Usage.PromptTokens == 3 {
+			gotUsage = true
+		}
+	}
+	if failure != nil || !gotUsage || time.Since(start) > postFinishGrace+2*time.Second {
+		t.Fatalf("%v usage=%v elapsed=%s", failure, gotUsage, time.Since(start))
+	}
+}
+
 func TestStreamReportsMidStreamError(t *testing.T) {
 	_, failure := collect(t, serve(t, replyWith(`data: {"error":{"message":"과부하","code":502}}`)))
 	if failure == nil || failure.Kind != ErrorKindServer || failure.Message != "과부하" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
@@ -103,11 +104,44 @@ func TestStatelessServer(t *testing.T) {
 	wantContains(t, opened.mustRun(t, "meta", `{}`), `"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}`)
 }
 
+func TestInternalInitializeErrorIsNotRetriedAsStateless(t *testing.T) {
+	t.Parallel()
+	opened := open(t, `"broken":`+settingsOf("hard-error", ""))
+	problems := fmt.Sprint(opened.Problems())
+	wantContains(t, problems, `"broken": JSON-RPC error -32603: server broke`)
+	if strings.Contains(problems, "with protocol 2026-07-28") {
+		t.Fatal(problems)
+	}
+}
+
+func TestFailedStartStopsServerBeforeOpenReturns(t *testing.T) {
+	t.Parallel()
+	opened := open(t, `"silent":`+settingsOf("silent", `,"startupTimeoutMs":100`))
+	wantContains(t, fmt.Sprint(opened.Problems()), `"silent": the server did not start within 100ms`)
+	if len(opened.servers) != 1 {
+		t.Fatalf("got %d servers", len(opened.servers))
+	}
+	stopped := make(chan struct{})
+	go func() {
+		opened.servers[0].running.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("the failed server is still cleaning up after Open returned")
+	}
+}
+
 func TestCloseLeavesNoProcessBehind(t *testing.T) {
 	t.Parallel()
 	opened := openFake(t, "")
 	child := opened.mustRun(t, "orphan", `{}`)
+	started := time.Now()
 	opened.Close()
+	if took := time.Since(started); took > 2*time.Second {
+		t.Fatalf("closing a stubborn server took %s", took)
+	}
 	wantGone(t, child)
 	opened.mustFail(t, "text.echo", `{}`, "the server was closed")
 }

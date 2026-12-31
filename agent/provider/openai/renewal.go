@@ -29,14 +29,19 @@ func (a *account) finishRenewal(work *renewal, rejected bearerToken) {
 }
 
 func (a *account) renew(rejected bearerToken) (accountSettings, *responses.Error) {
-	lock, err := a.file.lock(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), fileLockWait)
+	defer cancel()
+	// Keep the settings lock across the network refresh: it makes concurrent
+	// processes share one refresh-token rotation and lets the save re-read
+	// hand edits made while the refresh was in flight.
+	lock, err := a.file.lock(ctx)
 	if err != nil {
-		return {}, unusable(err)
+		return {}, unavailable(err)
 	}
 	defer lock.release()
 	found, err := a.file.read()
 	if err != nil {
-		return {}, unusable(err)
+		return {}, unavailable(err)
 	}
 	saved, err := found.account(a.name)
 	if err != nil {
@@ -58,7 +63,7 @@ func (a *account) refresh(saved accountSettings) (accountSettings, *responses.Er
 	}
 	saved.ChatGPT = new(a.unsaved.replacement)
 	if err := a.file.put(saved); err != nil {
-		return {}, unusable(err)
+		return {}, unavailable(err)
 	}
 	a.unsaved = {}
 	return saved, nil

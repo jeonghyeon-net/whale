@@ -26,13 +26,14 @@ const (
 )
 
 type request struct {
-	JSONRPC jsonrpcVersion `json:"jsonrpc"`
-	ID      requestID      `json:"id,omitzero"`
-	Method  method         `json:"method"`
-	Params  parameters     `json:"params"`
-	version protocolVersion
-	schema  jsontext.Value
-	alive   func()
+	JSONRPC    jsonrpcVersion `json:"jsonrpc"`
+	ID         requestID      `json:"id,omitzero"`
+	Method     method         `json:"method"`
+	Params     parameters     `json:"params"`
+	version    protocolVersion
+	schema     jsontext.Value
+	mirrorPlan *headerPlan
+	alive      func()
 }
 
 type parameters struct {

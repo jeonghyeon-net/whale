@@ -10,6 +10,8 @@ import (
 
 const freeSpaceShare = 100
 
+var flock = syscall.Flock
+
 func createOutputFile() (file *os.File, maxBytes int, err error) {
 	cache, err := os.UserCacheDir()
 	if err != nil {
@@ -29,16 +31,27 @@ func createOutputFile() (file *os.File, maxBytes int, err error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	syscall.Flock(int(file.Fd()), syscall.LOCK_SH)
+	if err := flock(int(file.Fd()), syscall.LOCK_SH); err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return nil, 0, err
+	}
 	return file, maxBytes, nil
 }
 
 func removeOldestFiles(directory string, maxBytes int64) {
-	files, _ := os.ReadDir(directory)
+	files, err := os.ReadDir(directory)
+	if err != nil {
+		return
+	}
 	oldest := len(files)
-	for oldest > 0 && size(files[oldest-1]) <= maxBytes {
+	for oldest > 0 {
+		fileSize := size(files[oldest-1])
+		if fileSize > maxBytes {
+			break
+		}
 		oldest--
-		maxBytes -= size(files[oldest])
+		maxBytes -= fileSize
 	}
 	for _, file := range files[:oldest] {
 		removeUnusedFile(directory, file)
@@ -59,7 +72,7 @@ func removeUnusedFile(directory string, entry fs.DirEntry) {
 		return
 	}
 	defer file.Close()
-	if syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != syscall.EWOULDBLOCK {
+	if err := flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 		os.Remove(file.Name())
 	}
 }

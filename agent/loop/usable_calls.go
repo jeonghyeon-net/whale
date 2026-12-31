@@ -13,27 +13,61 @@ import (
 var unusableInName = regexp.MustCompile(`[^a-zA-Z0-9_-]|^$`)
 
 func withUsableCalls(message session.AssistantMessage) session.AssistantMessage {
-	usable := make([]session.ToolCall, 0, len(message.ToolCalls))
-	for _, call := range message.ToolCalls {
-		usable = append(usable, usableCall(call, usable))
+	calls := message.ToolCalls
+	if len(calls) == 0 {
+		return message
 	}
-	if !slices.Equal(usable, message.ToolCalls) {
+	single := len(calls) == 1
+	var seen map[session.ToolCallID]struct{}
+	if !single {
+		seen = make(map[session.ToolCallID]struct{}, len(calls))
+	}
+	var usable []session.ToolCall
+	for index, call := range calls {
+		fixed := call
+		duplicate := false
+		if !single && fixed.ID != "" {
+			_, duplicate = seen[fixed.ID]
+		}
+		if fixed.ID == "" || duplicate {
+			fixed.ID = session.ToolCallID("call_" + uuid.New().String())
+		}
+		if !single {
+			seen[fixed.ID] = struct{}{}
+		}
+		if !usableToolName(string(fixed.Name)) {
+			fixed.Name = session.ToolName(unusableInName.ReplaceAllString(string(fixed.Name), "_"))
+		}
+		arguments := jsontext.Value(fixed.Arguments)
+		if !arguments.IsValid() || arguments.Kind() != '{' {
+			fixed.Arguments = brokenArguments(fixed.Arguments)
+		}
+		if usable == nil && fixed != call {
+			usable = slices.Clone(calls)
+		}
+		if usable != nil {
+			usable[index] = fixed
+		}
+	}
+	if usable != nil {
 		message.ToolCalls, message.ProviderData = usable, nil
 	}
 	return message
 }
 
-func usableCall(call session.ToolCall, earlier []session.ToolCall) session.ToolCall {
-	hasSameID := func(other session.ToolCall) bool { return other.ID == call.ID }
-	if call.ID == "" || slices.ContainsFunc(earlier, hasSameID) {
-		call.ID = session.ToolCallID("call_" + uuid.New().String())
+func usableToolName(name string) bool {
+	if name == "" {
+		return false
 	}
-	call.Name = session.ToolName(unusableInName.ReplaceAllString(string(call.Name), "_"))
-	arguments := jsontext.Value(call.Arguments)
-	if !arguments.IsValid() || arguments.Kind() != '{' {
-		call.Arguments = brokenArguments(call.Arguments)
+	for index := range len(name) {
+		character := name[index]
+		if character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' ||
+			character >= '0' && character <= '9' || character == '_' || character == '-' {
+			continue
+		}
+		return false
 	}
-	return call
+	return true
 }
 
 func brokenArguments(received session.EncodedJSON) session.EncodedJSON {

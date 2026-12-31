@@ -17,6 +17,7 @@ type toolDefinition struct {
 	Annotations struct {
 		IsReadOnly bool `json:"readOnlyHint"`
 	} `json:"annotations"`
+	mirrorPlan *headerPlan
 }
 
 func (c *connection) listTools(ctx context.Context) ([]toolDefinition, error) {

@@ -5,6 +5,17 @@ import (
 	"sync"
 )
 
-var errTooLarge = errors.New("the server sent a message larger than a sixteenth of the memory of this machine")
+const (
+	maxMessageBytesCap = 64 << 20
+	maxErrorBodyBytes  = 64 << 10
+)
 
-var maxMessageBytes = sync.OnceValue(func() int { return totalMemory() / 16 })
+var errTooLarge = errors.New("the server sent a message larger than the allowed size limit")
+
+var maxMessageBytes = sync.OnceValue(func() int {
+	size := totalMemory() / 16
+	if size <= 0 {
+		return maxMessageBytesCap
+	}
+	return min(size, maxMessageBytesCap)
+})

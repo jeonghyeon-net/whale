@@ -57,6 +57,13 @@ func TestStreamReportsTruncation(t *testing.T) {
 	}
 }
 
+func TestStreamEndsCleanlyAtDone(t *testing.T) {
+	events, err := collect(t, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\ndata: [DONE]\n\n")
+	if err != nil || len(events) != 1 || events[0] != (TextDelta{Text: "ok"}) {
+		t.Fatalf("%v %+v", err, events)
+	}
+}
+
 func TestStreamReportsEveryFailureShape(t *testing.T) {
 	bodies := []string{
 		`data: {"type":"error","code":"server_error","message":"실패"}`,

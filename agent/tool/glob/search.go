@@ -38,7 +38,7 @@ func describe(found []byte, complaint string, err error) (string, error) {
 	text := strings.ToValidUTF8(strings.TrimSpace(string(found)), "�")
 	failure, isExit := errors.AsType[*exec.ExitError](err)
 	switch {
-	case errors.Is(err, context.Canceled):
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		return "", err
 	case err == nil || isExit && failure.ExitCode() == 1:
 		return text, nil

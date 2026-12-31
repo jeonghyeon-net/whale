@@ -36,6 +36,7 @@ func withProperties(schema jsontext.Value) jsontext.Value {
 
 func newTool(server *server, definition toolDefinition) *Tool {
 	definition.InputSchema = withProperties(definition.InputSchema)
+	definition.mirrorPlan = newHeaderPlan(definition.InputSchema)
 	return &Tool{name: publicToolName(server.name, definition.Name), server: server, definition: definition, maxOutputBytes: server.place.maxOutputBytes}
 }
 

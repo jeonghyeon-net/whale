@@ -3,12 +3,14 @@ package openai
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -216,4 +218,80 @@ func TestCanceledLoginClosesTheListener(t *testing.T) {
 	}, nil)
 	wantError(t, err, "canceled")
 	wantNoListener(t, signIn.address.Get("redirect_uri"))
+}
+
+func TestLoginStopsWaitingForTheSettingsLockWhenCanceled(t *testing.T) {
+	signIn := startSignIn(t)
+	unlocked := make(chan func(), 1)
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err := signIn.provider.Login(ctx, "plus", func(address string) {
+		signIn.browseTo(t, address)
+		go func() {
+			lock, err := signIn.provider.file.lock(context.Background())
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			var once sync.Once
+			unlock := func() { once.Do(lock.release) }
+			unlocked <- unlock
+			timer := time.AfterFunc(time.Second, unlock)
+			defer timer.Stop()
+			visit(t, signIn.callbackAddress(signIn.address.Get("state")), http.StatusOK)
+		}()
+	}, nil)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("%v", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("Login waited %s", elapsed)
+	}
+	unlock := <-unlocked
+	unlock()
+}
+
+func TestLoginStopsWaitingForTheSettingsLockBeforeStarting(t *testing.T) {
+	signIn := startSignIn(t)
+	lock, err := signIn.provider.file.lock(t.Context())
+	mustNot(t, err)
+	defer lock.release()
+	old := fileLockWait
+	fileLockWait = 50 * time.Millisecond
+	t.Cleanup(func() { fileLockWait = old })
+	start := time.Now()
+	err = signIn.provider.Login(t.Context(), "plus", func(string) {
+		t.Error("the sign-in started without the settings lock")
+	}, nil)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "locked") {
+		t.Fatalf("%v", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("Login waited %s", elapsed)
+	}
+}
+
+func TestStartLoginStopsWaitingForTheSettingsLockWhenCanceled(t *testing.T) {
+	signIn := startSignIn(t)
+	lock, err := signIn.provider.file.lock(t.Context())
+	mustNot(t, err)
+	defer lock.release()
+	old := fileLockWait
+	fileLockWait = time.Minute
+	t.Cleanup(func() { fileLockWait = old })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	timer := time.AfterFunc(30*time.Millisecond, cancel)
+	defer timer.Stop()
+	start := time.Now()
+	err = signIn.provider.Login(ctx, "plus", func(string) {
+		t.Error("the sign-in started without the settings lock")
+	}, nil)
+	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "locked") {
+		t.Fatalf("%v", err)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("Login waited %s", elapsed)
+	}
 }

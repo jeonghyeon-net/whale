@@ -14,24 +14,57 @@ func (r request) mirror(header http.Header) {
 	if name := cmp.Or(r.Params.Name, r.Params.URI); name != "" {
 		header.Set("Mcp-Name", headerValue(name))
 	}
-	mirrorArguments(header, r.schema, r.Params.Arguments)
+	plan := r.mirrorPlan
+	if plan == nil && len(r.schema) > 0 {
+		plan = newHeaderPlan(r.schema)
+	}
+	mirrorArguments(header, plan, r.Params.Arguments)
 }
 
-func mirrorArguments(header http.Header, schema, value jsontext.Value) {
+type headerPlan struct {
+	header     string
+	properties map[string]*headerPlan
+}
+
+func newHeaderPlan(schema jsontext.Value) *headerPlan {
 	var described struct {
 		Header     string                    `json:"x-mcp-header"`
 		Properties map[string]jsontext.Value `json:"properties"`
 	}
 	if json.Unmarshal(schema, &described, acceptSloppyJSON) != nil {
+		return &headerPlan{}
+	}
+	plan := &headerPlan{header: described.Header}
+	for name, property := range described.Properties {
+		child := newHeaderPlan(property)
+		if child.header != "" || len(child.properties) > 0 {
+			if plan.properties == nil {
+				plan.properties = map[string]*headerPlan{}
+			}
+			plan.properties[name] = child
+		}
+	}
+	return plan
+}
+
+func mirrorArguments(header http.Header, plan *headerPlan, value jsontext.Value) {
+	if plan == nil {
 		return
 	}
-	if described.Header != "" && value.Kind() != 'n' {
-		header.Set("Mcp-Param-"+described.Header, headerValue(plainText(value)))
+	if plan.header != "" && value.Kind() != 'n' {
+		header.Set("Mcp-Param-"+plan.header, headerValue(plainText(value)))
+	}
+	if len(plan.properties) == 0 || value.Kind() != '{' {
+		return
 	}
 	var arguments map[string]jsontext.Value
-	json.Unmarshal(value, &arguments, acceptSloppyJSON)
-	for name, argument := range arguments {
-		mirrorArguments(header, described.Properties[name], argument)
+	if json.Unmarshal(value, &arguments, acceptSloppyJSON) != nil {
+		return
+	}
+	for name, child := range plan.properties {
+		if argument, found := arguments[name]; found {
+			mirrorArguments(header, child, argument)
+		}
 	}
 }
 

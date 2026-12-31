@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 
@@ -25,45 +24,107 @@ func (t Tool) search(ctx context.Context, sessions []session.Overview, asked arg
 		return "", errors.New("query is required for search")
 	}
 	pattern := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(query))
-	limit := cmp.Or(asked.Limit, defaultSessions)
-	matches := slices.Concat(t.matchesInEach(ctx, sessions, pattern, limit)...)
-	if len(matches) > limit {
-		matches = append(matches[:limit], "[there are more matches; use a larger limit or a narrower query]")
+	limit := min(cmp.Or(asked.Limit, defaultSessions), maxSearchMatches)
+	matches, err := t.matchesInEach(ctx, sessions, pattern, limit)
+	more := len(matches) > limit
+	if more {
+		matches = matches[:limit]
 	}
-	return cmp.Or(strings.Join(matches, "\n"), "No session mentions "+query+"."), ctx.Err()
+	described := make([]bool, len(sessions))
+	failed := make([]bool, len(sessions))
+	var lines []string
+	for _, match := range matches {
+		index := match.session
+		if !described[index] {
+			one := sessions[index]
+			if describeErr := one.Describe(); describeErr != nil {
+				err = errors.Join(err, describeErr)
+				failed[index] = true
+			} else {
+				sessions[index] = one
+			}
+			described[index] = true
+		}
+		if failed[index] {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("- %s · [%d] %s: %s", t.describe(sessions[index]), match.index, match.speaker, match.excerpt))
+	}
+	if more {
+		lines = append(lines, "[there are more matches; use a larger limit or a narrower query]")
+	}
+	return cmp.Or(strings.Join(lines, "\n"), "No session mentions "+query+"."), errors.Join(err, ctx.Err())
 }
 
-func (t Tool) matchesInEach(ctx context.Context, sessions []session.Overview, pattern *regexp.Regexp, limit int) [][]string {
-	found := make([][]string, len(sessions))
-	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
-	var searches sync.WaitGroup
-	for i, one := range sessions {
-		slots <- struct{}{}
-		searches.Go(func() { found[i] = t.matchesIn(ctx, one, pattern, limit, slots) })
-	}
-	searches.Wait()
-	return found
+type sessionMatch struct {
+	session int
+	index   int
+	speaker session.Speaker
+	excerpt string
 }
 
-func (t Tool) matchesIn(ctx context.Context, one session.Overview, pattern *regexp.Regexp, limit int, slots <-chan struct{}) []string {
-	defer func() { <-slots }()
-	var matches []string
+func (t Tool) matchesInEach(ctx context.Context, sessions []session.Overview, pattern *regexp.Regexp, limit int) ([]sessionMatch, error) {
+	cap := limit + 1
+	workers := max(1, runtime.GOMAXPROCS(0))
+	var all []sessionMatch
+	var problems []error
+	for next := 0; next < len(sessions) && len(all) < cap; {
+		if ctx.Err() != nil {
+			break
+		}
+		wave := min(workers, len(sessions)-next)
+		remaining := cap - len(all)
+		results := make([][]sessionMatch, wave)
+		errs := make([]error, wave)
+		var searches sync.WaitGroup
+		for i := range wave {
+			index := next + i
+			searches.Go(func() {
+				results[i], errs[i] = t.matchesIn(ctx, index, sessions[index], pattern, remaining)
+			})
+		}
+		searches.Wait()
+		next += wave
+		for i := range wave {
+			if errs[i] != nil {
+				problems = append(problems, errs[i])
+			}
+			for _, match := range results[i] {
+				if len(all) >= cap {
+					break
+				}
+				all = append(all, match)
+			}
+		}
+	}
+	return all, errors.Join(problems...)
+}
+
+func (t Tool) matchesIn(ctx context.Context, sessionIndex int, one session.Overview, pattern *regexp.Regexp, limit int) ([]sessionMatch, error) {
+	var matches []sessionMatch
+	var problem error
 	index := 0
 	session.Transcript(one.Path)(func(said session.Said, err error) bool {
-		matches = append(matches, t.matchIn(one, index, said, pattern)...)
+		if err != nil {
+			problem = err
+			return false
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		text := searchedText(said)
+		if at := pattern.FindStringIndex(text); at != nil {
+			matches = append(matches, sessionMatch{
+				session: sessionIndex,
+				index:   index,
+				speaker: said.Speaker,
+				excerpt: around(text, at[0], at[1]),
+			})
+		}
 		index++
-		return err == nil && ctx.Err() == nil && len(matches) <= limit
+		return len(matches) < limit
 	})
-	return matches
-}
-
-func (t Tool) matchIn(one session.Overview, index int, said session.Said, pattern *regexp.Regexp) []string {
-	text := searchedText(said)
-	at := pattern.FindStringIndex(text)
-	if at == nil {
-		return nil
-	}
-	return {fmt.Sprintf("- %s · [%d] %s: %s", t.describe(one), index, said.Speaker, around(text, at[0], at[1]))}
+	return matches, problem
 }
 
 func searchedText(said session.Said) string {

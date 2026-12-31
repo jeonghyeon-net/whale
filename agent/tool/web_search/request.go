@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"time"
 )
 
 const defaultMaxSilence = 30 * time.Second
+const maxErrorBytes = 64 << 10
 
 func (s *Service) search(ctx context.Context, query query, count int) (answer, error) {
 	if s.find == nil {
@@ -53,14 +56,30 @@ func (s *Service) ask(ctx context.Context, body []byte, onProgress func()) (answ
 		return {}, err
 	}
 	defer response.Body.Close()
-	result, err := readResult(response, watchedReader{response.Body, onProgress})
 	if response.StatusCode != http.StatusOK {
-		return {}, refusal{reason: response.Status + reasonAfter(err), wait: retryAfter(response.Header)}
+		return {}, refusal{reason: response.Status + errorReason(response), wait: retryAfter(response.Header)}
 	}
+	result, err := readResult(response, watchedReader{response.Body, onProgress})
 	if err != nil {
 		return {}, err
 	}
 	return result.answer(), nil
+}
+
+func errorReason(response *http.Response) string {
+	mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if mediaType == "text/event-stream" {
+		return ""
+	}
+	body, err := readLimited(response.Body, maxErrorBytes)
+	if err != nil {
+		return ""
+	}
+	_, err = decodeMessage(body)
+	if refused, ok := errors.AsType[refusal](err); ok && refused.reason != "" {
+		return ": " + refused.reason
+	}
+	return ""
 }
 
 type watchedReader struct {

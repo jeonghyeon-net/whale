@@ -18,10 +18,12 @@ func (s *server) open(ctx context.Context) (offer, error) {
 	defer cancel()
 	current, err := s.connect(ctx)
 	if err != nil {
+		s.stop(errClosed)
 		return {}, err
 	}
 	tools, err := current.listTools(ctx)
 	if err != nil {
+		s.stop(errClosed)
 		return {}, err
 	}
 	s.noteSuccess()
@@ -30,9 +32,10 @@ func (s *server) open(ctx context.Context) (offer, error) {
 
 func (s *server) call(ctx context.Context, tool toolDefinition, arguments jsontext.Value) (callResult, error) {
 	return s.ask[callResult](ctx, {
-		Method: methodCallTool,
-		Params: {Name: tool.Name, Arguments: arguments},
-		schema: tool.InputSchema,
+		Method:     methodCallTool,
+		Params:     {Name: tool.Name, Arguments: arguments},
+		schema:     tool.InputSchema,
+		mirrorPlan: tool.mirrorPlan,
 	})
 }
 

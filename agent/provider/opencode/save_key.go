@@ -5,14 +5,19 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
+	"github.com/jeonghyeon-net/whale/agent/provider/internal/settingsfile"
 )
 
 func SaveKey(path string, name loop.AccountName, key string) error {
+	path = settingsfile.Resolve(path)
+	unlock, err := settingsfile.Lock(path)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	saved, err := readSettings(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		err = nil
@@ -38,23 +43,5 @@ func (s *settings) put(added account) {
 }
 
 func replaceFile(path string, content []byte) error {
-	if target, err := filepath.EvalSymlinks(path); err == nil {
-		path = target
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".new-*")
-	if err != nil {
-		return err
-	}
-	_, err = file.Write(content)
-	err = errors.Join(err, file.Sync(), file.Close())
-	if err == nil {
-		err = os.Rename(file.Name(), path)
-	}
-	if err != nil {
-		os.Remove(file.Name())
-	}
-	return err
+	return settingsfile.Replace(path, content)
 }

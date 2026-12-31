@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/jeonghyeon-net/whale/agent"
 )
@@ -17,6 +18,8 @@ type launch struct {
 	firstMessage string
 	sessionKeep  int
 	notifies     bool
+	pruneTasks   *sync.WaitGroup
+	pruneLife    context.Context
 }
 
 func readLaunch(home, directory string, arguments []string) (launch, error) {
@@ -40,9 +43,34 @@ func readLaunch(home, directory string, arguments []string) (launch, error) {
 func (l launch) open(ctx context.Context, options agent.Options) (*agent.Agent, error) {
 	opened, err := l.openSession(ctx, options)
 	if err == nil && l.sessionKeep > 0 {
-		go l.prune()
+		l.startPrune(l.pruneContext(ctx))
 	}
 	return opened, err
+}
+
+func (l launch) pruneContext(ctx context.Context) context.Context {
+	if l.pruneLife != nil {
+		return l.pruneLife
+	}
+	return ctx
+}
+
+func (l launch) startPrune(ctx context.Context) {
+	run := func() {
+		if ctx.Err() != nil {
+			return
+		}
+		l.prune()
+	}
+	if l.pruneTasks == nil {
+		go run()
+		return
+	}
+	l.pruneTasks.Add(1)
+	go func() {
+		defer l.pruneTasks.Done()
+		run()
+	}()
 }
 
 func (l launch) openSession(ctx context.Context, options agent.Options) (*agent.Agent, error) {

@@ -14,6 +14,7 @@ const maxErrorBytes = 64 << 10
 func readError(response *http.Response) *Error {
 	defer response.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
+	drainBody(response.Body)
 	failure := errorInBody(body)
 	failure.StatusCode = response.StatusCode
 	failure.RetryAfter = requestedWait(response.Header)

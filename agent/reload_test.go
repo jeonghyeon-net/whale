@@ -1,12 +1,16 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
@@ -22,6 +26,58 @@ func TestReloadReadsTheServersAgain(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "missing") || len(lead.Problems()) != 1 {
 		t.Fatalf("got %v, %v", err, lead.Problems())
 	}
+	send(t, lead, "still answers")
+}
+
+func TestReloadContextCancellationKeepsServers(t *testing.T) {
+	options, _ := testOptions(t, {{"", say("ok")}})
+	lead := mustStart(t, options)
+	canceled, cancelNow := context.WithCancel(t.Context())
+	cancelNow()
+	if err := lead.ReloadMCPServersContext(canceled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("reload with a canceled context returned %v", err)
+	}
+
+	settings := `{"mcpServers":{"silent":{"command":"/bin/sh","args":["-c","echo $$ > silent.pid; exec sleep 5"],"startupTimeoutMs":5000}}}`
+	if err := os.WriteFile(filepath.Join(options.Directory, ".mcp.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- lead.ReloadMCPServersContext(ctx) }()
+	marker := filepath.Join(options.Directory, "silent.pid")
+	eventually(t, func() bool {
+		_, err := os.Stat(marker)
+		return err == nil
+	})
+	started := time.Now()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("reload returned %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reload waited for the MCP startup timeout after cancellation")
+	}
+	if took := time.Since(started); took > time.Second {
+		t.Fatalf("cancellation took %s", took)
+	}
+	if lead.HasBrokenServers() || len(lead.Problems()) != 0 {
+		t.Fatalf("canceled reload replaced the servers: %v", lead.Problems())
+	}
+	content, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+	})
 	send(t, lead, "still answers")
 }
 

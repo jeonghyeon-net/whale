@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	responses "github.com/jeonghyeon-net/whale/agent/protocol/openai_responses"
 )
 
 const helperPath = "WHALE_OPENAI_TEST_SETTINGS"
@@ -147,6 +149,36 @@ func TestCancelDoesNotStopARenewal(t *testing.T) {
 	listOrReport(t, provider)
 	fake.wantRefreshes(t, 1)
 	fake.wantTokens(t, "access-1")
+}
+
+func TestRenewalGivesUpWaitingForTheSettingsLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "openai.json")
+	file := settingsFile{path: path}
+	lock, err := file.lock(t.Context())
+	mustNot(t, err)
+	defer lock.release()
+	old := fileLockWait
+	fileLockWait = 50 * time.Millisecond
+	t.Cleanup(func() { fileLockWait = old })
+	start := time.Now()
+	one := account{name: "plus", file: file}
+	_, failure := one.renew("token")
+	if failure == nil || failure.Kind != responses.ErrorKindConnection || !failure.Retryable() || !strings.Contains(failure.Message, "locked") {
+		t.Fatalf("%+v", failure)
+	}
+	if elapsed := time.Since(start); elapsed > time.Second {
+		t.Fatalf("renew waited %s", elapsed)
+	}
+}
+
+func TestRenewalSettingsReadFailureIsRetryable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "openai.json")
+	mustNot(t, os.WriteFile(path, []byte(`{"accounts":[{`), 0o600))
+	one := account{name: "plus", file: settingsFile{path: path}}
+	_, failure := one.renew("token")
+	if failure == nil || failure.Kind != responses.ErrorKindConnection || !failure.Retryable() || !strings.Contains(failure.Message, "fix "+path) {
+		t.Fatalf("%+v", failure)
+	}
 }
 
 func TestDeadRefreshTokenAsksToSignInAndRotates(t *testing.T) {

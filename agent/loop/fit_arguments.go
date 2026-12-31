@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math"
@@ -12,18 +13,44 @@ type parameter struct {
 	Type jsontext.Value `json:"type"`
 }
 
+type fitSchema struct {
+	properties map[string]parameter
+}
+
 func fitArguments(arguments, schema jsontext.Value) jsontext.Value {
+	return fitArgumentsWithSchema(arguments, parseFitSchema(schema))
+}
+
+func parseFitSchema(schema jsontext.Value) fitSchema {
 	var expected struct {
 		Properties map[string]parameter `json:"properties"`
 	}
+	if json.Unmarshal(schema, &expected) != nil {
+		return fitSchema{}
+	}
+	return fitSchema{properties: expected.Properties}
+}
+
+func fitArgumentsWithSchema(arguments jsontext.Value, schema fitSchema) jsontext.Value {
+	if len(schema.properties) == 0 {
+		return arguments
+	}
 	var given map[string]jsontext.Value
-	if json.Unmarshal(schema, &expected) != nil || json.Unmarshal(arguments, &given) != nil {
+	if json.Unmarshal(arguments, &given) != nil {
 		return arguments
 	}
 	hasChanged := false
 	for name, value := range given {
-		given[name] = expected.Properties[name].fit(value)
-		hasChanged = hasChanged || string(given[name]) != string(value)
+		expected, known := schema.properties[name]
+		if !known {
+			continue
+		}
+		fitted := expected.fit(value)
+		if bytes.Equal(fitted, value) {
+			continue
+		}
+		given[name] = fitted
+		hasChanged = true
 	}
 	if !hasChanged {
 		return arguments
@@ -36,6 +63,9 @@ func fitArguments(arguments, schema jsontext.Value) jsontext.Value {
 }
 
 func (p parameter) fit(value jsontext.Value) jsontext.Value {
+	if string(p.Type) == `"integer"` && value.Kind() == '0' && !bytes.ContainsAny(value, ".eE") {
+		return value
+	}
 	text := strings.TrimSpace(string(value))
 	if value.Kind() == '"' {
 		json.Unmarshal(value, &text)
@@ -60,11 +90,32 @@ func wholeNumber(value jsontext.Value, text string) jsontext.Value {
 }
 
 func (p parameter) unquoted(value, inside jsontext.Value) jsontext.Value {
-	kinds := map[string]string{`"number"`: "0", `"array"`: "[", `"object"`: "{", `"boolean"`: "tf"}
-	if lower := jsontext.Value(strings.ToLower(string(inside))); string(p.Type) == `"boolean"` {
-		inside = lower
+	if value.Kind() != '"' {
+		return value
 	}
-	if value.Kind() != '"' || !inside.IsValid() || !strings.ContainsRune(kinds[string(p.Type)], rune(inside.Kind())) {
+	if string(p.Type) == `"boolean"` {
+		inside = jsontext.Value(strings.ToLower(string(inside)))
+	}
+	if !inside.IsValid() {
+		return value
+	}
+	var allowed jsontext.Kind
+	switch string(p.Type) {
+	case `"number"`:
+		allowed = '0'
+	case `"array"`:
+		allowed = '['
+	case `"object"`:
+		allowed = '{'
+	case `"boolean"`:
+		if inside.Kind() == 't' || inside.Kind() == 'f' {
+			return inside
+		}
+		return value
+	default:
+		return value
+	}
+	if inside.Kind() != allowed {
 		return value
 	}
 	return inside

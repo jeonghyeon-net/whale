@@ -27,6 +27,8 @@ type Update struct {
 	Objective     string `json:"objective"`
 	MaxRounds     int    `json:"max_goal_rounds"`
 	BlockedReason string `json:"blocked_reason"`
+	objectiveSet  bool
+	maxRoundsSet  bool
 }
 
 func (Tool) Name() string               { return "update_goal" }

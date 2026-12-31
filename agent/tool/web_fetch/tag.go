@@ -1,6 +1,7 @@
 package web_fetch
 
 import (
+	"bytes"
 	"html"
 	"strconv"
 	"strings"
@@ -24,17 +25,17 @@ func (s *scanner) takeTag() tag {
 	if !startsMarkup(s.rest) {
 		return {}
 	}
-	if strings.HasPrefix(s.rest, "<!--") {
+	if bytes.HasPrefix(s.rest, []byte("<!--")) {
 		s.take(2)
 		s.takeUntil("-->")
 		return {}
 	}
 	s.take(1)
-	found := tag{isEnd: strings.HasPrefix(s.rest, "/")}
+	found := tag{isEnd: bytes.HasPrefix(s.rest, []byte("/"))}
 	if found.isEnd {
 		s.take(1)
 	}
-	if s.rest == "" || !isLetter(s.rest[0]) {
+	if len(s.rest) == 0 || !isLetter(s.rest[0]) {
 		s.takeUntil(">")
 		return {}
 	}
@@ -66,14 +67,14 @@ func isValueEnd(letter rune) bool {
 func (s *scanner) readAttribute(tag *tag) (hasMore bool) {
 	s.skipSpace()
 	switch {
-	case s.rest == "":
+	case len(s.rest) == 0:
 		return false
 	case s.rest[0] == '>':
 		s.take(1)
 		return false
 	case s.rest[0] == '/':
 		s.take(1)
-		tag.isSelfClosed = strings.HasPrefix(s.rest, ">")
+		tag.isSelfClosed = bytes.HasPrefix(s.rest, []byte(">"))
 	default:
 		name := s.takeBefore(isNameEnd)
 		tag.set(name, s.takeValue())
@@ -83,12 +84,12 @@ func (s *scanner) readAttribute(tag *tag) (hasMore bool) {
 
 func (s *scanner) takeValue() string {
 	s.skipSpace()
-	if !strings.HasPrefix(s.rest, "=") {
+	if !bytes.HasPrefix(s.rest, []byte("=")) {
 		return ""
 	}
 	s.take(1)
 	s.skipSpace()
-	if s.rest != "" && (s.rest[0] == '"' || s.rest[0] == '\'') {
+	if len(s.rest) > 0 && (s.rest[0] == '"' || s.rest[0] == '\'') {
 		return s.takeUntil(s.take(1))
 	}
 	return s.takeBefore(isValueEnd)

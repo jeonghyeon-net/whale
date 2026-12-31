@@ -21,6 +21,13 @@ func (t Tool) names() ([]memoryName, error) {
 	}
 	var names []memoryName
 	for _, file := range files {
+		if !strings.HasSuffix(file.Name(), ".md") {
+			continue
+		}
+		info, infoErr := file.Info()
+		if infoErr != nil || !info.Mode().IsRegular() {
+			continue
+		}
 		names = append(names, memoryName(strings.TrimSuffix(file.Name(), ".md")))
 	}
 	isOther := func(name memoryName) bool { return name.check() != nil }
@@ -61,13 +68,24 @@ func (t Tool) locked(change func() error) error {
 }
 
 func (t Tool) write(path, text string) error {
-	file, err := os.OpenFile(filepath.Join(t.folder(), ".new"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	file, err := os.CreateTemp(t.folder(), ".new-*")
 	if err != nil {
 		return err
 	}
+	name := file.Name()
+	remove := true
+	defer func() {
+		if remove {
+			_ = os.Remove(name)
+		}
+	}()
 	_, err = file.WriteString(text)
 	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), path)
+	if err := os.Rename(name, path); err != nil {
+		return err
+	}
+	remove = false
+	return nil
 }

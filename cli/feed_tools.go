@@ -16,6 +16,7 @@ import (
 type runningTool struct {
 	call    session.ToolCall
 	started time.Time
+	title   string
 }
 
 type toolReport struct {

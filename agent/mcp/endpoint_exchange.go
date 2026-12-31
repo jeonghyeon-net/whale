@@ -2,6 +2,9 @@ package mcp
 
 import (
 	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -20,9 +23,19 @@ func (e *endpoint) deliver(ctx context.Context, header http.Header, body []byte)
 }
 
 func (e *endpoint) exchange(ctx context.Context, asked request) (message, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	if cause := context.Cause(e.alive); cause != nil {
+		return message{}, cause
+	}
+	stop := context.AfterFunc(e.alive, func() { cancel(context.Cause(e.alive)) })
+	defer stop()
 	answer, err := e.askAndRead(ctx, asked)
 	if ctx.Err() != nil {
 		return {}, context.Cause(ctx)
+	}
+	if cause := context.Cause(e.alive); cause != nil {
+		return {}, cause
 	}
 	return answer, err
 }
@@ -41,19 +54,56 @@ func (e *endpoint) askAndRead(ctx context.Context, asked request) (answer messag
 	if mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type")); mediaType == "text/event-stream" {
 		return e.readEvents(ctx, header, body, asked.ID)
 	}
-	return readMessage(body)
+	return readMessage(body, asked.ID)
 }
 
-func readMessage(body io.Reader) (message, error) {
-	limit := maxMessageBytes()
-	data, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
-	if err != nil {
-		return {}, err
+func readMessage(body io.Reader, asked requestID) (message, error) {
+	var answer message
+	reader := &messageLimitReader{reader: body, remaining: int64(maxMessageBytes())}
+	if err := json.UnmarshalRead(reader, &answer, acceptSloppyJSON); err != nil {
+		if errors.Is(err, errTooLarge) {
+			return message{}, errTooLarge
+		}
+		return message{}, err
 	}
-	if len(data) > limit {
-		return {}, errTooLarge
+	if !answer.answers(asked) {
+		if answer.Method != "" {
+			return {}, errors.New("the server sent a request where an answer was expected")
+		}
+		return {}, fmt.Errorf("the server sent an answer for a different request (id %s instead of %d)", answer.ID, asked)
 	}
-	return decodeMessage(data)
+	return answer, nil
+}
+
+type messageLimitReader struct {
+	reader    io.Reader
+	remaining int64
+}
+
+func (m *messageLimitReader) Read(buffer []byte) (int, error) {
+	if m.remaining <= 0 {
+		var probe [1]byte
+		empty := 0
+		for {
+			count, err := m.reader.Read(probe[:])
+			if count > 0 {
+				return 0, errTooLarge
+			}
+			if err != nil {
+				return 0, err
+			}
+			empty++
+			if empty >= 100 {
+				return 0, io.ErrNoProgress
+			}
+		}
+	}
+	if int64(len(buffer)) > m.remaining {
+		buffer = buffer[:m.remaining]
+	}
+	count, err := m.reader.Read(buffer)
+	m.remaining -= int64(count)
+	return count, err
 }
 
 func (e *endpoint) readEvents(ctx context.Context, header http.Header, body io.Reader, asked requestID) (message, error) {

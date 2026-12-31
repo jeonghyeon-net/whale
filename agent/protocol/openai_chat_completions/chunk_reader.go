@@ -8,12 +8,15 @@ import (
 	"io"
 )
 
-const maxLineBytes = 64 << 20
+const maxLineBytes = 8 << 20
+
+var doneMarker = []byte("[DONE]")
 
 type chunkReader struct {
 	lines    *bufio.Scanner
 	received chunkOrError
 	finished bool
+	done     bool
 	err      *Error
 }
 
@@ -58,7 +61,8 @@ func (r *chunkReader) nextData() []byte {
 	for data == nil && r.lines.Scan() {
 		data = dataInLine(r.lines.Bytes())
 	}
-	if string(data) == "[DONE]" {
+	if bytes.Equal(data, doneMarker) {
+		r.done = true
 		return nil
 	}
 	return data
@@ -74,7 +78,7 @@ func dataInLine(line []byte) []byte {
 }
 
 func (r *chunkReader) endError() *Error {
-	if r.finished {
+	if r.finished || r.done {
 		return nil
 	}
 	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))

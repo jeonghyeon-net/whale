@@ -39,5 +39,6 @@ type watchedBody struct {
 
 func (w watchedBody) Read(buffer []byte) (int, error) {
 	w.silence.timer.Reset(w.silence.max)
+	defer w.silence.timer.Stop()
 	return w.body.Read(buffer)
 }

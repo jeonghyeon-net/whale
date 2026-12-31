@@ -1,13 +1,18 @@
 package edit
 
 import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestEditReplacesOnce(t *testing.T) {
@@ -15,6 +20,48 @@ func TestEditReplacesOnce(t *testing.T) {
 	path := save(t, directory, "one two three")
 	mustRun(t, directory, `{"file_path": "file", "old_string": "two ", "new_string": ""}`)
 	wantFile(t, path, "one three")
+}
+
+func TestEditRefusesCanceledContext(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "before")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	arguments := jsontext.Value(`{"file_path": "file", "old_string": "before", "new_string": "after"}`)
+	if _, err := (Tool{Directory: directory}).Run(ctx, arguments); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+	wantFile(t, path, "before")
+}
+
+func TestEditCancelsWhileWaitingForLock(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "before")
+	holder, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if err := syscall.Flock(int(holder.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	arguments := jsontext.Value(`{"file_path": "file", "old_string": "before", "new_string": "after"}`)
+	t.Run("caller cancel", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		timer := time.AfterFunc(50*time.Millisecond, cancel)
+		defer timer.Stop()
+		defer cancel()
+		if _, err := (Tool{Directory: directory}).Run(ctx, arguments); !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v, want context.Canceled", err)
+		}
+		wantFile(t, path, "before")
+	})
+	t.Run("own timeout", func(t *testing.T) {
+		if _, err := openLockedFor(t.Context(), path, 50*time.Millisecond); err != errFileBusy {
+			t.Fatalf("got %v, want %v", err, errFileBusy)
+		}
+		wantFile(t, path, "before")
+	})
 }
 
 func TestEditKeepsCRLF(t *testing.T) {

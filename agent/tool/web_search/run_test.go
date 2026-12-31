@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 const oneQuery = `{"queries": ["go"]}`
@@ -69,4 +70,55 @@ func TestSearchChecksQueries(t *testing.T) {
 	wantContains(t, mustFail(t, `{}`), "at least one query")
 	wantContains(t, mustFail(t, `{"queries": ["a", " "]}`), "non-empty")
 	wantContains(t, mustFail(t, oneQuery), "no search service answered")
+}
+
+func TestSearchRefusesTooManyQueriesAndResults(t *testing.T) {
+	queries := make([]string, maxQueries+1)
+	for i := range queries {
+		queries[i] = fmt.Sprintf("q%d", i)
+	}
+	tooMany, _ := json.Marshal(queries)
+	wantContains(t, mustFail(t, `{"queries": `+string(tooMany)+`}`), "at most 8")
+	wantContains(t, mustFail(t, `{"queries": ["go"], "max_results": 101}`), "at most 100")
+}
+
+func TestSearchRefusesHugeAnswers(t *testing.T) {
+	if _, err := readJSON(strings.NewReader(strings.Repeat("x", maxAnswerBytes+1))); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("got %v, want a too-large error", err)
+	}
+	line := "data: " + strings.Repeat("x", maxEventLineBytes) + "\n\n"
+	if _, err := readEvents(strings.NewReader(line)); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("got %v, want a too-large error for a huge SSE line", err)
+	}
+	var event strings.Builder
+	for range 3 {
+		event.WriteString("data: ")
+		event.WriteString(strings.Repeat("x", maxEventBytes/2))
+		event.WriteByte('\n')
+	}
+	event.WriteByte('\n')
+	if _, err := readEvents(strings.NewReader(event.String())); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("got %v, want a too-large error for a huge SSE event", err)
+	}
+}
+
+func TestSearchDoesNotWaitForErrorStream(t *testing.T) {
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	service := serve(t, "error", func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writer.WriteHeader(http.StatusServiceUnavailable)
+		writer.(http.Flusher).Flush()
+		select {
+		case <-request.Context().Done():
+		case <-release:
+		}
+	})
+	service.MaxSilenceSeconds = 1
+	start := time.Now()
+	got := mustFail(t, oneQuery, service)
+	wantContains(t, got, "503 Service Unavailable")
+	if elapsed := time.Since(start); elapsed >= time.Second {
+		t.Fatalf("waited %s for an error response stream", elapsed)
+	}
 }

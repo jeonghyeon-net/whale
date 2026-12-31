@@ -15,18 +15,38 @@ const maxTitleLetters = 80
 func (s *Session) Title() string { return readTitle(s.Path()) }
 
 func (s *Session) SetTitle(text string) error {
-	title := oneLine(text)
-	if title == "" {
-		return errors.New("the title is empty")
-	}
-	if utf8.RuneCountInString(title) > maxTitleLetters {
-		return fmt.Errorf("the title is longer than %d characters", maxTitleLetters)
-	}
-	path := titlePath(s.Path())
-	if err := os.WriteFile(path+".new", []byte(title), 0o600); err != nil {
+	title, err := normalizeTitle(text)
+	if err != nil {
 		return err
 	}
-	return os.Rename(path+".new", path)
+	path := titlePath(s.Path())
+	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	tempPath := temp.Name()
+	if _, err := temp.WriteString(title); err != nil {
+		temp.Close()
+		return errors.Join(err, removeIfExists(tempPath))
+	}
+	if err := temp.Close(); err != nil {
+		return errors.Join(err, removeIfExists(tempPath))
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		return errors.Join(err, removeIfExists(tempPath))
+	}
+	return nil
+}
+
+func normalizeTitle(text string) (string, error) {
+	title := oneLine(text)
+	if title == "" {
+		return "", errors.New("the title is empty")
+	}
+	if utf8.RuneCountInString(title) > maxTitleLetters {
+		return "", fmt.Errorf("the title is longer than %d characters", maxTitleLetters)
+	}
+	return title, nil
 }
 
 func readTitle(logPath string) string {

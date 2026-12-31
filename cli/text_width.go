@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 type piece struct {
@@ -72,6 +73,18 @@ func shorten(text string, columns int) string {
 }
 
 func clean(text string) string {
+	if !strings.ContainsRune(text, '\t') && utf8.ValidString(text) {
+		hasControl := false
+		for _, character := range text {
+			if character != '\n' && unicode.IsControl(character) {
+				hasControl = true
+				break
+			}
+		}
+		if !hasControl {
+			return text
+		}
+	}
 	return strings.Map(withoutControl, strings.ReplaceAll(text, "\t", "    "))
 }
 

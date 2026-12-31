@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestCatalogText(t *testing.T) {
@@ -77,6 +79,101 @@ Do two
 </skill_content>`
 	if got := mustLoad(t, skills.LoadForModel, "deploy"); got != want {
 		t.Fatalf("got %s", got)
+	}
+}
+
+func TestCatalogCacheRefreshesChangedAndRemovedSkills(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(home, ".whale/skills")
+	skills := New(home, "/missing", enoughBytes)
+	saveSkill(t, folder, "deploy", "one")
+	wantContains(t, skills.Catalog(enoughBytes), "- `deploy`: one\n")
+	saveSkill(t, folder, "deploy", "two")
+	wantContains(t, skills.Catalog(enoughBytes), "- `deploy`: two\n")
+	saveSkill(t, folder, "extra", "three")
+	wantContains(t, skills.Catalog(enoughBytes), "- `deploy`: two\n- `extra`: three\n")
+	if err := os.RemoveAll(filepath.Join(folder, "deploy")); err != nil {
+		t.Fatal(err)
+	}
+	got := skills.Catalog(enoughBytes)
+	if strings.Contains(got, "`deploy`") || !strings.Contains(got, "- `extra`: three\n") {
+		t.Fatalf("stale cache: %s", got)
+	}
+}
+
+func TestCatalogRetriesFailedSkillWithoutStampChange(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(home, ".whale/skills")
+	path := filepath.Join(folder, "deploy", fileName)
+	valid := "---\nname: deploy\ndescription: one\n---\nbody\n"
+	broken := "no header" + strings.Repeat("x", len(valid)-len("no header"))
+	if len(broken) != len(valid) {
+		t.Fatalf("test setup produced lengths %d and %d", len(broken), len(valid))
+	}
+	save(t, path, broken)
+	when := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(path, when, when); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	skills := New(home, "/missing", enoughBytes)
+	usable, failed := skills.find()
+	if len(usable) != 0 || len(failed) != 1 {
+		t.Fatalf("got usable %+v and failed %+v", usable, failed)
+	}
+	save(t, path, valid)
+	if err := os.Chtimes(path, when, when); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stampOf(before) != stampOf(after) {
+		t.Fatalf("stamp changed from %+v to %+v", stampOf(before), stampOf(after))
+	}
+	usable, failed = skills.find()
+	if len(usable) != 1 || len(failed) != 0 || usable[0].name != "deploy" || usable[0].description != "one" {
+		t.Fatalf("failed summary was cached: usable %+v, failed %+v", usable, failed)
+	}
+}
+
+func TestCatalogCanBeUsedConcurrently(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(home, ".whale/skills")
+	for index := range 20 {
+		saveSkill(t, folder, fmt.Sprintf("skill-%02d", index), "description")
+	}
+	skills := New(home, "/missing", enoughBytes)
+	var group sync.WaitGroup
+	for range 8 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for range 5 {
+				if got := skills.Catalog(enoughBytes); !strings.Contains(got, "- `skill-00`: description\n") {
+					t.Errorf("missing skill: %s", got)
+					return
+				}
+			}
+		}()
+	}
+	group.Wait()
+}
+
+func TestSummaryHeaderRespectsByteLimit(t *testing.T) {
+	header := "---\nname: x\ndescription: x\n---\n"
+	path := filepath.Join(t.TempDir(), fileName)
+	save(t, path, header+strings.Repeat("body\n", 100))
+	got, err := readSummaryHeader(path, len(header))
+	if err != nil || got != "name: x\ndescription: x" {
+		t.Fatalf("at limit: got %q, %v", got, err)
+	}
+	if _, err := readSummaryHeader(path, len(header)-4); err == nil {
+		t.Fatal("accepted a header cut before its closing line")
 	}
 }
 

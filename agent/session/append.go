@@ -2,9 +2,11 @@ package session
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"slices"
+	"unicode/utf8"
 )
 
 var (
@@ -26,6 +28,10 @@ func (s *Session) Append(message Message) error {
 func (s *Session) Configure(setup Setup) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	return s.configureLocked(setup)
+}
+
+func (s *Session) configureLocked(setup Setup) error {
 	if s.conversation.setup.isSame(setup) {
 		return nil
 	}
@@ -34,19 +40,66 @@ func (s *Session) Configure(setup Setup) error {
 }
 
 func (s Setup) isSame(other Setup) bool {
-	mine, myError := json.Marshal(s, acceptBrokenText)
-	theirs, theirError := json.Marshal(other, acceptBrokenText)
+	if !s.hasBrokenText() && !other.hasBrokenText() {
+		if s.System != other.System || len(s.Tools) != len(other.Tools) {
+			return false
+		}
+		for index, tool := range s.Tools {
+			otherTool := other.Tools[index]
+			if tool.Name != otherTool.Name || tool.Description != otherTool.Description ||
+				!sameParameters(tool.Parameters, otherTool.Parameters) {
+				return false
+			}
+		}
+		return true
+	}
+	mineSetup, myError := canonicalSetup(s)
+	if myError != nil {
+		return false
+	}
+	theirSetup, theirError := canonicalSetup(other)
+	if theirError != nil {
+		return false
+	}
+	mine, myError := json.Marshal(mineSetup, acceptBrokenText)
+	theirs, theirError := json.Marshal(theirSetup, acceptBrokenText)
 	return myError == nil && theirError == nil && bytes.Equal(mine, theirs)
 }
 
+func (s Setup) hasBrokenText() bool {
+	if !utf8.ValidString(s.System) {
+		return true
+	}
+	for _, tool := range s.Tools {
+		if !utf8.ValidString(string(tool.Name)) || !utf8.ValidString(tool.Description) || !utf8.Valid(tool.Parameters) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameParameters(mine, theirs jsontext.Value) bool {
+	mineCanonical, myError := canonicalParameters(mine)
+	if myError != nil {
+		return false
+	}
+	theirCanonical, theirError := canonicalParameters(theirs)
+	if theirError != nil {
+		return false
+	}
+	return bytes.Equal(mineCanonical, theirCanonical)
+}
+
 func (s *Session) write(written record) (record, error) {
-	line, err := written.encode()
+	stored, line, err := written.encodeStored()
 	if err != nil {
 		return {}, err
 	}
-	stored, err := decodeRecord(line)
-	if err != nil {
-		return {}, err
+	if stored.hasBrokenText() {
+		stored, err = decodeRecord(line)
+		if err != nil {
+			return {}, err
+		}
 	}
 	offset, err := s.log.append(line)
 	if err != nil {

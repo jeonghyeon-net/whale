@@ -31,6 +31,9 @@ func (e *Error) orCanceled(ctx context.Context) *Error {
 	if ctx.Err() == nil {
 		return e
 	}
+	if cause, ok := errors.AsType[*Error](context.Cause(ctx)); ok {
+		return cause
+	}
 	return &Error{Kind: ErrorKindCanceled, Message: ctx.Err().Error(), Cause: ctx.Err()}
 }
 

@@ -31,7 +31,7 @@ func (e *endpoint) check(response *http.Response) error {
 		return nil
 	}
 	defer response.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(response.Body, int64(maxMessageBytes())))
+	body, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBodyBytes))
 	if e.session != "" && rejectsSession(response.StatusCode, body) {
 		e.end(errSessionExpired)
 		return errSessionExpired

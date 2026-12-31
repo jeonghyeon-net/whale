@@ -1,10 +1,10 @@
 package web_fetch
 
-import "strings"
+import "bytes"
 
 func (s *scanner) takeText() string {
 	s.fill()
-	start := strings.IndexByte(s.rest, '<')
+	start := bytes.IndexByte(s.rest, '<')
 	for start >= 0 && !startsMarkup(s.rest[start:]) {
 		start = indexAfter(s.rest, "<", start+1)
 	}
@@ -15,13 +15,13 @@ func (s *scanner) takeText() string {
 }
 
 func (s *scanner) wholeWords() int {
-	if end := strings.LastIndexAny(s.rest, "&< \n"); end > 0 && !s.isDone {
+	if end := bytes.LastIndexAny(s.rest, "&< \n"); end > 0 && !s.isDone {
 		return end
 	}
 	return len(s.rest)
 }
 
-func startsMarkup(rest string) bool {
+func startsMarkup(rest []byte) bool {
 	return len(rest) > 1 && rest[0] == '<' && (isLetter(rest[1]) || rest[1] == '/' || rest[1] == '!' || rest[1] == '?')
 }
 
@@ -40,14 +40,14 @@ func (s *scanner) takeRawText(name string) string {
 	return s.take(max(end, 0))
 }
 
-func indexEndTag(text, name string) int {
-	end := strings.Index(text, "</")
+func indexEndTag(text []byte, name string) int {
+	end := bytes.Index(text, []byte("</"))
 	for end >= 0 && !hasName(text[end+len("</"):], name) {
 		end = indexAfter(text, "</", end+len("</"))
 	}
 	return end
 }
 
-func hasName(text, name string) bool {
-	return len(text) >= len(name) && strings.EqualFold(text[:len(name)], name)
+func hasName(text []byte, name string) bool {
+	return len(text) >= len(name) && bytes.EqualFold(text[:len(name)], []byte(name))
 }

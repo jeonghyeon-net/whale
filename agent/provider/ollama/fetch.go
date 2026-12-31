@@ -19,6 +19,13 @@ type question struct {
 	body   []byte
 }
 
+const (
+	maxAnswerBytes  = 8 << 20
+	maxRefusalBytes = 64 << 10
+)
+
+var errAnswerTooLarge = errors.New("the answer is too large")
+
 type answered[Answer modelDetails | modelList] struct {
 	account int
 	answer  Answer
@@ -61,27 +68,57 @@ func (p *Provider) fetch[Answer modelDetails | modelList | balance | loadedModel
 	request.Header = account.header()
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return answer, err
+		return answer, fetchCause(ctx, err)
 	}
 	defer response.Body.Close()
 	body := silence.watch(response.Body)
 	if response.StatusCode != http.StatusOK {
-		return answer, fmt.Errorf("%s: %s: %s", question.path, response.Status, readRefusal(body))
+		reason, err := readRefusal(body)
+		if err != nil {
+			return answer, fmt.Errorf("%s: %s: %w", question.path, response.Status, fetchCause(ctx, err))
+		}
+		return answer, fmt.Errorf("%s: %s: %s", question.path, response.Status, reason)
 	}
-	if err := json.UnmarshalRead(body, &answer); err != nil {
-		return answer, fmt.Errorf("%s: unexpected answer: %w", question.path, err)
+	data, err := readLimited(body, maxAnswerBytes)
+	if err != nil {
+		return answer, fmt.Errorf("%s: unexpected answer: %w", question.path, fetchCause(ctx, err))
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return answer, fmt.Errorf("%s: unexpected answer: %w", question.path, fetchCause(ctx, err))
 	}
 	return answer, nil
+}
+
+func fetchCause(ctx context.Context, err error) error {
+	if cause := context.Cause(ctx); cause != nil {
+		return cause
+	}
+	return err
+}
+
+func readLimited(body io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, errAnswerTooLarge
+	}
+	return data, nil
 }
 
 type refusal struct {
 	Error jsontext.Value `json:"error"`
 }
 
-func readRefusal(body io.Reader) string {
-	var refusal refusal
-	if json.UnmarshalRead(body, &refusal) != nil || refusal.Error == nil {
-		return "no reason given"
+func readRefusal(body io.Reader) (string, error) {
+	data, err := readLimited(body, maxRefusalBytes)
+	if err != nil {
+		return "", err
 	}
-	return string(refusal.Error)
+	var refusal refusal
+	if json.Unmarshal(data, &refusal) != nil || refusal.Error == nil {
+		return "no reason given", nil
+	}
+	return string(refusal.Error), nil
 }

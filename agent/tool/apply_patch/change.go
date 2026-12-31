@@ -111,7 +111,14 @@ func (c *change) apply() error {
 	if err := createFile(c.target, c.edited, c.original.info); err != nil {
 		return err
 	}
-	return os.Remove(c.path)
+	if err := os.Remove(c.path); err != nil {
+		removeErr := fmt.Errorf("%s could not be removed after writing %s: %w", c.path, c.target, err)
+		if cleanupErr := os.Remove(c.target); cleanupErr != nil {
+			removeErr = errors.Join(removeErr, fmt.Errorf("%s could not be removed: %w", c.target, cleanupErr))
+		}
+		return removeErr
+	}
+	return nil
 }
 
 func move(path, target string) error {

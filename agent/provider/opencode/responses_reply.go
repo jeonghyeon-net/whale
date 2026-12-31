@@ -51,10 +51,18 @@ func (a *responsesAnswer) add(event responses.Event) {
 		a.draft.add({Text: event.Text})
 	case responses.ReasoningDelta:
 		a.draft.add({Reasoning: event.Text})
+	case responses.OutputItemAdded:
+		a.separate(event.Item.Type)
 	case responses.OutputItemDone:
 		a.addItem(event.Item)
 	case responses.ResponseDone:
 		a.response = event.Response
+	}
+}
+
+func (a *responsesAnswer) separate(next responses.OutputItemType) {
+	if next == responses.OutputItemMessage && a.draft.text.Len() > 0 {
+		a.draft.add({Text: "\n\n"})
 	}
 }
 
@@ -75,8 +83,9 @@ func receivedCall(call responses.FunctionCall) session.ToolCall {
 
 func (a *responsesAnswer) reply(origin origin) loop.Reply {
 	message := a.draft.message()
-	message.ToolCalls = a.calls
-	if a.response.Status != responses.ResponseIncomplete {
+	cutShort := a.response.CutShort()
+	if !cutShort {
+		message.ToolCalls = a.calls
 		message.ProviderData = providerData{Origin: origin, OutputItems: a.items}.encode()
 	}
 	usage := a.response.Usage
@@ -84,6 +93,6 @@ func (a *responsesAnswer) reply(origin origin) loop.Reply {
 	return {
 		Message:  message,
 		Usage:    {InputTokens: usage.InputTokens, CachedTokens: usage.InputTokensDetails.CachedTokens, OutputTokens: usage.OutputTokens},
-		CutShort: a.response.IncompleteDetails.Reason == responses.IncompleteMaxOutputTokens,
+		CutShort: cutShort,
 	}
 }

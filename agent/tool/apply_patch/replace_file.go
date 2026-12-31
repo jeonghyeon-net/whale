@@ -2,14 +2,18 @@ package apply_patch
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
 
 func replaceFile(original *lockedFile, content string) error {
 	path := replacementPath(original.Name())
-	os.Remove(path)
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove stale replacement %s: %w", path, err)
+	}
 	temporary, err := newTemporaryFile(path)
 	if err != nil {
 		return err

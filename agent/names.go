@@ -15,7 +15,7 @@ func (t *team) chooseName(wanted Name) (Name, error) {
 	if wanted == LeadName || !usableName.MatchString(string(wanted)) {
 		return "", fmt.Errorf("agent name %q is not allowed: use lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters", wanted)
 	}
-	if t.find(wanted) != nil {
+	if t.nameTaken(wanted) {
 		return "", fmt.Errorf("agent name %q is already used by another subagent you created; choose another name", wanted)
 	}
 	return wanted, nil
@@ -24,11 +24,19 @@ func (t *team) chooseName(wanted Name) (Name, error) {
 func (t *team) unusedName() Name {
 	number := len(t.members) + 1
 	name := Name(fmt.Sprintf("agent-%d", number))
-	for t.find(name) != nil {
+	for t.nameTaken(name) {
 		number++
 		name = Name(fmt.Sprintf("agent-%d", number))
 	}
 	return name
+}
+
+func (t *team) nameTaken(name Name) bool {
+	if t.find(name) != nil {
+		return true
+	}
+	_, pending := t.pendingNames[name]
+	return pending
 }
 
 func (t *team) find(name Name) *member {

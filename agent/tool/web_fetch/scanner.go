@@ -1,39 +1,52 @@
 package web_fetch
 
 import (
+	"bytes"
 	"io"
-	"strings"
 )
 
 type scanner struct {
 	source io.Reader
 	buffer [bufferBytes]byte
-	rest   string
+	rest   []byte
 	isDone bool
 }
 
 func (s *scanner) fill() {
 	for len(s.rest) < bufferBytes/2 && !s.isDone {
 		length, err := s.source.Read(s.buffer[:])
-		s.rest += string(s.buffer[:length])
+		s.rest = append(s.rest, s.buffer[:length]...)
 		s.isDone = err != nil
 	}
 }
 
 func (s *scanner) hasMore() bool {
 	s.fill()
-	return s.rest != ""
+	return len(s.rest) > 0
 }
 
 func (s *scanner) take(length int) string {
-	taken := s.rest[:length]
-	s.rest = s.rest[length:]
+	if length <= 0 {
+		return ""
+	}
+	taken := string(s.rest[:length])
+	s.advance(length)
 	return taken
 }
 
+func (s *scanner) advance(length int) {
+	s.rest = s.rest[length:]
+	if len(s.rest) == 0 {
+		s.rest = nil
+	}
+}
+
 func (s *scanner) skipSpace() {
-	for s.hasMore() && isSpace(rune(s.rest[0])) {
-		s.rest = strings.TrimLeftFunc(s.rest, isSpace)
+	for s.hasMore() && len(s.rest) > 0 && isSpace(rune(s.rest[0])) {
+		s.rest = bytes.TrimLeftFunc(s.rest, isSpace)
+	}
+	if len(s.rest) == 0 {
+		s.rest = nil
 	}
 }
 
@@ -46,7 +59,7 @@ func isSpace(letter rune) bool {
 }
 
 func (s *scanner) takeBefore(isEnd func(rune) bool) string {
-	if end := strings.IndexFunc(s.rest, isEnd); end >= 0 {
+	if end := bytes.IndexFunc(s.rest, isEnd); end >= 0 {
 		return s.take(end)
 	}
 	return s.take(len(s.rest))
@@ -54,14 +67,22 @@ func (s *scanner) takeBefore(isEnd func(rune) bool) string {
 
 func (s *scanner) takeUntil(end string) string {
 	s.fill()
-	if taken, after, found := strings.Cut(s.rest, end); found {
+	needle := []byte(end)
+	if taken, after, found := bytes.Cut(s.rest, needle); found {
+		result := string(taken)
 		s.rest = after
-		return taken
+		if len(s.rest) == 0 {
+			s.rest = nil
+		}
+		return result
 	}
-	for s.hasMore() && !strings.Contains(s.rest, end) {
+	for s.hasMore() && !bytes.Contains(s.rest, needle) {
 		s.dropAllBut(len(end) - 1)
 	}
-	_, s.rest, _ = strings.Cut(s.rest, end)
+	_, s.rest, _ = bytes.Cut(s.rest, needle)
+	if len(s.rest) == 0 {
+		s.rest = nil
+	}
 	return ""
 }
 
@@ -69,11 +90,11 @@ func (s *scanner) dropAllBut(length int) {
 	if s.isDone {
 		length = 0
 	}
-	s.take(max(len(s.rest)-length, 0))
+	s.advance(max(len(s.rest)-length, 0))
 }
 
-func indexAfter(text, part string, start int) int {
-	if next := strings.Index(text[start:], part); next >= 0 {
+func indexAfter(text []byte, part string, start int) int {
+	if next := bytes.Index(text[start:], []byte(part)); next >= 0 {
 		return start + next
 	}
 	return -1

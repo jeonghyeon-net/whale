@@ -39,7 +39,9 @@ func TestPruneKeepsTheNewestSessions(t *testing.T) {
 	middle, newest := createUsed(t, root, "/a", 3), createUsed(t, root, "/a", 4)
 	removed, err := Prune(root, "/a", 2)
 	mustNot(t, err)
-	if len(removed) != 1 || removed[0].Path != oldest.Path() {
+	if len(removed) != 1 || removed[0].Path != oldest.Path() ||
+		removed[0].Directory != "/a" || removed[0].Title != "title" ||
+		removed[0].FirstMessage != "question" || removed[0].Name() != "title" {
 		t.Fatalf("removed %+v", removed)
 	}
 	if _, err := os.Stat(filepath.Dir(oldest.Path())); !errors.Is(err, os.ErrNotExist) {
@@ -74,6 +76,41 @@ func TestPruneKeepsWhatAForkInherits(t *testing.T) {
 	if len(reopened.Messages()) != 1 {
 		t.Fatalf("the fork lost its history: %+v", reopened.Messages())
 	}
+}
+
+func TestPrunePreservesCorruptLineageAndDescribesRemoved(t *testing.T) {
+	root := t.TempDir()
+	parent, err := Create(root, "/corrupt", testSetup, testOptions(instantSummary))
+	mustNot(t, err)
+	mustAppend(t, parent, userText("parent question"))
+	forked, err := parent.ForkForUser(testOptions(instantSummary))
+	mustNot(t, err)
+	mustNot(t, parent.Close())
+	closeUsed(t, forked, 1)
+	mustNot(t, os.Remove(parent.Path()))
+
+	middle := createUsed(t, root, "/b", 2)
+	newest := createUsed(t, root, "/c", 3)
+
+	removed, err := Prune(root, "", 1)
+	mustNot(t, err)
+	if len(removed) != 1 || removed[0].Path != middle.Path() ||
+		removed[0].Directory != "/b" || removed[0].Title != "title" ||
+		removed[0].FirstMessage != "question" || removed[0].Name() != "title" {
+		t.Fatalf("removed %+v", removed)
+	}
+	wantStored(t, forked, true)
+	wantStored(t, newest, true)
+
+	removed, err = Prune(root, "", 0)
+	mustNot(t, err)
+	if len(removed) != 1 || removed[0].Path != newest.Path() ||
+		removed[0].Directory != "/c" || removed[0].Title != "title" ||
+		removed[0].FirstMessage != "question" || removed[0].Name() != "title" {
+		t.Fatalf("removed %+v", removed)
+	}
+	wantStored(t, forked, true)
+	wantStored(t, newest, false)
 }
 
 func TestPruneLeavesOpenSessions(t *testing.T) {

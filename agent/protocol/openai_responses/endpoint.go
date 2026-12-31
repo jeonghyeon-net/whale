@@ -29,7 +29,7 @@ func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(E
 	defer silence.end()
 	response, err := e.send(limited, request)
 	if err != nil {
-		yield(nil, err.orCanceled(ctx))
+		yield(nil, err.orCanceled(limited))
 		return
 	}
 	defer response.Body.Close()
@@ -39,7 +39,11 @@ func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(E
 		wantsMore = yield(events.event, nil)
 	}
 	if wantsMore && events.err != nil {
-		yield(nil, events.err.orCanceled(ctx))
+		yield(nil, events.err.orCanceled(limited))
+		return
+	}
+	if wantsMore && events.err == nil && (events.finished || events.done) && limited.Err() == nil {
+		drainBody(response.Body)
 	}
 }
 

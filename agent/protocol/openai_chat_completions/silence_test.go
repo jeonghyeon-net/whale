@@ -33,7 +33,7 @@ func requireSilenceError(t *testing.T, handler http.HandlerFunc) {
 	for _, err := range endpoint.Stream(t.Context(), {Model: "m"}) {
 		last = err
 	}
-	if last == nil || last.Kind != ErrorKindConnection {
+	if last == nil || last.Kind != ErrorKindConnection || last.Message != "no data received for 50ms" {
 		t.Fatal(last)
 	}
 }

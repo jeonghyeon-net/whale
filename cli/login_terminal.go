@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -39,7 +40,9 @@ func (terminalGuide) askKey(_ context.Context, provider loop.ProviderName) (stri
 }
 
 func (terminalGuide) signIn(ctx context.Context, login func(ctx context.Context, show func(address string), pasted <-chan string) error) error {
-	return login(ctx, showAddress, pastedLines())
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	return login(ctx, showAddress, pastedLines(ctx))
 }
 
 func showAddress(address string) {
@@ -47,20 +50,61 @@ func showAddress(address string) {
 	openBrowser(address)
 }
 
-func pastedLines() <-chan string {
-	pasted := make(chan string)
-	go sendLines(bufio.NewScanner(os.Stdin), pasted)
+func pastedLines(ctx context.Context) <-chan string {
+	return pastedLinesFrom(ctx, os.Stdin)
+}
+
+func pastedLinesFrom(ctx context.Context, input io.Reader) <-chan string {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	pasted := make(chan string, 1)
+	lines := bufio.NewScanner(input)
+	lines.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer close(pasted)
+		sendLinesContext(ctx, lines, pasted)
+	}()
+	go func() {
+		select {
+		case <-ctx.Done():
+			cancelRead(input)
+		case <-done:
+		}
+	}()
 	return pasted
 }
 
 func sendLines(lines *bufio.Scanner, pasted chan<- string) {
+	sendLinesContext(context.Background(), lines, pasted)
+}
+
+func sendLinesContext(ctx context.Context, lines *bufio.Scanner, pasted chan<- string) {
+	lines.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for lines.Scan() {
-		sendLine(strings.TrimSpace(lines.Text()), pasted)
+		if !sendLineContext(ctx, strings.TrimSpace(lines.Text()), pasted) {
+			return
+		}
+	}
+	if err := lines.Err(); err != nil && ctx.Err() == nil {
+		fmt.Fprintln(os.Stderr, "whale:", err)
 	}
 }
 
 func sendLine(line string, pasted chan<- string) {
-	if line != "" {
-		pasted <- line
+	sendLineContext(context.Background(), line, pasted)
+}
+
+func sendLineContext(ctx context.Context, line string, pasted chan<- string) bool {
+	if line == "" {
+		return true
+	}
+	select {
+	case pasted <- line:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }

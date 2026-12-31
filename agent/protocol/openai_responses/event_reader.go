@@ -7,13 +7,16 @@ import (
 	"io"
 )
 
-const maxLineBytes = 64 << 20
+const maxLineBytes = 8 << 20
+
+var doneMarker = []byte("[DONE]")
 
 type eventReader struct {
 	lines    *bufio.Scanner
 	name     []byte
 	event    Event
 	finished bool
+	done     bool
 	err      *Error
 }
 
@@ -25,7 +28,7 @@ func newEventReader(body io.Reader) *eventReader {
 
 func (r *eventReader) next() bool {
 	r.event = nil
-	for r.event == nil && r.err == nil && !r.finished && r.lines.Scan() {
+	for r.event == nil && r.err == nil && !r.finished && !r.done && r.lines.Scan() {
 		r.readLine(r.lines.Bytes())
 	}
 	if r.event == nil && r.err == nil {
@@ -48,7 +51,8 @@ func (r *eventReader) readLine(line []byte) {
 }
 
 func (r *eventReader) readData(data []byte) {
-	if string(data) == "[DONE]" {
+	if bytes.Equal(data, doneMarker) {
+		r.done = true
 		return
 	}
 	name := r.name
@@ -63,7 +67,7 @@ func (r *eventReader) readData(data []byte) {
 }
 
 func (r *eventReader) endError() *Error {
-	if r.finished {
+	if r.finished || r.done {
 		return nil
 	}
 	return newError(ErrorKindConnection, cmp.Or(r.lines.Err(), io.ErrUnexpectedEOF))

@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/jeonghyeon-net/whale/agent"
@@ -121,16 +119,32 @@ func (l launch) sessionsHere() ([]session.Overview, error) {
 }
 
 func (l launch) resumeList(all bool, current string) ([]session.Overview, error) {
-	recent, err := session.Recent(agent.SessionsFolder(l.options.Home), math.MaxInt)
-	return slices.DeleteFunc(recent, func(one session.Overview) bool {
+	candidates, err := session.RecentCandidates(agent.SessionsFolder(l.options.Home))
+	if err != nil {
+		return nil, err
+	}
+	kept := candidates[:0]
+	for _, one := range candidates {
 		if one.Path == current {
-			return false
+			kept = append(kept, one)
+			continue
 		}
 		if !filepath.IsAbs(one.Directory) || (!all && one.Directory != l.options.Directory) {
-			return true
+			continue
 		}
-		return one.Name() == "" && (current == "" || !one.InUse())
-	}), err
+		kept = append(kept, one)
+	}
+	described := kept[:0]
+	for _, one := range kept {
+		if one.Describe() != nil {
+			continue
+		}
+		if one.Path != current && one.Name() == "" && (current == "" || !one.InUse()) {
+			continue
+		}
+		described = append(described, one)
+	}
+	return described, nil
 }
 
 func (l launch) sessionChoice(one session.Overview, all bool) choice {

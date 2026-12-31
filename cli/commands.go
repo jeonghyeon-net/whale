@@ -135,8 +135,8 @@ func (c *chat) copyAnswer(string) {
 		c.feed.fail(errors.New(say.errNoAnswer))
 		return
 	}
-	c.inBackground(say.busyCopying, func(context.Context) (report func(), err error) {
-		return func() { c.feed.note(say.noteCopied) }, writeClipboard(answer)
+	c.inBackground(say.busyCopying, func(ctx context.Context) (report func(), err error) {
+		return func() { c.feed.note(say.noteCopied) }, writeClipboardContext(ctx, answer)
 	})
 }
 

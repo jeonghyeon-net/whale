@@ -101,11 +101,63 @@ func TestWriteGivesUpOnStuckLock(t *testing.T) {
 	if err := syscall.Flock(int(holder.Fd()), syscall.LOCK_EX); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	_, err = Tool{Directory: directory}.Run(ctx, jsontext.Value(`{"file_path": "file", "content": "new"}`))
-	if err != errFileBusy {
+	if _, err := openLockedFor(t.Context(), path, 50*time.Millisecond); err != errFileBusy {
 		t.Fatalf("got %v", err)
+	}
+	wantFile(t, path, "old")
+}
+
+func TestWriteCancelsWhileWaitingForLock(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "old")
+	holder, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if err := syscall.Flock(int(holder.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	arguments := jsontext.Value(`{"file_path": "file", "content": "new"}`)
+	t.Run("canceled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		timer := time.AfterFunc(50*time.Millisecond, cancel)
+		defer timer.Stop()
+		defer cancel()
+		if _, err := (Tool{Directory: directory}).Run(ctx, arguments); !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v, want context.Canceled", err)
+		}
+		wantFile(t, path, "old")
+	})
+	t.Run("deadline", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		if _, err := (Tool{Directory: directory}).Run(ctx, arguments); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("got %v, want context.DeadlineExceeded", err)
+		}
+		wantFile(t, path, "old")
+	})
+	t.Run("cause", func(t *testing.T) {
+		cause := errors.New("caller stopped waiting")
+		ctx, cancel := context.WithCancelCause(t.Context())
+		timer := time.AfterFunc(50*time.Millisecond, func() { cancel(cause) })
+		defer timer.Stop()
+		defer cancel(nil)
+		if _, err := (Tool{Directory: directory}).Run(ctx, arguments); !errors.Is(err, cause) {
+			t.Fatalf("got %v, want %v", err, cause)
+		}
+		wantFile(t, path, "old")
+	})
+}
+
+func TestWriteRefusesCanceledContext(t *testing.T) {
+	directory := t.TempDir()
+	path := save(t, directory, "old")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := Tool{Directory: directory}.Run(ctx, jsontext.Value(`{"file_path": "file", "content": "new"}`))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
 	}
 	wantFile(t, path, "old")
 }

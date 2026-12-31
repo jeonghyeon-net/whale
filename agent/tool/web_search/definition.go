@@ -17,8 +17,8 @@ const description = `Search the web for current information. Returns a list of s
 const parameters = `{
 	"type": "object",
 	"properties": {
-		"queries": {"type": "array", "items": {"type": "string"}, "description": "Search queries; their results are merged."},
-		"max_results": {"type": "integer", "description": "Maximum number of sources to return. Defaults to 10."}
+		"queries": {"type": "array", "items": {"type": "string"}, "maxItems": 8, "description": "Search queries; their results are merged."},
+		"max_results": {"type": "integer", "maximum": 100, "description": "Maximum number of sources to return. Defaults to 10."}
 	},
 	"required": ["queries"]
 }`

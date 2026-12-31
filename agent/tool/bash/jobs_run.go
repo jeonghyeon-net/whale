@@ -21,7 +21,7 @@ func (j *Jobs) start(started *job, script, directory string) error {
 func (j *Jobs) addTask() error {
 	j.lock.Lock()
 	defer j.lock.Unlock()
-	if j.alive.Err() != nil {
+	if j.closing || j.alive.Err() != nil {
 		return errClosed
 	}
 	j.tasks.Add(1)
@@ -36,16 +36,18 @@ func (j *Jobs) finish(ended *job, outcome outcome) {
 }
 
 func (j *Jobs) report(ended *job) {
-	if ended.isActive() || ended.readers > 0 || j.alive.Err() != nil {
+	if ended.isActive() || ended.readers > 0 {
 		return
 	}
 	notice := ""
-	if !ended.isKnown {
+	if !ended.isKnown && !j.closing && j.alive.Err() == nil {
 		notice = ended.notice(j.maxOutputBytes / noticeShare)
 	}
-	j.untold++
-	listener := j.listener
-	j.tasks.Go(func() { j.tell(listener, notice) })
+	if !j.closing {
+		j.untold++
+		listener := j.listener
+		j.tasks.Go(func() { j.tell(listener, notice) })
+	}
 	ended.isKnown = true
 	ended.output.park()
 }
@@ -56,8 +58,10 @@ func (j *Jobs) tell(listener Listener, notice string) {
 	}
 	j.lock.Lock()
 	j.untold--
+	if !j.closing {
+		j.tasks.Go(listener.Rest)
+	}
 	j.lock.Unlock()
-	go listener.Rest()
 }
 
 func (j *Jobs) moveToBackground(moved *job) (output string) {

@@ -41,17 +41,20 @@ func (l *outputLog) finish(end []byte, total int) error {
 	if l.saved == total || l.file == nil {
 		return l.err
 	}
-	file, err := os.OpenFile(l.file.Name(), os.O_WRONLY|os.O_APPEND, 0)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
 	if missing := total - l.saved - len(end); missing > 0 {
-		_, err = fmt.Fprintf(file, "\n[%d bytes are not saved: %s]\n%s", missing, l.err, end)
-		return err
+		if _, err := fmt.Fprintf(l.file, "\n[%d bytes are not saved: %s]\n%s", missing, l.err, end); err != nil {
+			l.err = errors.Join(l.err, err)
+			return l.err
+		}
+		return nil
 	}
-	_, err = file.Write(end[l.saved+len(end)-total:])
-	return err
+	count, err := l.file.Write(end[l.saved+len(end)-total:])
+	l.saved += count
+	if err != nil {
+		l.err = errors.Join(l.err, err)
+		return l.err
+	}
+	return nil
 }
 
 func (l *outputLog) end(size int) ([]byte, error) {
@@ -71,6 +74,9 @@ func (l *outputLog) end(size int) ([]byte, error) {
 
 func (l *outputLog) describe(total int) string {
 	if l.file == nil {
+		return fmt.Sprintf("The rest is not saved: %s", l.err)
+	}
+	if l.err != nil && !errors.Is(l.err, errDiskShare) {
 		return fmt.Sprintf("The rest is not saved: %s", l.err)
 	}
 	if l.saved == total {

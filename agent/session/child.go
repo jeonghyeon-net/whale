@@ -1,6 +1,7 @@
 package session
 
 import (
+	"errors"
 	"slices"
 	"uuid"
 )
@@ -13,11 +14,23 @@ func (s *Session) Spawn(setup Setup, options Options) (*Session, error) {
 func (s *Session) Fork(options Options) (*Session, error) { return s.fork(subagentLog, options) }
 
 func (s *Session) ForkForUser(options Options) (*Session, error) {
-	forked, err := s.fork(userFork, options)
-	if title := s.Title(); err == nil && title != "" {
-		err = forked.SetTitle(title)
+	title := s.Title()
+	if title != "" {
+		if _, err := normalizeTitle(title); err != nil {
+			return nil, err
+		}
 	}
-	return forked, err
+	forked, err := s.fork(userFork, options)
+	if err != nil {
+		return nil, err
+	}
+	if title != "" {
+		if err := forked.SetTitle(title); err != nil {
+			path := forked.Path()
+			return nil, errors.Join(err, forked.Close(), removeIfExists(path))
+		}
+	}
+	return forked, nil
 }
 
 func (s *Session) fork(kind childKind, options Options) (*Session, error) {
@@ -33,7 +46,11 @@ func (s *Session) fork(kind childKind, options Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newSession(child, s.directory, history, options)
+	opened, err := newSession(child, s.directory, history, options)
+	if err != nil {
+		return nil, errors.Join(err, removeIfExists(child.file.Name()))
+	}
+	return opened, nil
 }
 
 func newChildName() fileName {

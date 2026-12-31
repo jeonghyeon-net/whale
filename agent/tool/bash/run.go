@@ -36,13 +36,16 @@ func (j *Jobs) startInBackground(started *job, script, directory string) (string
 }
 
 func (j *Jobs) await(ctx context.Context, started *job, timeout time.Duration) (string, error) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
 	select {
 	case <-started.finished:
 		return started.result(), nil
 	case <-ctx.Done():
 		started.stop()
+		started.output.closeLog()
 		return "", ctx.Err()
-	case <-time.After(timeout):
+	case <-timer.C:
 		output := j.moveToBackground(started)
 		return fmt.Sprintf("%s[still running after %dms; moved to background job %s]", output, timeout.Milliseconds(), started.id), nil
 	}

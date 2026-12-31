@@ -27,7 +27,11 @@ func startWatcher() (*watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	return {mark: mark, process: process, pipe: pipe, ready: make(chan struct{})}, process.Start()
+	if err := process.Start(); err != nil {
+		pipe.Close()
+		return nil, err
+	}
+	return &watcher{mark: mark, process: process, pipe: pipe, ready: make(chan struct{})}, nil
 }
 
 func (w *watcher) watch(group int) {

@@ -84,7 +84,10 @@ func (c *chat) waitForPaste(ctx context.Context, stop context.CancelFunc, pasted
 		stop()
 		return
 	}
-	pasted <- answer.text
+	select {
+	case pasted <- answer.text:
+	case <-ctx.Done():
+	}
 }
 
 func (c *chat) useProvider(signedIn login, opened loop.Provider) {

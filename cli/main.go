@@ -9,9 +9,11 @@ import (
 )
 
 func main() {
-	if err := run(context.Background(), os.Args[1:]); err != nil && !errors.Is(err, context.Canceled) {
-		fmt.Fprintln(os.Stderr, "whale:", err)
-		os.Exit(exitCodeOf(err))
+	if err := run(context.Background(), os.Args[1:]); err != nil {
+		if errors.Is(err, errInterrupted) || !errors.Is(err, context.Canceled) {
+			fmt.Fprintln(os.Stderr, "whale:", err)
+			os.Exit(exitCodeOf(err))
+		}
 	}
 }
 
@@ -33,8 +35,6 @@ func run(ctx context.Context, arguments []string) error {
 		name = arguments[0]
 	}
 	switch name {
-	case "hooks":
-		return runHooks(home, directory, arguments[1:])
 	case "login", "models", "usage":
 		return runOnce(ctx, home, name, arguments[1:])
 	}

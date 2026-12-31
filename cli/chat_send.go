@@ -22,6 +22,7 @@ func (c *chat) submit(send sender) {
 	c.suggested = {}
 	c.editor.take()
 	content := c.attached.expand(text)
+	c.attached.forget(text)
 	if err := saveHistory(c.launch.options.Home, c.launch.options.Directory, content[0].Text); err != nil {
 		c.feed.fail(err)
 	}

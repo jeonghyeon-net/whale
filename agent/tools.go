@@ -68,7 +68,7 @@ func (a *Agent) tools(model *model) []loop.Tool {
 		web_search.Tool{Services: a.team.options.SearchServices, MaxOutputBytes: maxBytes},
 		web_fetch.Tool{MaxOutputBytes: maxBytes},
 	}
-	if grep.IsAvailable() {
+	if grepAvailable() {
 		tools = append(tools, glob.Tool{Directory: directory, MaxOutputBytes: maxBytes}, grep.Tool{Directory: directory, MaxOutputBytes: maxBytes})
 	}
 	if model.ReadsImages() {

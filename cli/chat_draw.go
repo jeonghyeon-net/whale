@@ -19,6 +19,7 @@ func (c *chat) drawUntil(ctx context.Context) {
 	defer spinning.Stop()
 	resized := make(chan os.Signal, 1)
 	signal.Notify(resized, syscall.SIGWINCH)
+	defer signal.Stop(resized)
 	for ctx.Err() == nil {
 		c.draw()
 		time.Sleep(frameInterval)

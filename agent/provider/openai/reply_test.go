@@ -101,13 +101,15 @@ func TestCancelKeepsOnlyTheTextSoFar(t *testing.T) {
 }
 
 func TestCutShortAnswerHasNoToolCalls(t *testing.T) {
-	fake := startFake(t)
-	model := fake.openModel(t, keyAccount("a"))
-	fake.answers["sk-a"] = []string{strings.Replace(callAnswer, `{"status":"completed"}}`,
-		`{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`, 1)}
-	reply := mustReply(t, model, ask(userSays("hi")))
-	if !reply.CutShort || reply.Message.ToolCalls != nil || reply.Message.ProviderData != nil {
-		t.Fatalf("%+v", reply)
+	for _, reason := range []string{"max_output_tokens", "content_filter"} {
+		fake := startFake(t)
+		model := fake.openModel(t, keyAccount("a"))
+		fake.answers["sk-a"] = []string{strings.Replace(callAnswer, `{"status":"completed"}}`,
+			`{"status":"incomplete","incomplete_details":{"reason":"`+reason+`"}}}`, 1)}
+		reply := mustReply(t, model, ask(userSays("hi")))
+		if !reply.CutShort || reply.Message.ToolCalls != nil || reply.Message.ProviderData != nil {
+			t.Fatalf("%s: %+v", reason, reply)
+		}
 	}
 }
 

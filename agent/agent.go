@@ -2,12 +2,11 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"sync/atomic"
-	"time"
 
-	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	"github.com/jeonghyeon-net/whale/agent/session"
 	"github.com/jeonghyeon-net/whale/agent/tool/bash"
@@ -62,21 +61,16 @@ func (a *Agent) ForkSessionPath() (string, error) {
 		return "", err
 	}
 	path := forked.Path()
-	return path, forked.Close()
+	if err := forked.Close(); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func (a *Agent) Close() error {
 	a.closeOnce.Do(func() {
 		a.loop.Close()
-		a.team.close()
-		a.closeErr = a.stop()
-		if a.team.hooks != nil {
-			// Closing must stay bounded even when a user command hangs.
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			a.loop.Observe(ctx, hooks.Payload{Event: hooks.SessionEnd, Reason: "close"})
-			cancel()
-			a.team.hooks.Close()
-		}
+		a.closeErr = errors.Join(a.team.close(), a.stop())
 	})
 	return a.closeErr
 }
@@ -139,9 +133,6 @@ func (a *Agent) isBusy() bool {
 func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 	a.session, a.sessionID = opened, id
 	a.loop = loop.New({
-		Hooks:     a.team.hooks,
-		Subagent:  a.name != LeadName,
-		AgentName: string(a.name),
 		Session:   opened,
 		SessionID: id,
 		Model:     a.currentModel(),
@@ -153,12 +144,7 @@ func (a *Agent) run(opened *session.Session, id loop.SessionID) {
 
 func (a *Agent) sessionOptions(model *model) session.Options {
 	summarize := func(ctx context.Context, request session.SummaryRequest) (string, error) {
-		a.loop.Observe(ctx, hooks.Payload{Event: hooks.PreCompact})
-		text, err := loop.Summarize(ctx, model, a.sessionID, request)
-		if err == nil {
-			a.loop.Observe(ctx, hooks.Payload{Event: hooks.PostCompact})
-		}
-		return text, err
+		return loop.Summarize(ctx, model, a.sessionID, request)
 	}
 	return {ContextTokens: model.ContextTokens(), OutputTokens: model.OutputTokens(), Summarize: summarize}
 }

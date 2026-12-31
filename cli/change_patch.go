@@ -10,6 +10,7 @@ type patchReader struct {
 	path   string
 	hunk   change
 	result change
+	files  map[string][]string
 }
 
 func (f *feed) patchedLines(patch string) change {
@@ -45,6 +46,21 @@ func (r *patchReader) read(line string) {
 }
 
 func (r *patchReader) endHunk() {
-	r.result = append(r.result, r.feed.withPlace(r.path, r.hunk)...)
+	if len(r.hunk) == 0 {
+		return
+	}
+	r.result = append(r.result, r.feed.withPlaceLines(r.linesFor(r.path), r.hunk)...)
 	r.hunk = nil
+}
+
+func (r *patchReader) linesFor(path string) []string {
+	if r.files == nil {
+		r.files = map[string][]string{}
+	}
+	if lines, ok := r.files[path]; ok {
+		return lines
+	}
+	lines := r.feed.fileLines(path)
+	r.files[path] = lines
+	return lines
 }

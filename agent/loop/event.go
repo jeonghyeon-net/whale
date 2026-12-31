@@ -10,7 +10,6 @@ type Event interface{ isEvent() }
 
 type (
 	TurnStarted struct{}
-	HookFailed  struct{ Err error }
 	InputRead   struct{ Message session.UserMessage }
 	Shown       struct{ Delta }
 	Replied     struct{ Reply }
@@ -34,7 +33,6 @@ type (
 type ToolText string
 
 func (TurnStarted) isEvent()  {}
-func (HookFailed) isEvent()   {}
 func (InputRead) isEvent()    {}
 func (Shown) isEvent()        {}
 func (Replied) isEvent()      {}

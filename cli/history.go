@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -28,10 +29,17 @@ func readHistory(home, directory string) ([]string, error) {
 	defer file.Close()
 	var texts []string
 	reader := bufio.NewReader(file)
-	for err == nil {
-		var line []byte
-		line, err = reader.ReadBytes('\n')
-		texts = append(texts, textFrom(directory, line)...)
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		if len(line) > 0 {
+			texts = append(texts, textFrom(directory, line)...)
+		}
+		if errors.Is(readErr, io.EOF) {
+			break
+		}
+		if readErr != nil {
+			return texts, readErr
+		}
 	}
 	return texts, nil
 }

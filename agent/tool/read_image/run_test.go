@@ -114,7 +114,11 @@ func TestDamagedWebPIsRefused(t *testing.T) {
 
 func wantDamaged(t *testing.T, content string) {
 	t.Helper()
-	if _, err := Prepare([]byte(content)); err == nil {
+	picture, err := Prepare([]byte(content))
+	if err == nil {
 		t.Errorf("%q was accepted", content)
+	}
+	if picture.MediaType != "" || picture.Content != nil || picture.Size != (image.Point{}) || picture.ShownSize != (image.Point{}) {
+		t.Errorf("%q returned a picture with an error: %+v", content, picture)
 	}
 }

@@ -20,6 +20,7 @@ type Jobs struct {
 	killAll        context.CancelFunc
 	steered        chan struct{}
 	untold         int
+	closing        bool
 }
 
 type Listener interface {
@@ -41,6 +42,7 @@ func (j *Jobs) Serve(listener Listener, maxOutputBytes int) {
 
 func (j *Jobs) Close() {
 	j.lock.Lock()
+	j.closing = true
 	j.killAll()
 	j.lock.Unlock()
 	j.tasks.Wait()

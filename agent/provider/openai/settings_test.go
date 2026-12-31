@@ -1,8 +1,10 @@
 package openai
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -49,5 +51,31 @@ func TestProviderWithoutAccountsAsksForOne(t *testing.T) {
 	wantError(t, err, want)
 	if usage := provider.Usage(t.Context()); len(usage) != 0 {
 		t.Fatal(usage)
+	}
+}
+
+func TestMaxSilenceSecondsAreValidated(t *testing.T) {
+	for _, valid := range []seconds{0, 1, seconds(0.001)} {
+		if err := valid.validate(); err != nil {
+			t.Fatalf("%v: %v", valid, err)
+		}
+	}
+	for _, invalid := range []seconds{
+		-1, seconds(math.NaN()), seconds(math.Inf(1)), seconds(math.Inf(-1)),
+		seconds(math.MaxFloat64), seconds(1e-10),
+	} {
+		if err := invalid.validate(); err == nil || !strings.Contains(err.Error(), "max_silence_seconds") {
+			t.Fatalf("%v: %v", invalid, err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "openai.json")
+	for _, content := range []string{
+		`{"max_silence_seconds":-1,"accounts":[]}`,
+		`{"max_silence_seconds":1e300,"accounts":[]}`,
+		`{"max_silence_seconds":1e-10,"accounts":[]}`,
+	} {
+		mustNot(t, os.WriteFile(path, []byte(content), 0o600))
+		_, err := Open(path)
+		wantError(t, err, "max_silence_seconds")
 	}
 }

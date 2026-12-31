@@ -67,7 +67,7 @@ func TestOutputCountsWhatAReadSkipped(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	output := &output{maxShown: maxOutputBytes}
-	defer output.close()
+	defer output.closeLog()
 	line := []byte("123456789\n")
 	output.Write(line)
 	output.take()

@@ -52,7 +52,7 @@ func (s *Servers) start(ctx context.Context) {
 func (s *Servers) accept(server *server, offer offer, failure error) {
 	s.note(server.name.title(), failure)
 	if failure != nil {
-		server.stop(errClosed)
+		server.close()
 	}
 	for _, definition := range offer.tools {
 		s.tools = append(s.tools, newTool(server, definition))

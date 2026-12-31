@@ -3,6 +3,7 @@ package openai
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -22,6 +23,23 @@ type settings struct {
 type seconds float64
 
 func (s seconds) duration() time.Duration { return time.Duration(float64(s) * float64(time.Second)) }
+
+func (s seconds) validate() error {
+	v := float64(s)
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return errors.New("max_silence_seconds must be a finite number")
+	}
+	if v < 0 {
+		return errors.New("max_silence_seconds must not be negative")
+	}
+	if v == 0 {
+		return nil
+	}
+	if v > float64(math.MaxInt64)/float64(time.Second) || s.duration() <= 0 {
+		return errors.New("max_silence_seconds is out of range")
+	}
+	return nil
+}
 
 type accountSettings struct {
 	Name    loop.AccountName `json:"name"`
@@ -51,7 +69,7 @@ type (
 )
 
 func (s settings) validate() error {
-	var err error
+	err := s.MaxSilenceSeconds.validate()
 	for index, account := range s.Accounts {
 		err = errors.Join(err, account.validate(s.Accounts[:index]))
 	}

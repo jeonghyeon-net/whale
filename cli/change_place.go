@@ -33,7 +33,11 @@ func inWholeLines(content, old, new string) (oldLines, newLines []string) {
 }
 
 func (f *feed) withPlace(path string, changed change) change {
-	return changed.numbered(place(f.fileLines(path), changed.result()))
+	return f.withPlaceLines(f.fileLines(path), changed)
+}
+
+func (f *feed) withPlaceLines(lines []string, changed change) change {
+	return changed.numbered(place(lines, changed.result()))
 }
 
 func (c change) result() []string {

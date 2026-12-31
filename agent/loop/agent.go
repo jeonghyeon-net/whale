@@ -5,16 +5,12 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/jeonghyeon-net/whale/agent/hooks"
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 var ErrRunning = errors.New("the agent is working; interrupt it or wait first")
 
 type Options struct {
-	Hooks     *hooks.Manager
-	Subagent  bool
-	AgentName string
 	Session   *session.Session
 	SessionID SessionID
 	Model     Model
@@ -26,6 +22,7 @@ type Options struct {
 type Agent struct {
 	options   Options
 	tools     map[session.ToolName]Tool
+	schemas   map[session.ToolName]fitSchema
 	repeats   repeats
 	showing   sync.Mutex
 	mutex     sync.Mutex
@@ -36,11 +33,19 @@ type Agent struct {
 	isRunning bool
 	isReading bool
 	isClosed  bool
+	changing  bool
+	changed   chan struct{}
 
 	hasPostponed bool
 }
 
 func New(options Options) *Agent {
+	if options.Reminder == nil {
+		options.Reminder = func() string { return "" }
+	}
+	if options.Show == nil {
+		options.Show = func(Event) {}
+	}
 	created := &Agent{
 		options:  options,
 		arrived:  make(chan struct{}),
@@ -54,24 +59,55 @@ func New(options Options) *Agent {
 
 func (a *Agent) setTools(tools []Tool) {
 	a.tools = make(map[session.ToolName]Tool)
+	a.schemas = make(map[session.ToolName]fitSchema)
 	for _, tool := range tools {
-		a.tools[session.ToolName(tool.Name())] = tool
+		name := session.ToolName(tool.Name())
+		a.tools[name] = tool
+		a.schemas[name] = parseFitSchema(tool.Parameters())
 	}
 }
 
 func (a *Agent) ChangeModel(change func() (Model, []Tool, error)) error {
 	a.mutex.Lock()
-	defer a.mutex.Unlock()
+	a.waitChangeLocked()
 	if a.isRunning || a.isClosed {
+		a.mutex.Unlock()
 		return ErrRunning
 	}
-	model, tools, err := change()
+	a.changing = true
+	a.changed = make(chan struct{})
+	a.mutex.Unlock()
+
+	var model Model
+	var tools []Tool
+	completed := false
+	defer func() {
+		a.mutex.Lock()
+		if completed && !a.isClosed {
+			a.options.Model = model
+			a.setTools(tools)
+		}
+		a.changing = false
+		close(a.changed)
+		a.changed = nil
+		a.mutex.Unlock()
+	}()
+	var err error
+	model, tools, err = change()
 	if err != nil {
 		return err
 	}
-	a.options.Model = model
-	a.setTools(tools)
+	completed = true
 	return nil
+}
+
+func (a *Agent) waitChangeLocked() {
+	for a.changing {
+		changed := a.changed
+		a.mutex.Unlock()
+		<-changed
+		a.mutex.Lock()
+	}
 }
 
 func (a *Agent) Interrupt() {
@@ -82,6 +118,7 @@ func (a *Agent) Interrupt() {
 
 func (a *Agent) Close() {
 	a.mutex.Lock()
+	a.waitChangeLocked()
 	a.isClosed = true
 	a.stopTurn()
 	idle := a.idle

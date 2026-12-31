@@ -12,7 +12,10 @@ var ErrCutShort = errors.New("the answer reached the output limit of the model")
 func (a *Agent) step(ctx context.Context) (session.AssistantMessage, error) {
 	reply, err := a.ask(ctx)
 	if err != nil {
-		return reply.Message, errors.Join(err, a.keepUnfinished(reply.Message))
+		if keepErr := a.keepUnfinished(reply.Message); keepErr != nil {
+			return reply.Message, errors.Join(err, keepErr)
+		}
+		return reply.Message, err
 	}
 	message := withUsableCalls(reply.Message)
 	if err := a.options.Session.Append(message); err != nil {

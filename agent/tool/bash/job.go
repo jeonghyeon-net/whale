@@ -70,5 +70,7 @@ func (j *job) stop() {
 }
 
 func (j *job) result() string {
-	return cmp.Or(j.output.take(), "(no output)") + j.outcome.marker
+	result := cmp.Or(j.output.take(), "(no output)") + j.outcome.marker
+	j.output.closeLog()
+	return result
 }

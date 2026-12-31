@@ -6,13 +6,14 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 	chat "github.com/jeonghyeon-net/whale/agent/protocol/openai_chat_completions"
-	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 const limited = `{"error":"you have reached your weekly usage limit"}`
@@ -30,9 +31,8 @@ data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"prompt_to
 	model := openModel(t, respond(200, stream), nil)
 	var shown []loop.Delta
 	got, err := model.Reply(t.Context(), requestShowing(func(delta loop.Delta) { shown = append(shown, delta) }))
-	calls := []session.ToolCall{{ID: "c", Name: "bash", Arguments: "{}"}}
 	want := loop.Reply{
-		Message:  {Model: "deep", Text: "ok", Reasoning: "hm", ToolCalls: calls, ContextTokens: 12},
+		Message:  {Model: "deep", Text: "ok", Reasoning: "hm", ContextTokens: 12},
 		Usage:    {InputTokens: 10, CachedTokens: 8, OutputTokens: 2},
 		CutShort: true,
 	}
@@ -41,6 +41,36 @@ data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"prompt_to
 	}
 	if !reflect.DeepEqual(shown, []loop.Delta{{Reasoning: "hm"}, {Text: "ok"}}) {
 		t.Fatalf("%+v", shown)
+	}
+}
+
+func TestCutShortDropsToolCalls(t *testing.T) {
+	for _, reason := range []string{"length", "content_filter"} {
+		t.Run(reason, func(t *testing.T) {
+			stream := `data: {"choices":[{"delta":{"content":"half","tool_calls":[{"index":0,"id":"c","function":{"name":"bash","arguments":"{}"}}]}}]}
+
+data: {"choices":[{"delta":{},"finish_reason":"` + reason + `"}]}
+
+`
+			model := openModel(t, respond(200, stream), nil)
+			got, err := model.Reply(t.Context(), requestShowing(ignore))
+			if err != nil || !got.CutShort || got.Message.Text != "half" || got.Message.ToolCalls != nil {
+				t.Fatalf("%v %+v", err, got)
+			}
+		})
+	}
+}
+
+func TestSilentModelsRequestIsGivenUp(t *testing.T) {
+	silent := func(w http.ResponseWriter, r *http.Request) {
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}
+	provider := openWithTwoAccounts(t, answers{"Bearer 1 /v1/models": silent, "Bearer 2 /v1/models": silent})
+	provider.maxSilence = 20 * time.Millisecond
+	_, err := provider.Models(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "no data received for 20ms") {
+		t.Fatal(err)
 	}
 }
 

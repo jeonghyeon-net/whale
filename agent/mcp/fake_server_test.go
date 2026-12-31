@@ -92,6 +92,8 @@ func (f *fakeServer) receive(call fakeCall, line string) {
 		f.cancelled.Add(1)
 	case call.Method == "tools/call":
 		go f.run(call)
+	case call.Method == "initialize" && f.mode == "hard-error":
+		f.write(fmt.Sprintf(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32603,"message":"server broke"}}`, call.ID))
 	case call.Method == "initialize" && f.mode == "stateless":
 		f.write(fmt.Sprintf(`{"jsonrpc":"2.0","id":%s,"error":{"code":-32601,"message":"no initialize"}}`, call.ID))
 	case call.Method == "initialize" || call.Method == "server/discover":

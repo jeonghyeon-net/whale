@@ -37,7 +37,7 @@ func (a *answer) add(chunk chat.Chunk) {
 	for _, choice := range chunk.Choices {
 		a.draft.add({Text: choice.Delta.Content, Reasoning: choice.Delta.Reasoning})
 		a.calls.Add({ToolCalls: choice.Delta.ToolCalls})
-		a.cutShort = a.cutShort || choice.FinishReason == chat.FinishReasonLength
+		a.cutShort = a.cutShort || choice.FinishReason.CutsShort()
 	}
 	if chunk.Usage != (chat.Usage{}) {
 		a.usage = chunk.Usage
@@ -46,8 +46,10 @@ func (a *answer) add(chunk chat.Chunk) {
 
 func (a *answer) reply() loop.Reply {
 	message := a.draft.message()
-	for _, call := range a.calls.Message().ToolCalls {
-		message.ToolCalls = append(message.ToolCalls, receivedCall(call))
+	if !a.cutShort {
+		for _, call := range a.calls.Message().ToolCalls {
+			message.ToolCalls = append(message.ToolCalls, receivedCall(call))
+		}
 	}
 	message.ContextTokens = a.usage.PromptTokens + a.usage.CompletionTokens
 	usage := loop.Usage{

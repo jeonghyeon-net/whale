@@ -23,14 +23,48 @@ type lockedFile struct {
 }
 
 func openLocked(ctx context.Context, path string) (*lockedFile, error) {
-	waiting, cancel := context.WithTimeout(ctx, maxLockWait)
-	defer cancel()
-	file, err := tryOpenLocked(path)
-	for err == errFileBusy && waiting.Err() == nil {
-		time.Sleep(lockRetryInterval)
-		file, err = tryOpenLocked(path)
+	return openLockedFor(ctx, path, maxLockWait)
+}
+
+func openLockedFor(ctx context.Context, path string, maxWait time.Duration) (*lockedFile, error) {
+	if cause := context.Cause(ctx); cause != nil {
+		return nil, cause
 	}
-	return file, err
+	waiting, cancel := context.WithTimeout(ctx, maxWait)
+	defer cancel()
+	for {
+		file, err := tryOpenLocked(path)
+		if err != errFileBusy {
+			if err == nil {
+				if cause := context.Cause(ctx); cause != nil {
+					file.Close()
+					return nil, cause
+				}
+			}
+			return file, err
+		}
+		if waiting.Err() != nil {
+			if cause := context.Cause(ctx); cause != nil {
+				return nil, cause
+			}
+			return nil, err
+		}
+		timer := time.NewTimer(lockRetryInterval)
+		select {
+		case <-waiting.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			if cause := context.Cause(ctx); cause != nil {
+				return nil, cause
+			}
+			return nil, err
+		case <-timer.C:
+		}
+	}
 }
 
 func tryOpenLocked(path string) (*lockedFile, error) {

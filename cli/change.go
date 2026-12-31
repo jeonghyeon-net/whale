@@ -27,18 +27,27 @@ type changedLine struct {
 type change []changedLine
 
 func (f *feed) readChange(call session.ToolCall) change {
-	var arguments struct {
-		Path  string `json:"file_path"`
-		Old   string `json:"old_string"`
-		New   string `json:"new_string"`
-		Input string `json:"input"`
-	}
-	json.Unmarshal([]byte(call.Arguments), &arguments)
 	switch call.Name {
 	case "edit":
-		lines := editedLines(inWholeLines(f.fileText(arguments.Path), clean(arguments.Old), clean(arguments.New)))
-		return f.withPlace(arguments.Path, lines).withContext(f.fileLines(arguments.Path))
+		var arguments struct {
+			Path string `json:"file_path"`
+			Old  string `json:"old_string"`
+			New  string `json:"new_string"`
+		}
+		if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
+			return nil
+		}
+		content := f.fileText(arguments.Path)
+		fileLines := splitLines(content)
+		lines := editedLines(inWholeLines(content, clean(arguments.Old), clean(arguments.New)))
+		return f.withPlaceLines(fileLines, lines).withContext(fileLines)
 	case "apply_patch":
+		var arguments struct {
+			Input string `json:"input"`
+		}
+		if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
+			return nil
+		}
 		return f.patchedLines(arguments.Input)
 	}
 	return nil

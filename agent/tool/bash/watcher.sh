@@ -33,9 +33,10 @@ signal_all() {
 signal_all TERM
 for _ in {1..50}; do
 	signal_all 0 || exit
-	sleep 0.05
+	sleep 0.02
 done
 for _ in {1..50}; do
 	signal_all KILL || exit
-	sleep 0.05
+	sleep 0.01
+	signal_all 0 || exit
 done

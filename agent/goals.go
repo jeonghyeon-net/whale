@@ -1,11 +1,9 @@
 package agent
 
 import (
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/jeonghyeon-net/whale/agent/tool/update_goal"
 )
@@ -64,22 +62,47 @@ func (t *team) continueAfter(finished *Agent, err error) {
 	if finished == t.lead && err != nil {
 		t.goal.pause()
 	}
-	go func() {
-		finished.loop.Wait(context.Background())
+	t.goTask(func() {
+		if err := finished.loop.Wait(t.lifetime); err != nil || t.lifetime.Err() != nil {
+			return
+		}
 		t.sleepIfIdle(finished)
+		if t.lifetime.Err() != nil {
+			return
+		}
 		t.continueGoal()
-	}()
+	})
 }
 
 func (t *team) continueGoal() {
-	t.lead.loop.Wait(context.Background())
+	if err := t.lead.loop.Wait(t.lifetime); err != nil {
+		return
+	}
+	if t.lead.IsRunning() {
+		return
+	}
 	t.mutex.Lock()
-	defer t.mutex.Unlock()
-	if t.isClosed || !t.goal.isActive() || t.lead.IsRunning() || t.isAnyMemberRunning() {
+	if t.isClosed || t.lifetime.Err() != nil || !t.goal.isActive() || t.goalStarting {
+		t.mutex.Unlock()
+		return
+	}
+	t.goalStarting = true
+	t.tasks.Add(1)
+	t.mutex.Unlock()
+	defer func() {
+		t.mutex.Lock()
+		t.goalStarting = false
+		t.mutex.Unlock()
+		t.tasks.Done()
+	}()
+	if t.lead.IsRunning() || t.isAnyMemberBusy() {
 		return
 	}
 	started, err := t.goal.change((*Goal).startRound)
-	if err == errGoalStopped {
+	t.mutex.Lock()
+	closed := t.isClosed || t.lifetime.Err() != nil
+	t.mutex.Unlock()
+	if closed || err == errGoalStopped {
 		return
 	}
 	if err != nil {
@@ -116,8 +139,4 @@ func (g Goal) prompt() string {
 		return "The goal stopped: " + g.BlockedReason + "." + goalEnding
 	}
 	return fmt.Sprintf(goalRound, g.Objective, g.Rounds())
-}
-
-func (t *team) isAnyMemberRunning() bool {
-	return slices.ContainsFunc(t.awakeMembers(), func(one *member) bool { return one.awake.loop.IsRunning() })
 }

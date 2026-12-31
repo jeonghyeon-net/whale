@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"unicode/utf8"
 
@@ -39,7 +40,8 @@ func (c *chat) press(pressed key) {
 	case keyPaste:
 		c.paste(pressed.text)
 	case keyPasteImage:
-		go c.pasteFromClipboard(!c.readsImages())
+		prefersText := !c.readsImages()
+		c.startAttachment(func(ctx context.Context) { c.pasteFromClipboardContext(ctx, prefersText) })
 	case keyExpand:
 		c.toggleDetails()
 	case keySearch:

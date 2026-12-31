@@ -35,8 +35,8 @@ wait_for_end() {
 
 signal_all 0 || exit
 exec 3>&-
-wait_for_end 10
+wait_for_end 2
 signal_all TERM
-wait_for_end 40
+wait_for_end 20
 signal_all KILL
-wait_for_end 40
+wait_for_end 10

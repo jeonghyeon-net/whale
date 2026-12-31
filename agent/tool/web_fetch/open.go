@@ -48,5 +48,5 @@ func (p *patience) open(address string) (*page, error) {
 		response.Body.Close()
 		return nil, body.err
 	}
-	return {response: response, body: body, content: content, beginning: beginning, converted: response.Body}, nil
+	return {response: response, body: body, content: content, beginning: beginning}, nil
 }

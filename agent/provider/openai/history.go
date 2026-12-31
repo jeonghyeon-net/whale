@@ -48,11 +48,11 @@ func (h *history) convertMessage(message session.Message) []responses.InputItem 
 
 func (h *history) convertAnswer(message session.AssistantMessage) []responses.InputItem {
 	data, isOurs := h.read(message)
-	if !isOurs {
-		return rebuildAnswer(message)
-	}
-	if data.StartsFresh {
+	if isOurs && data.StartsFresh {
 		h.origin = ""
+	}
+	if !isOurs || len(data.Items) == 0 {
+		return rebuildAnswer(message)
 	}
 	var items []responses.InputItem
 	for _, item := range data.Items {

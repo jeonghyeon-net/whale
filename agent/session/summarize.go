@@ -38,6 +38,7 @@ type summaryWork struct {
 }
 
 func (s *Session) startSummary() (started bool) {
+	s.pruneWorks()
 	if s.work != nil {
 		return true
 	}
@@ -56,6 +57,10 @@ func (s *Session) startSummary() (started bool) {
 	}
 	request := SummaryRequest{Context: s.contextUntil(split), MaxTokens: s.limits.summary()}
 	request.Context.Messages = append(request.Context.Messages, userText(summaryInstruction(isMerge)))
+	if s.works == nil {
+		s.works = map[*summaryWork]struct{}{}
+	}
+	s.works[s.work] = struct{}{}
 	go s.work.run(background, s.options.Summarize, request, time.Duration(s.failures)*summaryRetryDelay)
 	return true
 }
@@ -63,10 +68,19 @@ func (s *Session) startSummary() (started bool) {
 func (w *summaryWork) run(ctx context.Context, summarize Summarize, request SummaryRequest, delay time.Duration) {
 	defer close(w.done)
 	defer w.cancel()
+	timer := time.NewTimer(delay)
+	defer func() {
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+	}()
 	select {
 	case <-ctx.Done():
 		w.err = ctx.Err()
-	case <-time.After(delay):
+	case <-timer.C:
 		w.text, w.err = summarize(ctx, request)
 	}
 	if w.err == nil && strings.TrimSpace(w.text) == "" {
@@ -115,6 +129,7 @@ func (s *Session) applyFinishedSummary() error {
 	}
 	work := s.work
 	s.work = nil
+	delete(s.works, work)
 	if work.err != nil {
 		s.countFailure(work.err)
 		return nil
@@ -126,6 +141,14 @@ func (s *Session) applyFinishedSummary() error {
 	s.failures, s.isOverflowed = 0, false
 	s.conversation.applySummary(*written.Summary, work)
 	return nil
+}
+
+func (s *Session) pruneWorks() {
+	for work := range s.works {
+		if work.isDone() {
+			delete(s.works, work)
+		}
+	}
 }
 
 func (s *Session) countFailure(err error) {

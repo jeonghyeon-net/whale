@@ -79,6 +79,11 @@ func (s *server) currentConnection() (*connection, error) {
 func (s *server) run(current, previous *connection) {
 	defer close(current.closed)
 	<-previous.closed
+	if s.lifetime.Err() != nil {
+		current.err = context.Cause(s.lifetime)
+		close(current.ready)
+		return
+	}
 	started := time.Now()
 	current.transport, current.err = newTransport(s.lifetime, s.settings, s.place)
 	if current.err == nil {

@@ -3,18 +3,15 @@ package loop
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/jeonghyeon-net/whale/agent/session"
 )
 
 type input struct {
-	message           session.UserMessage
-	isFromUser        bool
-	startsTheRun      bool
-	promptChecked     bool
-	additionalContext string
+	message      session.UserMessage
+	isFromUser   bool
+	startsTheRun bool
 }
 
 func (a *Agent) Send(content ...session.Content) {
@@ -24,6 +21,7 @@ func (a *Agent) Send(content ...session.Content) {
 func (a *Agent) Steer(content ...session.Content) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	a.waitChangeLocked()
 	a.stopTurn()
 	a.receiveLocked({message: {Content: content}, isFromUser: true})
 }
@@ -35,6 +33,7 @@ func (a *Agent) Notify(text string) {
 func (a *Agent) receive(received input) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
+	a.waitChangeLocked()
 	a.receiveLocked(received)
 }
 
@@ -82,18 +81,9 @@ func (a *Agent) readFirstInput(ctx context.Context, hasUnread bool) (hasMore boo
 	if !found {
 		return false, nil
 	}
-	if err := a.checkInput(ctx, &next); err != nil {
-		a.endReading(false, "")
-		a.show(InputRead{next.message})
-		return false, err
-	}
-	message := next.message
-	if next.additionalContext != "" {
-		message.Content = append(slices.Clip(message.Content), session.Content{Text: "\n[UserPromptSubmit hook]\n" + next.additionalContext})
-	}
-	err = a.options.Session.Append(message)
+	err = a.options.Session.Append(next.message)
 	isPostponed := hasUnread && errors.Is(err, session.ErrMessageTooLarge)
-	a.endReading(isPostponed, next.additionalContext)
+	a.endReading(isPostponed)
 	a.hasPostponed = isPostponed
 	if isPostponed {
 		return false, nil
@@ -129,14 +119,11 @@ func (a *Agent) startReading(ctx context.Context) (first input, found bool) {
 	return a.inbox[0], true
 }
 
-func (a *Agent) endReading(isPostponed bool, additionalContext string) {
+func (a *Agent) endReading(isPostponed bool) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	a.isReading = false
-	if isPostponed {
-		a.inbox[0].promptChecked = true
-		a.inbox[0].additionalContext = additionalContext
-	} else {
+	if !isPostponed {
 		a.inbox[0] = input{}
 		a.inbox = a.inbox[1:]
 	}

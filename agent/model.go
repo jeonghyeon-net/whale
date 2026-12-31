@@ -34,6 +34,9 @@ func (m *model) ContextTokens() int { return m.contextTokens }
 func (m *model) OutputTokens() int  { return m.outputTokens }
 
 func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	t.opening.Lock()
 	defer t.opening.Unlock()
 	if known := t.models[route]; known != nil {
@@ -57,14 +60,17 @@ func (t *team) openModel(ctx context.Context, route Route) (*model, error) {
 		maxOutputBytes: outputBytes(contextTokens),
 	}
 	opened.skills = skill.New(t.options.Home, t.options.Directory, opened.maxOutputBytes)
-	t.loading.Wait()
+	if err := t.waitServers(ctx); err != nil {
+		return nil, err
+	}
 	t.models[route] = t.equip(opened, t.servers)
 	return t.models[route], nil
 }
 
 func (t *team) equip(bare model, servers *mcp.Servers) *model {
 	bare.servers = servers.LimitedTo(bare.maxOutputBytes)
-	bare.setup = {System: t.systemPrompt(&bare), Tools: loop.Definitions(t.newAgent("", &bare).tools(&bare))}
+	helper := Agent{team: t}
+	bare.setup = {System: t.systemPrompt(&bare), Tools: loop.Definitions(helper.tools(&bare))}
 	return &bare
 }
 

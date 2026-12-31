@@ -4,14 +4,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"syscall"
 )
 
 var errDiskFull = errors.New("it needs more than 1% of the free disk space")
+
+var outputMutex sync.Mutex
 
 func saveOutput(text string) (path string, err error) {
 	cache, err := os.UserCacheDir()
@@ -22,11 +27,19 @@ func saveOutput(text string) (path string, err error) {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return "", err
 	}
+	outputMutex.Lock()
+	defer outputMutex.Unlock()
+	hasher := sha256.New()
+	if _, err := io.WriteString(hasher, text); err != nil {
+		return "", err
+	}
+	path = filepath.Join(directory, hex.EncodeToString(hasher.Sum(nil))+".txt")
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		return path, nil
+	}
 	if err := makeRoom(directory, int64(len(text))); err != nil {
 		return "", err
 	}
-	hash := sha256.Sum256([]byte(text))
-	path = filepath.Join(directory, hex.EncodeToString(hash[:])+".txt")
 	return path, writeWhole(path, text)
 }
 
@@ -57,8 +70,14 @@ func makeRoom(directory string, needed int64) error {
 	}
 	files, used := oldestFirst(directory)
 	for used > budget {
-		os.Remove(filepath.Join(directory, files[0].Name()))
-		used -= files[0].Size()
+		if len(files) == 0 {
+			return errDiskFull
+		}
+		file := files[0]
+		if err := os.Remove(filepath.Join(directory, file.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		used -= file.Size()
 		files = files[1:]
 	}
 	return nil
@@ -67,10 +86,15 @@ func makeRoom(directory string, needed int64) error {
 func oldestFirst(directory string) (files []fs.FileInfo, used int64) {
 	entries, _ := os.ReadDir(directory)
 	for _, entry := range entries {
-		info, _ := entry.Info()
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".txt") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
 		files = append(files, info)
 	}
-	files = slices.DeleteFunc(files, func(file fs.FileInfo) bool { return file == nil })
 	for _, file := range files {
 		used += file.Size()
 	}

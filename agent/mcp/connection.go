@@ -88,8 +88,8 @@ func (c *connection) initialize(ctx context.Context) error {
 }
 
 func isRefusal(err error) bool {
-	if _, isRemote := errors.AsType[*remoteError](err); isRemote {
-		return true
+	if remote, isRemote := errors.AsType[*remoteError](err); isRemote {
+		return remote.Code == -32601
 	}
 	status, isStatus := errors.AsType[*statusError](err)
 	return isStatus && status.code == http.StatusBadRequest

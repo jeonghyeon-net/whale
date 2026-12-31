@@ -10,6 +10,7 @@ import (
 func (t turn) chatRequest(model catalogModel) chat.Request {
 	return {
 		Model:               chat.ModelID(t.model.choice.ID),
+		PromptCacheKey:      string(t.request.SessionID),
 		Messages:            chatMessages(t.request.Context, model),
 		Tools:               chatTools(t.request.Context.Setup.Tools),
 		ReasoningEffort:     chat.ReasoningEffort(t.model.choice.Effort),

@@ -25,7 +25,7 @@ func (c *chat) inputCard(columns, rows int) block {
 
 func (c *chat) typedText(columns, rows int) block {
 	typed := c.editor.view(columns, rows/3+1)
-	if c.editor.String() == "" {
+	if len(c.editor.text) == 0 {
 		typed.lines[0] = dim.paint(cut(c.placeholder(), columns))
 	}
 	return {lines: hang(typed.lines, accent.paint("❯ "), "  "), row: typed.row, column: typed.column + 2}

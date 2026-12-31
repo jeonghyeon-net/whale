@@ -3,7 +3,6 @@ package web_search
 import (
 	"bufio"
 	"bytes"
-	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -14,7 +13,16 @@ import (
 	"strings"
 )
 
-const maxAnswerBytes = 64 << 20
+const maxAnswerBytes = 4 << 20
+const (
+	maxEventLineBytes = 1 << 20
+	maxEventBytes     = 1 << 20
+)
+
+var (
+	errAnswerTooLarge = errors.New("the answer is too large")
+	errEventTooLarge  = errors.New("an answer event is too large")
+)
 
 type result struct {
 	Content []struct {
@@ -37,29 +45,60 @@ func readResult(response *http.Response, body io.Reader) (found *result, err err
 }
 
 func readJSON(body io.Reader) (*result, error) {
-	data, err := io.ReadAll(io.LimitReader(body, maxAnswerBytes))
+	data, err := readLimited(body, maxAnswerBytes)
 	if err != nil {
 		return nil, err
 	}
 	return decodeMessage(data)
 }
 
-func readEvents(body io.Reader) (found *result, err error) {
-	lines := bufio.NewScanner(body)
-	lines.Buffer(nil, maxAnswerBytes)
-	for hasMore := true; hasMore && found == nil && err == nil; {
-		var event []byte
-		event, hasMore = nextEvent(lines)
-		found, err = decodeEvent(event)
+func readLimited(body io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, err
 	}
-	return found, cmp.Or(lines.Err(), err)
+	if int64(len(data)) > limit {
+		return nil, errAnswerTooLarge
+	}
+	return data, nil
 }
 
-func nextEvent(lines *bufio.Scanner) (event []byte, hasMore bool) {
-	for hasMore = lines.Scan(); hasMore && len(lines.Bytes()) > 0; hasMore = lines.Scan() {
-		event = append(event, dataIn(lines.Bytes())...)
+func readEvents(body io.Reader) (found *result, err error) {
+	limited := &io.LimitedReader{R: body, N: maxAnswerBytes + 1}
+	lines := bufio.NewScanner(limited)
+	lines.Buffer(nil, maxEventLineBytes)
+	for hasMore := true; hasMore && found == nil && err == nil; {
+		var event []byte
+		event, hasMore, err = nextEvent(lines)
+		if err != nil {
+			return nil, err
+		}
+		found, err = decodeEvent(event)
 	}
-	return event, hasMore
+	if err != nil {
+		return found, err
+	}
+	if err := lines.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) {
+			return nil, errEventTooLarge
+		}
+		return nil, err
+	}
+	if limited.N == 0 {
+		return nil, errAnswerTooLarge
+	}
+	return found, nil
+}
+
+func nextEvent(lines *bufio.Scanner) (event []byte, hasMore bool, err error) {
+	for hasMore = lines.Scan(); hasMore && len(lines.Bytes()) > 0; hasMore = lines.Scan() {
+		data := dataIn(lines.Bytes())
+		if len(event)+len(data) > maxEventBytes {
+			return nil, true, errEventTooLarge
+		}
+		event = append(event, data...)
+	}
+	return event, hasMore, nil
 }
 
 func dataIn(line []byte) []byte {

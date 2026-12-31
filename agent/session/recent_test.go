@@ -25,14 +25,14 @@ func TestRecentListsForksOfTheUserButNoSubagents(t *testing.T) {
 	}
 }
 
-func TestRecentNamesASessionAfterTheUserNotTheHook(t *testing.T) {
+func TestRecentNamesASessionAfterTheUserNotANotice(t *testing.T) {
 	root := t.TempDir()
 	started, err := Create(root, "/work", testSetup, testOptions(instantSummary))
 	mustNot(t, err)
 	defer started.Close()
-	hook := userText("[SessionStart hook]\nloaded the context")
-	hook.IsNotice = true
-	mustAppend(t, started, hook)
+	notice := userText("[system notice]\nloaded the context")
+	notice.IsNotice = true
+	mustAppend(t, started, notice)
 	recent, err := Recent(root, 10)
 	mustNot(t, err)
 	if len(recent) != 1 || recent[0].Name() != "" {
@@ -43,5 +43,29 @@ func TestRecentNamesASessionAfterTheUserNotTheHook(t *testing.T) {
 	mustNot(t, err)
 	if len(recent) != 1 || recent[0].Name() != "fix the picker" {
 		t.Fatalf("got %+v", recent)
+	}
+}
+
+func TestRecentCandidatesDescribesOnlyWhenAsked(t *testing.T) {
+	root := t.TempDir()
+	started, err := Create(root, "/work", testSetup, testOptions(instantSummary))
+	mustNot(t, err)
+	defer started.Close()
+	mustAppend(t, started, userText("fix the picker"))
+	mustNot(t, started.SetTitle("picker"))
+	candidates, err := RecentCandidates(root)
+	mustNot(t, err)
+	if len(candidates) != 1 {
+		t.Fatalf("got %+v", candidates)
+	}
+	one := candidates[0]
+	if one.Path != started.Path() || one.Directory != "/work" || one.LastUsed.IsZero() || one.Title != "" || one.FirstMessage != "" {
+		t.Fatalf("got %+v", one)
+	}
+	if err := one.Describe(); err != nil {
+		t.Fatal(err)
+	}
+	if one.Title != "picker" || one.Name() != "picker" {
+		t.Fatalf("got %+v", one)
 	}
 }

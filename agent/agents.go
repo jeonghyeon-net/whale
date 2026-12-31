@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,7 +13,7 @@ type agents struct {
 	self *Agent
 }
 
-func (a agents) Message(_ context.Context, name, text string) error {
+func (a agents) Message(ctx context.Context, name, text string) error {
 	team := a.self.team
 	text = fmt.Sprintf("Agent %s sent a message: %s", a.self.name, text)
 	if Name(name) == a.self.name {
@@ -22,55 +23,115 @@ func (a agents) Message(_ context.Context, name, text string) error {
 		team.lead.loop.Notify(text)
 		return nil
 	}
-	team.mutex.Lock()
-	defer team.mutex.Unlock()
-	return team.deliver(Name(name), text)
+	return team.deliver(ctx, Name(name), text)
 }
 
-func (t *team) deliver(name Name, text string) error {
-	member := t.find(name)
-	if member == nil {
-		return unknownAgent(name)
-	}
-	if err := t.wake(member); err != nil {
-		return err
-	}
-	member.awake.loop.Send({Text: text})
-	return nil
-}
+func (t *team) deliver(ctx context.Context, name Name, text string) error {
+	for {
+		t.mutex.Lock()
+		if t.isClosed {
+			t.mutex.Unlock()
+			return errClosed
+		}
+		if t.reloading {
+			reloaded := t.reloaded
+			t.mutex.Unlock()
+			select {
+			case <-reloaded:
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-t.lifetime.Done():
+				return errClosed
+			}
+			continue
+		}
+		member := t.find(name)
+		if member == nil {
+			t.mutex.Unlock()
+			return unknownAgent(name)
+		}
+		if member.changing {
+			changed := member.changed
+			t.mutex.Unlock()
+			select {
+			case <-changed:
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-t.lifetime.Done():
+				return errClosed
+			}
+			continue
+		}
+		if member.awake != nil {
+			awake := member.awake
+			member.beginChangingLocked()
+			t.mutex.Unlock()
+			awake.loop.Send({Text: text})
+			t.mutex.Lock()
+			member.endChangingLocked()
+			t.mutex.Unlock()
+			t.sleepIfIdle(awake)
+			return nil
+		}
+		memberName, path, sessionID, model, jobs := member.name, member.path, member.sessionID, member.model, member.jobs
+		member.beginChangingLocked()
+		t.tasks.Add(1)
+		t.mutex.Unlock()
 
-func (t *team) wake(asleep *member) error {
-	if t.isClosed {
-		return errClosed
-	}
-	if asleep.awake != nil {
+		woken := &Agent{name: memberName, team: t, jobs: jobs, clock: clock{location: t.options.Location}}
+		woken.model.Store(model)
+		opened, err := session.Open(path, woken.sessionOptions(model))
+		if err == nil {
+			if configureErr := opened.Configure(model.setup); configureErr != nil {
+				err = errors.Join(configureErr, opened.Close())
+				opened = nil
+			}
+		}
+
+		t.mutex.Lock()
+		if err == nil && t.isClosed {
+			err = errClosed
+		}
+		if err == nil {
+			woken.run(opened, sessionID)
+			woken.use(model)
+			member.awake = woken
+		}
+		if err != nil {
+			member.endChangingLocked()
+			t.mutex.Unlock()
+			if opened != nil {
+				err = errors.Join(err, opened.Close())
+			}
+			t.tasks.Done()
+			return err
+		}
+		t.mutex.Unlock()
+		woken.loop.Send({Text: text})
+		t.mutex.Lock()
+		member.endChangingLocked()
+		t.mutex.Unlock()
+		t.sleepIfIdle(woken)
+		t.tasks.Done()
 		return nil
 	}
-	woken := t.newAgentWith(asleep.jobs, asleep.name, asleep.model)
-	opened, err := session.Open(asleep.path, woken.sessionOptions(asleep.model))
-	if err != nil {
-		return err
-	}
-	if err := opened.Configure(asleep.model.setup); err != nil {
-		opened.Close()
-		return err
-	}
-	woken.run(opened, asleep.sessionID)
-	asleep.awake = woken
-	return nil
 }
 
 func (a agents) Interrupt(name string) error {
 	team := a.self.team
 	team.mutex.Lock()
-	defer team.mutex.Unlock()
 	member := team.find(Name(name))
 	if member == nil || a.self != team.lead {
+		team.mutex.Unlock()
 		return unknownAgent(Name(name))
 	}
-	if member.awake != nil {
-		member.awake.Interrupt()
-		member.awake.jobs.KillAll("the agent was interrupted")
+	awake := member.awake
+	team.mutex.Unlock()
+	if awake != nil {
+		awake.Interrupt()
+		if awake.jobs != nil {
+			awake.jobs.KillAll("the agent was interrupted")
+		}
 	}
 	return nil
 }
@@ -81,11 +142,21 @@ func unknownAgent(name Name) error {
 
 func (a agents) List() string {
 	team := a.self.team
+	type entry struct {
+		name        Name
+		awake       *Agent
+		description string
+	}
 	team.mutex.Lock()
-	defer team.mutex.Unlock()
-	lines := []string{describe(LeadName, team.lead, "root agent")}
+	entries := make([]entry, 0, len(team.members)+1)
+	entries = append(entries, entry{name: LeadName, awake: team.lead, description: "root agent"})
 	for _, member := range team.members {
-		lines = append(lines, describe(member.name, member.awake, member.description))
+		entries = append(entries, entry{name: member.name, awake: member.awake, description: member.description})
+	}
+	team.mutex.Unlock()
+	lines := make([]string, 0, len(entries))
+	for _, one := range entries {
+		lines = append(lines, describe(one.name, one.awake, one.description))
 	}
 	return strings.Join(lines, "\n")
 }

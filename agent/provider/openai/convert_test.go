@@ -106,6 +106,18 @@ func TestMessagesOfOtherProvidersAreRebuilt(t *testing.T) {
 		`{"type":"function_call_output","call_id":"`+id+`","output":[{"type":"input_text","text":"(empty)"}]}`)
 }
 
+func TestEmptyProviderDataItemsAreRebuilt(t *testing.T) {
+	fake := startFake(t)
+	message := session.AssistantMessage{
+		Model:        "gpt-6",
+		Text:         "look",
+		ProviderData: providerData{Origin: keyAccount("a").origin()}.encode(),
+	}
+	mustReply(t, fake.openModel(t, keyAccount("a")), ask(message))
+	wantLines(t, inputOf(t, fake.lastBody()),
+		`{"type":"message","role":"assistant","content":[{"type":"output_text","text":"look"}]}`)
+}
+
 func TestFilesOfToolResults(t *testing.T) {
 	fake := startFake(t)
 	result := session.ToolResult{CallID: "c", Content: {

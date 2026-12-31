@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -27,11 +28,34 @@ func createLogFile() (file *os.File, budget int, err error) {
 		return nil, 0, err
 	}
 	removeOldestFiles(directory, free/freeSpaceShareOfAll)
-	file, err = os.CreateTemp(directory, time.Now().UTC().Format("20060102T150405.000000000")+"-*.log")
+	temporary, err := os.CreateTemp(directory, ".tmp-")
 	if err != nil {
 		return nil, 0, err
 	}
-	syscall.Flock(int(file.Fd()), syscall.LOCK_SH)
+	if err := syscall.Flock(int(temporary.Fd()), syscall.LOCK_SH); err != nil {
+		temporary.Close()
+		os.Remove(temporary.Name())
+		return nil, 0, err
+	}
+	final := filepath.Join(directory, time.Now().UTC().Format("20060102T150405.000000000")+"-"+strings.TrimPrefix(filepath.Base(temporary.Name()), ".tmp-")+".log")
+	if err := os.Rename(temporary.Name(), final); err != nil {
+		temporary.Close()
+		os.Remove(temporary.Name())
+		return nil, 0, err
+	}
+	file, err = os.OpenFile(final, os.O_RDWR, 0)
+	if err != nil {
+		temporary.Close()
+		os.Remove(final)
+		return nil, 0, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_SH); err != nil {
+		file.Close()
+		temporary.Close()
+		os.Remove(final)
+		return nil, 0, err
+	}
+	temporary.Close()
 	return file, free / freeSpaceShareOfOne, nil
 }
 
@@ -45,11 +69,21 @@ func removeOldestFiles(directory string, budget int) {
 	files, _ := os.ReadDir(directory)
 	used := 0
 	for _, file := range files {
+		if !isLogFile(file) {
+			continue
+		}
 		used += sizeOf(file)
 	}
 	for index := 0; index < len(files) && used > budget; index++ {
+		if !isLogFile(files[index]) {
+			continue
+		}
 		used -= removeUnusedFile(directory, files[index])
 	}
+}
+
+func isLogFile(entry fs.DirEntry) bool {
+	return !entry.IsDir() && strings.HasSuffix(entry.Name(), ".log")
 }
 
 func sizeOf(entry fs.DirEntry) int {
@@ -66,7 +100,7 @@ func removeUnusedFile(directory string, entry fs.DirEntry) (freed int) {
 		return 0
 	}
 	defer file.Close()
-	if syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == syscall.EWOULDBLOCK {
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return 0
 	}
 	freed = sizeOf(entry)

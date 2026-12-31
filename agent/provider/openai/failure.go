@@ -25,6 +25,10 @@ func unusable(cause error) *responses.Error {
 	return {Kind: responses.ErrorKindAuthentication, Message: cause.Error(), Cause: cause}
 }
 
+func unavailable(cause error) *responses.Error {
+	return {Kind: responses.ErrorKindConnection, Message: cause.Error(), Cause: cause}
+}
+
 func signInAgain(reason string) *responses.Error {
 	return {Kind: responses.ErrorKindAuthentication, Message: "sign in to ChatGPT again: " + reason}
 }

@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -162,6 +163,46 @@ func TestOldOutputFilesAreRemovedUnlessInUse(t *testing.T) {
 	files, err := filepath.Glob(filepath.Dir(inUse.Name()) + "/*")
 	if want := []string{inUse.Name(), newest.Name()}; err != nil || !slices.Equal(files, want) {
 		t.Fatalf("got %q, want %q", files, want)
+	}
+}
+
+func TestOldOutputFilesAreKeptWhenLockingFails(t *testing.T) {
+	original := flock
+	defer func() { flock = original }()
+	for _, lockErr := range []error{syscall.EWOULDBLOCK, syscall.EINVAL, syscall.EINTR} {
+		directory := t.TempDir()
+		path := filepath.Join(directory, "old.md")
+		if err := os.WriteFile(path, []byte("12345"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		flock = func(int, int) error { return lockErr }
+		removeOldestFiles(directory, 0)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("file removed when locking returned %v: %v", lockErr, err)
+		}
+	}
+}
+
+func TestCreateOutputFileRemovesTemporaryFileWhenLockingFails(t *testing.T) {
+	useCache(t, t.TempDir())
+	original := flock
+	defer func() { flock = original }()
+	flock = func(int, int) error { return syscall.ENOLCK }
+	file, _, err := createOutputFile()
+	if err == nil {
+		file.Close()
+		t.Fatal("createOutputFile succeeded with a failed flock")
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(filepath.Join(cache, "whale", "web_fetch_output"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("temporary files remained after failed locking: %v", entries)
 	}
 }
 

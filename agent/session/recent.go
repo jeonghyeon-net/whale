@@ -27,6 +27,17 @@ type Overview struct {
 func (o Overview) Name() string { return cmp.Or(o.Title, oneLine(o.FirstMessage)) }
 
 func Recent(root string, limit int) ([]Overview, error) {
+	found, err := RecentCandidates(root)
+	if err != nil {
+		return nil, err
+	}
+	return describeFirst(found, limit), nil
+}
+
+// RecentCandidates returns session candidates ordered by most recent use
+// without reading their transcripts, titles, or first user messages.
+// Call Describe on a candidate to fill those fields.
+func RecentCandidates(root string) ([]Overview, error) {
 	folders, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -39,16 +50,25 @@ func Recent(root string, limit int) ([]Overview, error) {
 		found = appendUsed(found, filepath.Join(root, folder.Name()))
 	}
 	slices.SortFunc(found, func(a, b Overview) int { return cmp.Compare(b.LastUsed.UnixNano(), a.LastUsed.UnixNano()) })
-	return describeFirst(found, limit), nil
+	return found, nil
 }
 
 func appendUsed(found []Overview, folder string) []Overview {
 	files, _ := os.ReadDir(folder)
-	isOther := func(file fs.DirEntry) bool {
-		return file.Name() != string(mainFile) && !isUserFork(filepath.Join(folder, file.Name()))
-	}
-	for _, file := range slices.DeleteFunc(files, isOther) {
-		found = append(found, {Path: filepath.Join(folder, file.Name()), LastUsed: usedAt(file)})
+	for _, file := range files {
+		path := filepath.Join(folder, file.Name())
+		isMain := file.Name() == string(mainFile)
+		if !isMain && filepath.Ext(path) != fileExtension {
+			continue
+		}
+		first, err := readStartFile(path)
+		if err != nil {
+			continue
+		}
+		if !isMain && first.Kind != userFork {
+			continue
+		}
+		found = append(found, {Path: path, Directory: first.Directory, LastUsed: usedAt(file)})
 	}
 	return found
 }
@@ -61,17 +81,13 @@ func usedAt(file fs.DirEntry) time.Time {
 	return info.ModTime()
 }
 
-func isUserFork(path string) bool {
-	if filepath.Ext(path) != fileExtension {
-		return false
-	}
+func readStartFile(path string) (start, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return false
+		return start{}, err
 	}
 	defer file.Close()
-	first, err := readStart(file)
-	return err == nil && first.Kind == userFork
+	return readStart(file)
 }
 
 func describeFirst(found []Overview, limit int) []Overview {
@@ -90,7 +106,7 @@ func appendDescribed(described []Overview, one Overview) []Overview {
 	return append(described, one)
 }
 
-func (o *Overview) describe() error {
+func (o *Overview) Describe() error {
 	files, err := openLineage(filepath.Dir(o.Path), fileName(filepath.Base(o.Path)), 1<<62)
 	if err != nil {
 		return err
@@ -101,6 +117,8 @@ func (o *Overview) describe() error {
 	o.FirstMessage = files.firstUserText()
 	return err
 }
+
+func (o *Overview) describe() error { return o.Describe() }
 
 func (l lineage) firstUserText() string {
 	var last Said

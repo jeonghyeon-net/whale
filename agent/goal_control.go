@@ -31,7 +31,7 @@ func (a *Agent) updateGoal(update update_goal.Update) error {
 func (a *Agent) steerGoal(edit func(*Goal) error) error {
 	_, err := a.team.goal.change(edit)
 	if err == nil {
-		go a.team.continueGoal()
+		a.team.goTask(a.team.continueGoal)
 	}
 	return err
 }

@@ -20,8 +20,16 @@ const (
 )
 
 func imagesIn(event loop.Event) []string {
-	finished, _ := event.(loop.ToolFinished)
+	finished, ok := event.(loop.ToolFinished)
+	if !ok || len(finished.Files) == 0 {
+		return nil
+	}
 	terminal := currentTerminal()
+	switch terminal {
+	case kitty, ghostty, iTerm, wezTerm, mintty:
+	default:
+		return nil
+	}
 	columns, rows := windowSize()
 	var lines []string
 	for _, content := range finished.Files {

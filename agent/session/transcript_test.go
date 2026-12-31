@@ -2,6 +2,7 @@ package session
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -28,9 +29,9 @@ func TestTranscriptIncludesInheritedMessages(t *testing.T) {
 
 func TestTranscriptLeavesOutNotices(t *testing.T) {
 	created := mustCreate(t, testOptions(instantSummary))
-	hook := userText("[SessionStart hook]\nloaded the context")
-	hook.IsNotice = true
-	mustAppend(t, created, hook, userText("question"))
+	notice := userText("[system notice]\nloaded the context")
+	notice.IsNotice = true
+	mustAppend(t, created, notice, userText("question"))
 	var said []string
 	for one, err := range Transcript(created.Path()) {
 		mustNot(t, err)
@@ -38,5 +39,41 @@ func TestTranscriptLeavesOutNotices(t *testing.T) {
 	}
 	if !slices.Equal(said, []string{"User: question"}) {
 		t.Fatalf("got %q", said)
+	}
+}
+
+func TestTranscriptShowsAttachmentsWithoutDecodingData(t *testing.T) {
+	line := `{"time":"2026-01-02T03:04:05Z","user":{"content":[{"text":"look","file":{"media_type":"image/png","data":"not base64!"}}]}}`
+	got := readSaid([]byte(line))
+	if got.Speaker != User || got.Text != "look\n[attached image/png]" {
+		t.Fatalf("got %+v", got)
+	}
+	emptyCompact := `{"user":{"content":[{"text":"plain","file":{"media_type":"image/png","data":""}}]}}`
+	if got := readSaid([]byte(emptyCompact)); got.Text != "plain" {
+		t.Fatalf("compact empty data: got %+v", got)
+	}
+	emptyPretty := "{\n  \"user\": {\n    \"content\": [\n      {\n        \"text\": \"plain\",\n        \"file\": {\n          \"media_type\": \"image/png\",\n          \"data\" : \"\"\n        }\n      }\n    ]\n  }\n}"
+	if got := readSaid([]byte(emptyPretty)); got.Text != "plain" {
+		t.Fatalf("pretty empty data: got %+v", got)
+	}
+	huge := `{"user":{"content":[{"text":"huge","file":{"media_type":"application/octet-stream","data":"` + strings.Repeat("A", 1<<20) + `"}}]}}`
+	if got := readSaid([]byte(huge)); got.Text != "huge\n[attached application/octet-stream]" {
+		t.Fatalf("huge data: got %+v", got)
+	}
+}
+
+func TestTranscriptStopsWhenYieldReturnsFalse(t *testing.T) {
+	created := mustCreate(t, testOptions(instantSummary))
+	mustAppend(t, created, userText("one"), assistantCalls("two"), userText("three"))
+	count := 0
+	for _, err := range Transcript(created.Path()) {
+		mustNot(t, err)
+		count++
+		if count == 1 {
+			break
+		}
+	}
+	if count != 1 {
+		t.Fatalf("visited %d records", count)
 	}
 }

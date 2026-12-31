@@ -17,6 +17,11 @@ func (f *fakeEndpoint) run(w http.ResponseWriter, r *http.Request, call fakeCall
 		f.answer(w, call, `{"content":[{"type":"text","text":"plain"}]}`)
 		return
 	}
+	if call.Params.Name == "wrong-id" {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"jsonrpc":"2.0","id":999999,"result":{"content":[{"type":"text","text":"wrong"}]}}`)
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	io.WriteString(w, "id: 1\ndata:\n\n: comment\n\n")
 	w.(http.Flusher).Flush()
@@ -29,7 +34,28 @@ func (f *fakeEndpoint) run(w http.ResponseWriter, r *http.Request, call fakeCall
 		beat(w)
 		f.sendAnswer(w, call, "alive")
 	case "hang":
+		if f.hangStarted != nil {
+			select {
+			case f.hangStarted <- struct{}{}:
+			default:
+			}
+		}
 		<-r.Context().Done()
+	case "hang-once":
+		f.mutex.Lock()
+		first := r.Header.Get("Mcp-Session-Id") == f.initialSession
+		f.mutex.Unlock()
+		if first {
+			if f.hangStarted != nil {
+				select {
+				case f.hangStarted <- struct{}{}:
+				default:
+				}
+			}
+			<-r.Context().Done()
+			return
+		}
+		f.sendAnswer(w, call, "retried")
 	}
 }
 

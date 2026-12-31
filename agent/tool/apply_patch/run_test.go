@@ -1,12 +1,16 @@
 package apply_patch
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func runPatch(t *testing.T, directory, patch string) (string, error) {
@@ -135,4 +139,65 @@ func TestStoppedPatchSaysWhatWasDone(t *testing.T) {
 	_, err := runPatch(t, directory, "*** Add File: new\n+x\n*** Add File: new/below\n+y\n*** Add File: last\n+z")
 	wantError(t, err, "already applied: A "+filepath.Join(directory, "new")+"\nnot applied: 1 more")
 	wantMissing(t, directory, "last")
+}
+
+func TestFirstChangeFailureSaysNothingWasApplied(t *testing.T) {
+	directory := folder(t, nil)
+	blocker := filepath.Join(directory, "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var content strings.Builder
+	content.WriteString("hi\n")
+	changes := []*change{
+		{
+			operation: &operation{action: add, path: filepath.Join(blocker, "child"), content: content},
+			path:      filepath.Join(blocker, "child"),
+		},
+	}
+	_, err := applyAll(changes)
+	wantError(t, err, "already applied: (none)\nnot applied: 0 more")
+	wantError(t, err, "the patch stopped at A "+filepath.Join(blocker, "child"))
+}
+
+func TestPatchRefusesCanceledContext(t *testing.T) {
+	directory := folder(t, map[string]string{"f": "old\n"})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	arguments, _ := json.Marshal(map[string]string{"input": "*** Begin Patch\n*** Update File: f\n@@\n-old\n+new\n*** End Patch"})
+	_, err := (Tool{Directory: directory}).Run(ctx, jsontext.Value(arguments))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+	wantFile(t, directory, "f", "old\n")
+}
+
+func TestPatchCancelsWhileWaitingForLock(t *testing.T) {
+	directory := folder(t, map[string]string{"f": "old\n"})
+	path := filepath.Join(directory, "f")
+	holder, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	if err := syscall.Flock(int(holder.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	arguments, _ := json.Marshal(map[string]string{"input": "*** Begin Patch\n*** Update File: f\n@@\n-old\n+new\n*** End Patch"})
+	t.Run("caller cancel", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		timer := time.AfterFunc(50*time.Millisecond, cancel)
+		defer timer.Stop()
+		defer cancel()
+		if _, err := (Tool{Directory: directory}).Run(ctx, jsontext.Value(arguments)); !errors.Is(err, context.Canceled) {
+			t.Fatalf("got %v, want context.Canceled", err)
+		}
+		wantFile(t, directory, "f", "old\n")
+	})
+	t.Run("own timeout", func(t *testing.T) {
+		if _, err := openLockedFor(t.Context(), path, 50*time.Millisecond); err != errFileBusy {
+			t.Fatalf("got %v, want %v", err, errFileBusy)
+		}
+		wantFile(t, directory, "f", "old\n")
+	})
 }

@@ -11,16 +11,26 @@ import (
 )
 
 func (f *feed) view(columns int) []string {
+	f.columns = columns
 	lines := f.unfinishedAnswer(columns)
-	for _, tool := range slices.DeleteFunc(slices.Clone(f.tools), runningTool.isQuestion) {
+	for _, tool := range f.tools {
+		if tool.isQuestion() {
+			continue
+		}
 		lines = append(lines, blankAfter(lines)...)
-		lines = append(lines, toolHeader(blinking(), toolTitle(tool.call.Name), f.describe(tool.call), columns, false)...)
+		title := tool.title
+		if title == "" {
+			title = f.describe(tool.call)
+		}
+		lines = append(lines, toolHeader(blinking(), toolTitle(tool.call.Name), title, columns, false)...)
 		progress := runningToolText(time.Since(tool.started)) + elapsed(tool.started)
 		lines = append(lines, replyLines([]string{dim.paint(cut(progress, columns-replyWidth))})...)
 	}
-	for _, name := range slices.Sorted(maps.Keys(f.subagents)) {
-		line := blinking().paint("●") + " " + bold.paint(string(name)) + " " + dim.paint(shorten(f.subagents[name], columns))
-		lines = append(lines, cut(line, columns))
+	if len(f.subagents) > 0 {
+		for _, name := range slices.Sorted(maps.Keys(f.subagents)) {
+			line := blinking().paint("●") + " " + bold.paint(string(name)) + " " + dim.paint(shorten(f.subagents[name], columns))
+			lines = append(lines, cut(line, columns))
+		}
 	}
 	return lines
 }

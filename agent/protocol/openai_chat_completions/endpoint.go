@@ -3,11 +3,16 @@ package openai_chat_completions
 import (
 	"cmp"
 	"context"
+	"errors"
 	"iter"
 	"maps"
 	"net/http"
 	"time"
 )
+
+const postFinishGrace = time.Second
+
+var errPostFinish = errors.New("post-finish grace elapsed")
 
 type Endpoint struct {
 	URL        string
@@ -29,17 +34,32 @@ func (e Endpoint) sendAndRead(ctx context.Context, request Request, yield func(C
 	defer silence.end()
 	response, err := e.send(limited, request)
 	if err != nil {
-		yield({}, err.orCanceled(ctx))
+		yield({}, err.orCanceled(limited))
 		return
 	}
 	defer response.Body.Close()
 	chunks := newChunkReader(silence.watch(response.Body))
 	wantsMore := true
+	var postFinish *time.Timer
+	defer func() {
+		if postFinish != nil {
+			postFinish.Stop()
+		}
+	}()
 	for wantsMore && chunks.next() {
+		if chunks.finished && postFinish == nil {
+			postFinish = time.AfterFunc(postFinishGrace, func() { silence.cancel(errPostFinish) })
+		}
 		wantsMore = yield(chunks.received.Chunk, nil)
 	}
 	if wantsMore && chunks.err != nil {
-		yield({}, chunks.err.orCanceled(ctx))
+		if !(chunks.finished && ctx.Err() == nil && limited.Err() != nil) {
+			yield({}, chunks.err.orCanceled(limited))
+			return
+		}
+	}
+	if wantsMore && chunks.err == nil && (chunks.finished || chunks.done) && limited.Err() == nil {
+		drainBody(response.Body)
 	}
 }
 

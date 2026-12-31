@@ -53,7 +53,8 @@ func receivedCall(call responses.FunctionCall) session.ToolCall {
 
 func (a *answer) reply(origin origin, startsFresh bool) loop.Reply {
 	message := a.draft.message()
-	if a.response.Status != responses.ResponseIncomplete {
+	cutShort := a.response.CutShort()
+	if !cutShort {
 		message.ToolCalls = a.calls
 		message.ProviderData = a.providerData(origin, startsFresh)
 	}
@@ -62,7 +63,7 @@ func (a *answer) reply(origin origin, startsFresh bool) loop.Reply {
 	return {
 		Message:  message,
 		Usage:    {InputTokens: usage.InputTokens, CachedTokens: usage.InputTokensDetails.CachedTokens, OutputTokens: usage.OutputTokens},
-		CutShort: a.response.IncompleteDetails.Reason == responses.IncompleteMaxOutputTokens,
+		CutShort: cutShort,
 	}
 }
 

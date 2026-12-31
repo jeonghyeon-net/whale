@@ -3,12 +3,14 @@ package mcp
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -34,6 +36,98 @@ func TestEndpointTimesOutOnlyWhenSilent(t *testing.T) {
 	opened := startEndpoint(t, &fakeEndpoint{})
 	opened.mustFail(t, "hang", `{}`, "request timed out: no answer for 300ms")
 	wantText(t, opened.mustRun(t, "beat", `{}`), "alive")
+}
+
+func TestEndpointSessionExpiryReleasesInFlightCalls(t *testing.T) {
+	t.Parallel()
+	fake := &fakeEndpoint{hangStarted: make(chan struct{}, 1)}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	opened := open(t, fmt.Sprintf(`"web":{"type":"http","url":%q,"headers":{"Authorization":"Bearer key"},"timeout":5000}`, server.URL))
+	wantNoProblem(t, opened)
+	hanging := make(chan error, 1)
+	go func() {
+		_, err := opened.find(t, "hang-once").Run(t.Context(), jsontext.Value(`{}`))
+		hanging <- err
+	}()
+	select {
+	case <-fake.hangStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the hanging call never reached the endpoint")
+	}
+	fake.forgetSession()
+	wantText(t, opened.mustRun(t, "json", `{}`), "plain")
+	select {
+	case err := <-hanging:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the hanging call kept waiting for its timeout")
+	}
+}
+
+func TestEndpointRejectsWrongJSONResponseID(t *testing.T) {
+	t.Parallel()
+	opened := startEndpoint(t, &fakeEndpoint{})
+	opened.mustFail(t, "wrong-id", `{}`, "answer for a different request")
+}
+
+func TestEndpointDoesNotFollowRedirects(t *testing.T) {
+	t.Parallel()
+	var reached atomic.Int64
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached.Add(1)
+	}))
+	t.Cleanup(target.Close)
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	t.Cleanup(redirect.Close)
+	opened := open(t, fmt.Sprintf(`"web":{"type":"http","url":%q,"headers":{"Authorization":"Bearer secret"}}`, redirect.URL))
+	wantContains(t, fmt.Sprint(opened.Problems()), "HTTP 302 Found")
+	if reached.Load() != 0 {
+		t.Fatal("the redirected request reached another server")
+	}
+}
+
+func TestEndpointCapsErrorBody(t *testing.T) {
+	t.Parallel()
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusInternalServerError)
+		io.WriteString(w, strings.Repeat("x", 1<<20))
+	}))
+	t.Cleanup(page.Close)
+	opened := open(t, fmt.Sprintf(`"huge":{"url":%q}`, page.URL))
+	problems := fmt.Sprint(opened.Problems())
+	wantContains(t, problems, "HTTP 500")
+	if len(problems) > maxErrorBodyBytes+1024 {
+		t.Fatalf("error body was not capped: %d bytes", len(problems))
+	}
+}
+
+func TestMessageLimitReaderStopsAtLimit(t *testing.T) {
+	t.Parallel()
+	data, err := io.ReadAll(&messageLimitReader{reader: strings.NewReader("0123456789"), remaining: 10})
+	if err != nil || string(data) != "0123456789" {
+		t.Fatalf("got %q, %v", data, err)
+	}
+	_, err = io.ReadAll(&messageLimitReader{reader: strings.NewReader("0123456789a"), remaining: 10})
+	if !errors.Is(err, errTooLarge) {
+		t.Fatalf("got %v, want %v", err, errTooLarge)
+	}
+}
+
+func TestHeaderPlanKeepsOnlyMirroredProperties(t *testing.T) {
+	t.Parallel()
+	plan := newHeaderPlan(jsontext.Value(`{"properties":{"a":{"x-mcp-header":"A"},"b":{"properties":{"c":{"x-mcp-header":"C"}}},"plain":{"type":"string"}}}`))
+	if _, found := plan.properties["plain"]; found {
+		t.Fatal("a property without x-mcp-header was kept")
+	}
+	header := http.Header{}
+	mirrorArguments(header, plan, jsontext.Value(`{"a":"x","b":{"c":"y"},"plain":"z"}`))
+	wantText(t, header.Get("Mcp-Param-A")+" "+header.Get("Mcp-Param-C"), "x y")
 }
 
 func TestExpiredSessionIsReplacedForAllCalls(t *testing.T) {

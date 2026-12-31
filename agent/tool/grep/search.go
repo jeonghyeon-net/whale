@@ -11,6 +11,7 @@ import (
 )
 
 func (t Tool) search(ctx context.Context, options ...string) (string, error) {
+	parent := ctx
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	command := exec.CommandContext(ctx, ripgrep(), options...)
@@ -27,10 +28,13 @@ func (t Tool) search(ctx context.Context, options ...string) (string, error) {
 	found, _ := io.ReadAll(io.LimitReader(output, int64(t.MaxOutputBytes)+1))
 	if len(found) > t.MaxOutputBytes {
 		stop()
-		command.Wait()
+		_ = command.Wait()
+		if err := parent.Err(); err != nil {
+			return "", err
+		}
 		return cut(found[:t.MaxOutputBytes]), nil
 	}
-	err = errors.Join(command.Wait(), ctx.Err())
+	err = errors.Join(command.Wait(), parent.Err())
 	return describe(found, string(complaint.text), err)
 }
 
@@ -43,7 +47,7 @@ func describe(found []byte, complaint string, err error) (string, error) {
 	text := strings.ToValidUTF8(strings.TrimSpace(string(found)), "�")
 	failure, isExit := errors.AsType[*exec.ExitError](err)
 	switch {
-	case errors.Is(err, context.Canceled):
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		return "", err
 	case err == nil || isExit && failure.ExitCode() == 1:
 		return text, nil

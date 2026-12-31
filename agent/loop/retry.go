@@ -67,8 +67,17 @@ func sleep(ctx context.Context, duration time.Duration) {
 }
 
 func sleepOnce(ctx context.Context, duration time.Duration) {
+	timer := time.NewTimer(duration)
+	defer func() {
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+	}()
 	select {
-	case <-time.After(duration):
+	case <-timer.C:
 	case <-ctx.Done():
 	}
 }

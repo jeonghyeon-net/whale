@@ -67,6 +67,8 @@ func (c cleaning) describe(removed []session.Overview) string {
 	return fmt.Sprintf(say.cleanDone, say.sessions.of(len(removed)), say.directories.of(len(directories)), scope, c.keep)
 }
 
+var pruneSessions = session.Prune
+
 func (l launch) prune() {
-	session.Prune(agent.SessionsFolder(l.options.Home), "", l.sessionKeep)
+	pruneSessions(agent.SessionsFolder(l.options.Home), "", l.sessionKeep)
 }

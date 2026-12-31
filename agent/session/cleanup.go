@@ -3,7 +3,6 @@ package session
 import (
 	"errors"
 	"maps"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,15 +10,19 @@ import (
 )
 
 // Prune with keep zero removes every session family not in use.
+// Families whose session lineage cannot be described are preserved.
 func Prune(root, directory string, keep int) (removed []Overview, err error) {
 	if keep < 0 {
 		return nil, errors.New("keep must not be negative")
 	}
-	sessions, err := Recent(root, math.MaxInt)
+	sessions, err := RecentCandidates(root)
+	if err != nil {
+		return nil, err
+	}
 	if directory != "" {
 		sessions = slices.DeleteFunc(sessions, func(one Overview) bool { return one.Directory != directory })
 	}
-	problems := []error{err}
+	var problems []error
 	for _, family := range outdatedFamilies(sessions, keep) {
 		problem := family.remove()
 		problems = append(problems, problem)
@@ -39,15 +42,32 @@ func (f family) unless(problem error) family {
 }
 
 func outdatedFamilies(newestFirst []Overview, keep int) []family {
-	kept := map[string]bool{}
-	for index := 0; index < len(newestFirst) && keep > 0; index++ {
-		kept[filepath.Dir(newestFirst[index].Path)] = true
-		keep -= newestFirst[index].used()
+	described := make([]Overview, 0, len(newestFirst))
+	corrupt := map[string]bool{}
+	for _, one := range newestFirst {
+		if err := one.Describe(); err != nil {
+			corrupt[filepath.Dir(one.Path)] = true
+			continue
+		}
+		described = append(described, one)
 	}
-	isKept := func(one Overview) bool { return kept[filepath.Dir(one.Path)] }
+	if len(corrupt) > 0 {
+		described = slices.DeleteFunc(described, func(one Overview) bool {
+			return corrupt[filepath.Dir(one.Path)]
+		})
+	}
+	kept := map[string]bool{}
 	outdated := map[string]family{}
-	for _, one := range slices.DeleteFunc(slices.Clone(newestFirst), isKept) {
+	for _, one := range described {
 		folder := filepath.Dir(one.Path)
+		if keep > 0 {
+			kept[folder] = true
+			keep -= one.used()
+			continue
+		}
+		if kept[folder] {
+			continue
+		}
 		outdated[folder] = append(outdated[folder], one)
 	}
 	return slices.Collect(maps.Values(outdated))

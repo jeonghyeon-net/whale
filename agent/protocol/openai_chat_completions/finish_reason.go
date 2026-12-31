@@ -11,6 +11,12 @@ const (
 	FinishReasonContentFilter FinishReason = "content_filter"
 )
 
+// CutsShort reports whether an answer ending with this reason is only a
+// partial answer and must not be executed as if it were complete.
+func (r FinishReason) CutsShort() bool {
+	return r == FinishReasonLength || r == FinishReasonContentFilter
+}
+
 func (r FinishReason) isInterruption() bool {
 	return strings.Contains(string(r), "error")
 }

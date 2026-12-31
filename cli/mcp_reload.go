@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -34,23 +35,37 @@ func fileStamp(path string) string {
 func (c *chat) reloadChangedServers() {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
-	if c.lead == nil || c.servers.isReloading || time.Since(c.servers.checked) < serverCheckInterval || c.lead.IsAnyoneBusy() {
+	if c.closed || c.lead == nil || c.servers.isReloading || time.Since(c.servers.checked) < serverCheckInterval || c.lead.IsAnyoneBusy() {
 		return
+	}
+	if c.life == nil {
+		c.life, c.cancelLife = context.WithCancel(context.Background())
 	}
 	c.servers.checked = time.Now()
 	stamp := serverStamp(c.launch.options.Home, c.launch.options.Directory)
 	if stamp != c.servers.stamp {
 		c.servers.isReloading = true
-		go c.reloadServers(c.lead, stamp)
+		lead := c.lead
+		ctx := c.life
+		c.background.Add(1)
+		go func() {
+			defer c.background.Done()
+			c.reloadServers(ctx, lead, stamp)
+		}()
 	}
 }
 
-func (c *chat) reloadServers(lead *agent.Agent, stamp string) {
-	err := lead.ReloadMCPServers()
-	if err != nil && !errors.Is(err, loop.ErrRunning) {
-		err = lead.ReloadMCPServers()
-	}
+func (c *chat) reloadServers(ctx context.Context, lead *agent.Agent, stamp string) {
+	err := reloadWithRetry(func() error { return lead.ReloadMCPServersContext(ctx) })
 	c.update(func() { c.finishReload(lead, stamp, err) })
+}
+
+func reloadWithRetry(reload func() error) error {
+	err := reload()
+	if errors.Is(err, loop.ErrRunning) {
+		err = reload()
+	}
+	return err
 }
 
 func (c *chat) finishReload(lead *agent.Agent, stamp string, err error) {

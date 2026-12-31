@@ -15,25 +15,30 @@ import (
 )
 
 type feed struct {
-	directory   string
-	entries     []entry
-	shown       int
-	results     map[session.ToolCallID]string
-	isAnswering bool
-	isReplaying bool
-	markdown    markdown
-	answer      string
-	reasoning   string
-	tools       []runningTool
-	subagents   map[agent.Name]string
-	todos       []todo_write.Todo
-	hidesTodos  bool
-	waiting     []string
-	problem     string
-	hasNewTitle bool
-	images      []string
-	turn        turn
-	tokens      tokens
+	directory         string
+	entries           []entry
+	shown             int
+	results           map[session.ToolCallID]string
+	isAnswering       bool
+	isReplaying       bool
+	markdown          markdown
+	answer            strings.Builder
+	reasoning         string
+	columns           int
+	tableWrapped      []string
+	tableColumns      int
+	tableWrappedLines int
+	tableHasText      bool
+	tools             []runningTool
+	subagents         map[agent.Name]string
+	todos             []todo_write.Todo
+	hidesTodos        bool
+	waiting           []string
+	problem           string
+	hasNewTitle       bool
+	images            []string
+	turn              turn
+	tokens            tokens
 }
 
 type turn struct {
@@ -72,10 +77,6 @@ const replyWidth = 2
 func replyLines(lines []string) []string { return hang(lines, "  ", "  ") }
 
 func (f *feed) show(from agent.Name, event loop.Event) {
-	if failure, ok := event.(loop.HookFailed); ok {
-		f.fail(fmt.Errorf("%s: %w", from, failure.Err))
-		return
-	}
 	if from != agent.LeadName {
 		f.showSubagent(from, event)
 		return
@@ -93,7 +94,7 @@ func (f *feed) show(from agent.Name, event loop.Event) {
 	case loop.Retrying:
 		f.problem = markMascot(fmt.Sprintf(say.feedRetry, humanDuration(event.After), event.Cause))
 	case loop.ToolStarted:
-		f.tools = append(f.tools, {call: event.Call, started: time.Now()})
+		f.tools = append(f.tools, {call: event.Call, started: time.Now(), title: f.describe(event.Call)})
 	case loop.ToolFinished:
 		f.finishTool(event)
 	case loop.TurnFinished:

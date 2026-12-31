@@ -3,7 +3,6 @@ package apply_patch
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -42,14 +41,25 @@ func (h *hunk) read(line string) error {
 }
 
 func (h *hunk) oldLines() []string {
-	var old []string
-	for _, line := range slices.DeleteFunc(slices.Clone(h.lines), hunkLine.isAdded) {
-		old = append(old, line.text)
+	old := make([]string, 0, len(h.lines))
+	for _, line := range h.lines {
+		if !line.isAdded() {
+			old = append(old, line.text)
+		}
 	}
 	return old
 }
 
 func (l hunkLine) isAdded() bool { return l.mark == added }
+
+func (h *hunk) hasOldLines() bool {
+	for _, line := range h.lines {
+		if !line.isAdded() {
+			return true
+		}
+	}
+	return false
+}
 
 func (h *hunk) apply(edited, lines []string, lineEnd string) (applied, rest []string, err error) {
 	start, err := h.find(lines)
@@ -90,7 +100,7 @@ func (h *hunk) find(lines []string) (int, error) {
 		return 0, errors.New("the empty last line of this part makes it match another place; remove that line, or write it with a leading space if the file has it")
 	}
 	if found < 0 && h.dropLastBlank() {
-		found = seek(lines, h.oldLines(), from)
+		found = seek(lines, old[:len(old)-1], from)
 	}
 	if found < 0 {
 		return 0, fmt.Errorf("these lines were not found; read the file again and copy them exactly:\n%s", strings.Join(old, "\n"))
@@ -104,7 +114,7 @@ func (h *hunk) isUnsureOf(found int, lines, old []string, from int) bool {
 }
 
 func (h *hunk) findAnchor(lines []string) (int, error) {
-	if h.anchor == "" && len(h.oldLines()) == 0 {
+	if h.anchor == "" && !h.hasOldLines() {
 		return len(lines), nil
 	}
 	if h.anchor == "" {

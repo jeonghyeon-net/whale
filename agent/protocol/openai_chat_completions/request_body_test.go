@@ -1,6 +1,7 @@
 package openai_chat_completions
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"testing"
@@ -28,6 +29,28 @@ func TestMediaContentLength(t *testing.T) {
 	}
 }
 
+func TestGetBodyRepeatsTheSameRequest(t *testing.T) {
+	var req http.Request
+	request := Request{Messages: []Message{UserMessage{Content: {TextContent{Text: "\"\n\xff"}}}}}
+	if err := setBody(&req, request); err != nil {
+		t.Fatal(err)
+	}
+	first, err := io.ReadAll(req.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Body.Close()
+	second, err := req.GetBody()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repeated, err := io.ReadAll(second)
+	second.Close()
+	if err != nil || !bytes.Equal(first, repeated) || int64(len(first)) != req.ContentLength {
+		t.Fatalf("%v %q != %q (length %d)", err, first, repeated, req.ContentLength)
+	}
+}
+
 func BenchmarkTextRequestLength(b *testing.B) {
 	request := Request{}
 	for range 100 {
@@ -35,7 +58,7 @@ func BenchmarkTextRequestLength(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := encodedLength(request); err != nil {
+		if _, err := encodeRequest(request); err != nil {
 			b.Fatal(err)
 		}
 	}

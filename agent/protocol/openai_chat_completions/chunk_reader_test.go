@@ -37,6 +37,13 @@ func TestInterruptedAnswerIsAnError(t *testing.T) {
 	}
 }
 
+func TestReaderRefusesAnOversizedLine(t *testing.T) {
+	_, err := readOne(strings.Repeat("a", maxLineBytes+1))
+	if err == nil || !strings.Contains(err.Error(), "token too long") {
+		t.Fatalf("%v", err)
+	}
+}
+
 func FuzzChunkReader(f *testing.F) {
 	f.Add("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0}]},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n")
 	f.Fuzz(func(t *testing.T, body string) { readAll(body) })

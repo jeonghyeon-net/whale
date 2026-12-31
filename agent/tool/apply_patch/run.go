@@ -70,11 +70,17 @@ func applyAll(changes []*change) (string, error) {
 	for len(done) < len(changes) && err == nil {
 		next := changes[len(done)]
 		err = next.apply()
-		done = append(done, next.describe())
+		if err == nil {
+			done = append(done, next.describe())
+		}
 	}
 	if err != nil {
-		last := len(done) - 1
-		return "", fmt.Errorf("the patch stopped at %s: %w\nalready applied: %s\nnot applied: %d more", done[last], err, strings.Join(done[:last], ", "), len(changes)-len(done))
+		failed := changes[len(done)]
+		applied := strings.Join(done, ", ")
+		if applied == "" {
+			applied = "(none)"
+		}
+		return "", fmt.Errorf("the patch stopped at %s: %w\nalready applied: %s\nnot applied: %d more", failed.describe(), err, applied, len(changes)-len(done)-1)
 	}
 	return "Success. Updated the following files:\n" + strings.Join(done, "\n"), nil
 }

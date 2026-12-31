@@ -2,7 +2,9 @@ package edit
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -10,15 +12,16 @@ import (
 
 func replaceFile(original *lockedFile, content string) error {
 	path := replacementPath(original.Name())
-	os.Remove(path)
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove stale replacement %s: %w", path, err)
+	}
 	temporary, err := newTemporaryFile(path)
 	if err != nil {
 		return err
 	}
 	defer temporary.discard()
 	owner := original.info.Sys().(*syscall.Stat_t)
-	temporary.Chown(int(owner.Uid), int(owner.Gid))
-	if err := temporary.Chmod(original.info.Mode()); err != nil {
+	if err := errors.Join(temporary.Chown(int(owner.Uid), int(owner.Gid)), temporary.Chmod(original.info.Mode())); err != nil {
 		return err
 	}
 	if err := temporary.fill(content); err != nil {

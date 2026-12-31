@@ -19,10 +19,12 @@ func (j *Jobs) Output(ctx context.Context, id string, wait time.Duration) (strin
 }
 
 func (j *job) wait(ctx context.Context, steered <-chan struct{}, limit time.Duration) (interruption string) {
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
 	select {
 	case <-j.finished:
 	case <-ctx.Done():
-	case <-time.After(limit):
+	case <-timer.C:
 	case <-steered:
 		interruption = "user steered"
 	}
@@ -55,7 +57,11 @@ func (j *Jobs) finishReading(ctx context.Context, read *job, interruption string
 	} else {
 		read.isKnown = true
 	}
-	return cmp.Or(read.output.take(), "(no new output)") + "\n" + outcome.statusLine(), nil
+	text := cmp.Or(read.output.take(), "(no new output)") + "\n" + outcome.statusLine()
+	if !read.isActive() {
+		j.report(read)
+	}
+	return text, nil
 }
 
 func (j *Jobs) StopWaiting() {

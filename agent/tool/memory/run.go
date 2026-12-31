@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 )
@@ -82,7 +83,25 @@ func (t Tool) save(asked arguments) (string, error) {
 	}
 	line := fmt.Sprintf("- [%s](%s.md): %s", asked.Name, asked.Name, oneLine(asked.Description))
 	err = t.locked(func() error {
-		return errors.Join(t.write(t.path(asked.Name), text), t.changeIndex(asked.Name, line))
+		path := t.path(asked.Name)
+		previous, readErr := os.ReadFile(path)
+		existed := readErr == nil
+		if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
+			return readErr
+		}
+		if err := t.write(path, text); err != nil {
+			return err
+		}
+		if err := t.changeIndex(asked.Name, line); err != nil {
+			var rollback error
+			if existed {
+				rollback = t.write(path, string(previous))
+			} else if removeErr := os.Remove(path); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+				rollback = removeErr
+			}
+			return errors.Join(err, rollback)
+		}
+		return nil
 	})
 	return "Saved " + string(asked.Name) + ".", err
 }
@@ -92,7 +111,18 @@ func (t Tool) delete(name memoryName) (string, error) {
 		return "", err
 	}
 	err := t.locked(func() error {
-		return errors.Join(name.explain(os.Remove(t.path(name))), t.changeIndex(name, ""))
+		path := t.path(name)
+		previous, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return name.explain(readErr)
+		}
+		if err := os.Remove(path); err != nil {
+			return name.explain(err)
+		}
+		if err := t.changeIndex(name, ""); err != nil {
+			return errors.Join(err, t.write(path, string(previous)))
+		}
+		return nil
 	})
 	return "Deleted " + string(name) + ".", err
 }

@@ -57,22 +57,113 @@ func listed(skills []summary) []summary {
 }
 
 func describe(skills []summary, maxBytes int) []string {
-	longest := 0
-	for _, skill := range skills {
-		longest = max(longest, utf8.RuneCountInString(skill.description))
+	if len(skills) == 0 {
+		return nil
 	}
-	limit := sort.Search(longest, func(limit int) bool {
-		return len(strings.Join(catalogLines(skills, limit+1), "\n")) > maxBytes
+	longest := 0
+	runes := 0
+	for _, skill := range skills {
+		count := utf8.RuneCountInString(skill.description)
+		longest = max(longest, count)
+		runes += count
+	}
+	ends := make([]int32, 0, runes+len(skills))
+	described := make([]describedSkill, len(skills))
+	for index, skill := range skills {
+		start := len(ends)
+		ends = append(ends, 0)
+		total := int32(0)
+		for _, letter := range skill.description {
+			total += int32(escapedRuneLen(letter))
+			ends = append(ends, total)
+		}
+		described[index] = describedSkill{
+			prefix:      "- `" + skill.name + "`: ",
+			description: skill.description,
+			runes:       len(ends) - start - 1,
+			ends:        ends[start:len(ends):len(ends)],
+		}
+	}
+	searchLimit := sort.Search(longest, func(limit int) bool {
+		total := len(described) - 1
+		for _, skill := range described {
+			total += skill.length(limit + 1)
+			if total > maxBytes {
+				return true
+			}
+		}
+		return total > maxBytes
 	})
-	return catalogLines(skills, limit)
-}
-
-func catalogLines(skills []summary, limit int) []string {
-	lines := make([]string, len(skills))
-	for i, skill := range skills {
-		lines[i] = "- `" + skill.name + "`: " + escaper.Replace(shorten(skill.description, limit))
+	lines := make([]string, len(described))
+	for index, skill := range described {
+		lines[index] = skill.line(searchLimit)
 	}
 	return lines
+}
+
+type describedSkill struct {
+	prefix      string
+	description string
+	runes       int
+	ends        []int32
+}
+
+func (skill describedSkill) length(limit int) int {
+	limit = max(limit, len("..."))
+	if skill.runes <= limit {
+		return len(skill.prefix) + int(skill.ends[skill.runes])
+	}
+	return len(skill.prefix) + int(skill.ends[limit-len("...")]) + len("...")
+}
+
+func (skill describedSkill) line(limit int) string {
+	limit = max(limit, len("..."))
+	var line strings.Builder
+	line.Grow(skill.length(limit))
+	line.WriteString(skill.prefix)
+	remaining := skill.runes
+	if remaining > limit {
+		remaining = limit - len("...")
+	} else {
+		remaining = -1
+	}
+	for _, letter := range skill.description {
+		if remaining == 0 {
+			break
+		}
+		writeEscaped(&line, letter)
+		if remaining > 0 {
+			remaining--
+		}
+	}
+	if remaining == 0 {
+		line.WriteString("...")
+	}
+	return line.String()
+}
+
+func escapedRuneLen(letter rune) int {
+	switch letter {
+	case '&':
+		return 5
+	case '<', '>':
+		return 4
+	default:
+		return utf8.RuneLen(letter)
+	}
+}
+
+func writeEscaped(line *strings.Builder, letter rune) {
+	switch letter {
+	case '&':
+		line.WriteString("&amp;")
+	case '<':
+		line.WriteString("&lt;")
+	case '>':
+		line.WriteString("&gt;")
+	default:
+		line.WriteRune(letter)
+	}
 }
 
 func shorten(description string, limit int) string {

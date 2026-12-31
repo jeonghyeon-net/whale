@@ -7,9 +7,11 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestToolNames(t *testing.T) {
@@ -111,6 +113,84 @@ func TestSavedOutputsShareTheFreeDiskSpace(t *testing.T) {
 	}
 }
 
+func TestCachedOutputIsReusedBeforeEviction(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("HOME", cache)
+	first, err := saveOutput("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var disk syscall.Statfs_t
+	syscall.Statfs(cache, &disk)
+	huge := int64(disk.Bavail) * int64(disk.Bsize) / 50
+	if err := os.Truncate(first, huge); err != nil {
+		t.Fatal(err)
+	}
+	again, err := saveOutput("first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantText(t, again, first)
+	info, err := os.Stat(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != huge {
+		t.Fatalf("the cached file was rewritten to %d bytes", info.Size())
+	}
+}
+
+func TestEvictionIgnoresUnfinishedOutputs(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("HOME", cache)
+	seed, err := saveOutput("seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unfinished := filepath.Join(filepath.Dir(seed), "unfinished-old")
+	if err := os.WriteFile(unfinished, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var disk syscall.Statfs_t
+	syscall.Statfs(cache, &disk)
+	if err := os.Truncate(unfinished, int64(disk.Bavail)*int64(disk.Bsize)/50); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Unix(1, 0)
+	if err := os.Chtimes(unfinished, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saveOutput("new"); err != nil {
+		t.Fatal(err)
+	}
+	wantFile(t, unfinished)
+}
+
+func TestMakeRoomReportsRemoveFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("directory permissions do not stop root")
+	}
+	directory := t.TempDir()
+	old := filepath.Join(directory, "old.txt")
+	if err := os.WriteFile(old, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var disk syscall.Statfs_t
+	syscall.Statfs(directory, &disk)
+	if err := os.Truncate(old, int64(disk.Bavail)*int64(disk.Bsize)/50); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(directory, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(directory, 0o700) })
+	if err := makeRoom(directory, 1); err == nil {
+		t.Fatal("makeRoom hid a failed removal")
+	}
+}
+
 func wantFile(t *testing.T, path string) {
 	t.Helper()
 	if _, err := os.Stat(path); err != nil {
@@ -141,6 +221,40 @@ func TestImagesComeWithTheResult(t *testing.T) {
 	for mediaType, content := range result.images() {
 		wantText(t, mediaType, "image/png")
 		wantText(t, string(content), encoded.String())
+	}
+}
+
+func TestImageLimitsRejectImages(t *testing.T) {
+	t.Parallel()
+	var encoded bytes.Buffer
+	png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 3, 2)))
+	data := base64.StdEncoding.EncodeToString(encoded.Bytes())
+	size := len(encoded.Bytes())
+	one := callResult{Content: []contentPart{{Type: "image", Data: data}}}
+	one.prepareImagesWithLimits(imageLimits{maxImageBytes: size - 1, maxImages: 10, maxTotalBytes: 1 << 20})
+	wantContains(t, one.text("tool"), "the image is too large to attach")
+	for range one.images() {
+		t.Fatal("an oversized image was kept")
+	}
+	two := callResult{Content: []contentPart{{Type: "image", Data: data}, {Type: "image", Data: data}}}
+	two.prepareImagesWithLimits(imageLimits{maxImageBytes: size, maxImages: 1, maxTotalBytes: 1 << 30})
+	wantContains(t, two.text("tool"), "too many images (at most 1)")
+	count := 0
+	for range two.images() {
+		count++
+	}
+	if count != 1 {
+		t.Fatalf("kept %d images", count)
+	}
+	total := callResult{Content: []contentPart{{Type: "image", Data: data}, {Type: "image", Data: data}}}
+	total.prepareImagesWithLimits(imageLimits{maxImageBytes: size, maxImages: 10, maxTotalBytes: int64(size)})
+	wantContains(t, total.text("tool"), "images are too large to attach: over")
+	count = 0
+	for range total.images() {
+		count++
+	}
+	if count != 1 {
+		t.Fatalf("kept %d images", count)
 	}
 }
 

@@ -33,9 +33,10 @@ func (s *Service) fetch(ctx context.Context, parameters url.Values) ([]byte, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, maxErrorBytes))
 		return nil, refusal{reason: response.Status, wait: max(retryAfter(response.Header), untilReset(response.Header))}
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
+	body, err := readLimited(response.Body, maxAnswerBytes)
 	return body, explain(ctx, err)
 }
 

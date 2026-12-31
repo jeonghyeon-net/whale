@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -17,6 +18,8 @@ type command struct {
 	process *exec.Cmd
 	watcher *watcher
 	drained chan struct{}
+	reader  *os.File
+	closing *sync.Once
 }
 
 func startCommand(alive context.Context, script, directory string, output io.Writer) (*command, error) {
@@ -45,8 +48,9 @@ func startCommand(alive context.Context, script, directory string, output io.Wri
 		return nil, err
 	}
 	watcher.watch(process.Process.Pid)
-	started := &command{alive: alive, process: process, watcher: watcher, drained: make(chan struct{})}
-	go drain(reader, output, started.drained)
+	closing := &sync.Once{}
+	started := &command{alive: alive, process: process, watcher: watcher, drained: make(chan struct{}), reader: reader, closing: closing}
+	go drain(reader, output, closing, started.drained)
 	return started, nil
 }
 
@@ -63,18 +67,27 @@ func requireFolder(directory string) error {
 
 // A child may keep the pipe open indefinitely. Don't retain the command,
 // including its script and environment, while draining that pipe.
-func drain(reader io.ReadCloser, output io.Writer, drained chan<- struct{}) {
-	io.Copy(output, reader)
-	reader.Close()
+func drain(reader *os.File, output io.Writer, closing *sync.Once, drained chan<- struct{}) {
+	_, _ = io.Copy(output, reader)
+	closing.Do(func() { _ = reader.Close() })
 	close(drained)
 }
 
+func (c *command) closeReader() {
+	c.closing.Do(func() {
+		_ = c.reader.SetReadDeadline(time.Now())
+		_ = c.reader.Close()
+	})
+}
+
 func (c *command) hasEnded(stop <-chan struct{}) bool {
+	timer := time.NewTimer(maxOutputWait)
+	defer timer.Stop()
 	select {
 	case <-c.drained:
 		return true
 	case <-stop:
-	case <-time.After(maxOutputWait):
+	case <-timer.C:
 	}
 	return false
 }
@@ -88,7 +101,7 @@ func (c *command) wait() outcome {
 	}
 	c.watcher.finish()
 	if wasStopped {
-		syscall.Kill(-c.process.Process.Pid, syscall.SIGKILL)
+		c.closeReader()
 		hasEnded = c.hasEnded(nil)
 	}
 	return newOutcome(c.process.ProcessState, err, wasStopped, !hasEnded)

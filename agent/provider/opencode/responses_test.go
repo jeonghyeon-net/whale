@@ -153,3 +153,35 @@ func TestUnfinishedItemsAreNotSentBack(t *testing.T) {
 	mustNot(t, err)
 	mustEqual(t, string(reply.Message.ProviderData), "")
 }
+
+func TestCutShortResponsesDoesNotRunPartialToolCalls(t *testing.T) {
+	for _, reason := range []string{"max_output_tokens", "content_filter"} {
+		body := `data: {"type":"response.output_text.delta","delta":"half"}
+
+data: {"type":"response.output_item.done","item":` + callItem + `}
+
+data: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"` + reason + `"}}}
+
+`
+		reply, err := mustModel(t, open(t, answers{"a": say(body)}, "a"), "gpt").Reply(t.Context(), ask(user("hi")))
+		mustNot(t, err)
+		if !reply.CutShort || reply.Message.Text != "half" || reply.Message.ToolCalls != nil || len(reply.Message.ProviderData) != 0 {
+			t.Fatalf("%s: %+v", reason, reply)
+		}
+	}
+}
+
+func TestResponsesOutputItemAddedSeparatesMessages(t *testing.T) {
+	body := `data: {"type":"response.output_text.delta","delta":"one"}
+
+data: {"type":"response.output_item.added","item":{"type":"message"}}
+
+data: {"type":"response.output_text.delta","delta":"two"}
+
+data: {"type":"response.completed","response":{"status":"completed"}}
+
+`
+	reply, err := mustModel(t, open(t, answers{"a": say(body)}, "a"), "gpt").Reply(t.Context(), ask(user("hi")))
+	mustNot(t, err)
+	mustEqual(t, reply.Message.Text, "one\n\ntwo")
+}

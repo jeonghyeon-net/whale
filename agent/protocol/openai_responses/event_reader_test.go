@@ -18,6 +18,14 @@ func TestReaderShowsToolCallInProgress(t *testing.T) {
 	}
 }
 
+func TestReaderRefusesAnOversizedLine(t *testing.T) {
+	body := "data: \"" + strings.Repeat("a", maxLineBytes+1) + "\"\n\n"
+	reader := newEventReader(strings.NewReader(body))
+	if reader.next() || reader.err == nil || !strings.Contains(reader.err.Error(), "token too long") {
+		t.Fatalf("%v", reader.err)
+	}
+}
+
 func requireEvent(t *testing.T, data string, want Event) {
 	reader := newEventReader(strings.NewReader("data: " + data + "\n\n"))
 	if !reader.next() || !reflect.DeepEqual(reader.event, want) {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -16,7 +17,10 @@ import (
 const (
 	userAgent       = "whale"
 	maxProblemBytes = 64 << 10
+	maxAnswerBytes  = 8 << 20
 )
+
+var errAnswerTooLarge = errors.New("the answer is too large")
 
 var freshConnections = &http.Client{
 	Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true},
@@ -35,12 +39,27 @@ func fetch[T modelList | tokenAnswer](request *http.Request, maxSilence time.Dur
 	defer response.Body.Close()
 	body := silence.watch(response.Body)
 	if response.StatusCode != http.StatusOK {
-		return answer, refusal(response, body)
+		return answer, refusal(request.Context(), ctx, response, body)
 	}
-	if err := json.UnmarshalRead(body, &answer, acceptSloppyJSON); err != nil {
+	data, err := readLimited(body, maxAnswerBytes)
+	if err != nil {
+		return answer, unreachable(request.Context(), ctx, err)
+	}
+	if err := json.Unmarshal(data, &answer, acceptSloppyJSON); err != nil {
 		return answer, unreachable(request.Context(), ctx, err)
 	}
 	return answer, nil
+}
+
+func readLimited(body io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, errAnswerTooLarge
+	}
+	return data, nil
 }
 
 func unreachable(caller, limited context.Context, cause error) *responses.Error {
@@ -51,8 +70,11 @@ func unreachable(caller, limited context.Context, cause error) *responses.Error 
 	return {Kind: responses.ErrorKindConnection, Message: cause.Error(), Cause: cause}
 }
 
-func refusal(response *http.Response, content io.Reader) *responses.Error {
-	body, _ := io.ReadAll(io.LimitReader(content, maxProblemBytes))
+func refusal(caller, limited context.Context, response *http.Response, content io.Reader) *responses.Error {
+	body, err := io.ReadAll(io.LimitReader(content, maxProblemBytes))
+	if err != nil {
+		return unreachable(caller, limited, err)
+	}
 	message := response.Status + ": " + strings.Join(strings.Fields(string(body)), " ")
 	return {Kind: refusalKind(response.StatusCode), StatusCode: response.StatusCode, Message: message}
 }

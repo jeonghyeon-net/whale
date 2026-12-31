@@ -28,8 +28,7 @@ func (t *temporaryFile) imitate(info fs.FileInfo) error {
 		return nil
 	}
 	owner := info.Sys().(*syscall.Stat_t)
-	t.Chown(int(owner.Uid), int(owner.Gid))
-	return t.Chmod(info.Mode())
+	return errors.Join(t.Chown(int(owner.Uid), int(owner.Gid)), t.Chmod(info.Mode()))
 }
 
 func (t *temporaryFile) fill(content string) error {

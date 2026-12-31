@@ -47,6 +47,11 @@ func (o *output) close() {
 	o.lock.Lock()
 	defer o.lock.Unlock()
 	o.isClosed = true
+}
+
+func (o *output) closeLog() {
+	o.lock.Lock()
+	defer o.lock.Unlock()
 	o.log.close()
 }
 
@@ -75,11 +80,14 @@ func (o *output) park() {
 	}
 	size := min(o.total-o.read, o.maxShown, len(o.recent))
 	end := o.recent[len(o.recent)-size:]
-	if size > 0 && o.log.finish(end, o.total) == nil {
-		o.recent, o.parked = nil, size
-	} else {
-		o.recent = bytes.Clone(end)
+	if size > 0 {
+		if o.log.finish(end, o.total) == nil {
+			o.recent, o.parked = nil, size
+			return
+		}
 	}
+	o.log.close()
+	o.recent = bytes.Clone(end)
 }
 
 func (o *output) unread() string {

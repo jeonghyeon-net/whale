@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand/v2"
+	"sync"
 	"time"
 )
 
@@ -12,8 +13,34 @@ const (
 	placeholderInterval = 15 * time.Second
 )
 
+type rotatingKey struct {
+	seed   uint64
+	length int
+}
+
+var rotatingOrders = struct {
+	sync.Mutex
+	orders map[rotatingKey][]int
+}{}
+
 func rotating(lines []string, seed uint64, passed, interval time.Duration) string {
-	order := rand.New(rand.NewPCG(seed, seed)).Perm(len(lines))
+	if len(lines) == 0 {
+		return ""
+	}
+	key := rotatingKey{seed: seed, length: len(lines)}
+	rotatingOrders.Lock()
+	order, ok := rotatingOrders.orders[key]
+	if !ok {
+		if rotatingOrders.orders == nil {
+			rotatingOrders.orders = map[rotatingKey][]int{}
+		}
+		if len(rotatingOrders.orders) >= 64 {
+			clear(rotatingOrders.orders)
+		}
+		order = rand.New(rand.NewPCG(seed, seed)).Perm(len(lines))
+		rotatingOrders.orders[key] = order
+	}
+	rotatingOrders.Unlock()
 	return lines[order[int(max(passed, 0)/interval)%len(lines)]]
 }
 

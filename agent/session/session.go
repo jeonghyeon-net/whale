@@ -30,6 +30,7 @@ type Session struct {
 	mutex        sync.Mutex
 	conversation *conversation
 	work         *summaryWork
+	works        map[*summaryWork]struct{}
 	failures     int
 	isOverflowed bool
 	background   context.Context
@@ -42,9 +43,13 @@ func Create(root, directory string, setup Setup, options Options) (*Session, err
 		return nil, err
 	}
 	if err := saveDirectory(root); err != nil {
-		return nil, err
+		return nil, errors.Join(err, os.Remove(folder))
 	}
-	return create(folder, mainFile, options, record{Start: &start{Directory: directory}}, record{Setup: &setup})
+	created, err := create(folder, mainFile, options, record{Start: &start{Directory: directory}}, record{Setup: &setup})
+	if err != nil {
+		return nil, errors.Join(err, os.Remove(folder))
+	}
+	return created, nil
 }
 
 func Open(path string, options Options) (*Session, error) {
@@ -61,11 +66,11 @@ func (s *Session) ChangeModel(options Options, setup Setup) error {
 		return err
 	}
 	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	s.options, s.limits = options, limits
 	s.forgetLastModel()
 	s.conversation.forgetReport()
-	s.mutex.Unlock()
-	return s.Configure(setup)
+	return s.configureLocked(setup)
 }
 
 func (s *Session) forgetLastModel() {
@@ -73,6 +78,7 @@ func (s *Session) forgetLastModel() {
 		s.work.cancel()
 	}
 	s.work, s.failures, s.isOverflowed = nil, 0, false
+	s.pruneWorks()
 }
 
 func (s *Session) HasUnread() bool {
@@ -102,6 +108,10 @@ func (s *Session) Close() error {
 	if s.work != nil {
 		<-s.work.done
 	}
+	for work := range s.works {
+		<-work.done
+	}
+	s.works = nil
 	return errors.Join(s.removeIfUnused(), s.log.close())
 }
 
@@ -119,7 +129,11 @@ func create(folder string, name fileName, options Options, records ...record) (*
 	if err != nil {
 		return nil, err
 	}
-	return loadSession(created, options)
+	loaded, err := loadSession(created, options)
+	if err != nil {
+		return nil, errors.Join(err, removeIfExists(filepath.Join(folder, string(name))))
+	}
+	return loaded, nil
 }
 
 func createLogWith(folder string, name fileName, records ...record) (*log, error) {
@@ -134,9 +148,17 @@ func createLogWith(folder string, name fileName, records ...record) (*log, error
 	}
 	if err := errors.Join(err, created.waitUntilSaved(), saveDirectory(folder)); err != nil {
 		created.close()
-		return nil, err
+		return nil, errors.Join(err, removeIfExists(filepath.Join(folder, string(name))))
 	}
 	return created, nil
+}
+
+func removeIfExists(path string) error {
+	err := os.Remove(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 func loadSession(opened *log, options Options) (*Session, error) {

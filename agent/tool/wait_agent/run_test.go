@@ -2,6 +2,7 @@ package wait_agent
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -29,3 +30,24 @@ func wantWait(t *testing.T, arguments string, want time.Duration) {
 		t.Errorf("%s waited %s, %v", arguments, inbox.waited, err)
 	}
 }
+
+func TestAnOverflowingTimeoutIsRefused(t *testing.T) {
+	inbox := &fakeInbox{}
+	if _, err := (Tool{Inbox: inbox}).Run(t.Context(), []byte(`{"timeout_ms":9223372036854775807}`)); err == nil || inbox.waited != 0 {
+		t.Fatalf("waited %s, %v", inbox.waited, err)
+	}
+}
+
+func TestACanceledWaitReturnsNoResult(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	inbox := &pendedInbox{}
+	text, err := (Tool{Inbox: inbox}).Run(ctx, []byte(`{}`))
+	if text != "" || !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %q, %v", text, err)
+	}
+}
+
+type pendedInbox struct{}
+
+func (pendedInbox) WaitForInput(context.Context, time.Duration) bool { return true }

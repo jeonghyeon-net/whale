@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -22,16 +23,40 @@ func (t Tool) read(ctx context.Context, sessions []session.Overview, asked argum
 	if err != nil {
 		return "", err
 	}
+	if err := one.Describe(); err != nil {
+		return "", err
+	}
 	var text strings.Builder
 	fmt.Fprintf(&text, "Session %s\nDirectory: %s\n", t.describe(one), one.Directory)
-	index, end := 0, asked.Offset+cmp.Or(asked.Limit, defaultMessages)
+	limit := min(cmp.Or(asked.Limit, defaultMessages), maxMessages)
+	index, end := 0, asked.Offset+limit
+	if end < asked.Offset {
+		end = math.MaxInt
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	more := false
 	for said, problem := range session.Transcript(one.Path) {
-		err = cmp.Or(err, problem, ctx.Err())
-		text.WriteString(t.shownIf(index >= asked.Offset && index < end, index, said))
+		if problem != nil {
+			err = errors.Join(err, problem)
+			break
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			err = errors.Join(err, ctxErr)
+			break
+		}
+		if index >= end {
+			more = true
+			break
+		}
+		if index >= asked.Offset {
+			text.WriteString(t.shownIf(true, index, said))
+		}
 		index++
 	}
-	if end < index {
-		fmt.Fprintf(&text, "\n[%d more messages; continue with offset %d]", index-end, end)
+	if more {
+		fmt.Fprintf(&text, "\n[more messages; continue with offset %d]", end)
 	}
 	return text.String(), err
 }

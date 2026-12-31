@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jeonghyeon-net/whale/agent/loop"
 )
+
+var fileLockWait = 5 * time.Second
 
 func (p *Provider) Login(ctx context.Context, name loop.AccountName, show func(address string), pasted <-chan string) error {
 	attempt, err := p.startLogin(ctx, name)
@@ -22,13 +25,15 @@ func (p *Provider) Login(ctx context.Context, name loop.AccountName, show func(a
 	if err != nil {
 		return err
 	}
-	return p.saveLogin(context.WithoutCancel(ctx), {Name: name, ChatGPT: &signedIn})
+	return p.saveLogin(ctx, {Name: name, ChatGPT: &signedIn})
 }
 
 func (p *Provider) startLogin(ctx context.Context, name loop.AccountName) (loginAttempt, error) {
 	if name == "" {
 		return {}, errors.New("the account needs a name")
 	}
+	ctx, cancel := context.WithTimeout(ctx, fileLockWait)
+	defer cancel()
 	lock, err := p.file.lock(ctx)
 	if err != nil {
 		return {}, err
@@ -53,6 +58,8 @@ func (p *Provider) startLogin(ctx context.Context, name loop.AccountName) (login
 }
 
 func (p *Provider) saveLogin(ctx context.Context, signedIn accountSettings) error {
+	ctx, cancel := context.WithTimeout(ctx, fileLockWait)
+	defer cancel()
 	lock, err := p.file.lock(ctx)
 	if err != nil {
 		return err
